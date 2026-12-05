@@ -88,6 +88,7 @@ object Kiosk {
     }
 
     private fun check() {
+        WifiKeeper.ensure(app, Prefs.lastSync)
         if (Prefs.adminMode || onHome) return
         val s = settings() ?: return
         val idleMin = s.optInt("idle_return_min", 0)
@@ -124,5 +125,33 @@ object Weather {
                 text = t; cb(t)
             }.onFailure { at = 0 }
         }.start()
+    }
+}
+
+/** Keeps the tablet on the school Wi-Fi: adds the group's networks and reconnects when the connection drops. */
+object WifiKeeper {
+    @Volatile private var last = 0L
+    @Suppress("DEPRECATION")
+    fun ensure(ctx: android.content.Context, sync: org.json.JSONObject?) {
+        if (System.currentTimeMillis() - last < 45_000) return
+        last = System.currentTimeMillis()
+        val nets = org.json.JSONArray()
+        sync?.optJSONObject("device")?.optJSONArray("group_wifi")?.let { a -> for (i in 0 until a.length()) nets.put(a.get(i)) }
+        sync?.optJSONObject("profile")?.optJSONObject("settings")?.optJSONArray("wifi_networks")?.let { a -> for (i in 0 until a.length()) nets.put(a.get(i)) }
+        if (nets.length() == 0) return
+        runCatching {
+            Policy.addWifiNetworks(ctx, nets)
+            val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+            if (!wm.isWifiEnabled) wm.isWifiEnabled = true
+            val info = wm.connectionInfo
+            val connected = info != null && info.networkId != -1 && info.supplicantState == android.net.wifi.SupplicantState.COMPLETED
+            if (connected) return
+            val wanted = (0 until nets.length()).mapNotNull { nets.optJSONObject(it)?.optString("ssid")?.trim() }.filter { it.isNotEmpty() }
+            val inRange = runCatching { wm.scanResults.map { it.SSID } }.getOrDefault(emptyList())
+            val conf = wm.configuredNetworks?.firstOrNull { c -> val s = c.SSID.trim('"'); s in wanted && (inRange.isEmpty() || s in inRange) } ?: return
+            log("wifi: reconnecting to ${conf.SSID}")
+            wm.enableNetwork(conf.networkId, true); wm.reconnect()
+            runCatching { wm.startScan() }
+        }.onFailure { log("wifi keeper", it) }
     }
 }

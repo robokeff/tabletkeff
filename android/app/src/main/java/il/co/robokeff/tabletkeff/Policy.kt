@@ -127,7 +127,7 @@ object Policy {
 
     /** Wi-Fi networks from the profile are added to the tablet once (device owner may do this). */
     @Suppress("DEPRECATION")
-    private fun addWifiNetworks(ctx: Context, arr: org.json.JSONArray?) {
+    fun addWifiNetworks(ctx: Context, arr: org.json.JSONArray?) {
         arr ?: return
         val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
         val existing = runCatching { wm.configuredNetworks?.map { it.SSID.trim('"') } }.getOrNull() ?: emptyList()

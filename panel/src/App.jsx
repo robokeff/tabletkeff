@@ -441,6 +441,7 @@ function Prompt({ title, label, onOk, onCancel, multiline }) {
 function Groups({ groups, profiles, devices, load, toast, focus }) {
   const [name, setName] = useState('')
   const [show, setShow] = useState('active')
+  const [wifiFor, setWifiFor] = useState(null)
   const [q, setQ] = useState('')
   useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all') } } }, [focus?.at])
   const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
@@ -468,7 +469,7 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
           <button key={k} className={show === k ? 'navy small' : 'ghost small'} onClick={() => setShow(k)}>{t}</button>)}
       </div>
       <table>
-        <thead><tr><th>פעילה</th><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
+        <thead><tr><th>פעילה</th><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>וויי-פיי של בית הספר</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
         <tbody>{list.map(g => (
           <tr key={g.id} style={{ opacity: g.active ? 1 : .55 }}>
             <td><button className={g.active ? 'green small' : 'ghost small'} onClick={() => patch(g, { active: !g.active })}>{g.active ? '✓ פעילה' : 'לא פעילה'}</button></td>
@@ -479,6 +480,8 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
               {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select></td>
             <td>{devices.filter(d => d.group_id === g.id).length}</td>
+            <td><button className={g.wifi_networks?.length ? 'green small' : 'ghost small'} onClick={() => setWifiFor(g)}>
+              📶 {g.wifi_networks?.length ? g.wifi_networks.map(n => n.ssid).join(', ') : 'הגדרה'}</button></td>
             <td><input type="checkbox" checked={g.is_test} onChange={e => patch(g, { is_test: e.target.checked })} /></td>
             <td><div className="row" style={{ gap: 6 }}>
               {g.lat ? <a href={`https://maps.google.com/?q=${g.lat},${g.lng}`} target="_blank">📍 נקבע</a> : <span className="muted">לא נקבע</span>}
@@ -504,12 +507,13 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
             }}>מחיקה</button></td>
           </tr>))}</tbody>
       </table>
+      {wifiFor && <GroupWifi g={wifiFor} devices={devices} close={() => setWifiFor(null)} load={load} toast={toast} />}
     </div>
   )
 }
 
 // ======================= Enroll (QR) =======================
-function Enroll({ settings }) {
+function Enroll({ settings, groups = [] }) {
   const [ssid, setSsid] = useState('')
   const [pass, setPass] = useState('')
   const [sec, setSec] = useState('WPA')
@@ -546,6 +550,11 @@ function Enroll({ settings }) {
         </ol>
         <h3>וויי-פיי בתוך הקוד (לא חובה)</h3>
         <p className="muted">ככה הטאבלט מתחבר לרשת של בית הספר כבר בסריקה.</p>
+        {groups.some(g => g.wifi_networks?.length) && <div className="row" style={{ marginBottom: 8 }}>
+          <select defaultValue="" onChange={e => { const g = groups.find(x => x.id === e.target.value); const n = g?.wifi_networks?.[0]; if (n) { setSsid(n.ssid); setPass(n.password || '') } }}>
+            <option value="">מילוי לפי הוויי-פיי של קבוצה…</option>
+            {groups.filter(g => g.wifi_networks?.length).map(g => <option key={g.id} value={g.id}>{g.name} ({g.wifi_networks[0].ssid})</option>)}
+          </select></div>}
         <div className="row">
           <input placeholder="שם הרשת" value={ssid} onChange={e => setSsid(e.target.value)} />
           <input placeholder="סיסמה" value={pass} onChange={e => setPass(e.target.value)} />
@@ -611,4 +620,34 @@ function useMobileTables() {
     mo.observe(document.body, { childList: true, subtree: true })
     return () => mo.disconnect()
   }, [])
+}
+
+function GroupWifi({ g, devices, close, load, toast }) {
+  const [list, setList] = useState(g.wifi_networks?.length ? g.wifi_networks : [{ ssid: '', password: '' }])
+  const [show, setShowPw] = useState(false)
+  async function save() {
+    const clean = list.filter(n => n.ssid.trim()).map(n => ({ ssid: n.ssid.trim(), password: n.password || '' }))
+    const { error } = await sb.from('groups').update({ wifi_networks: clean }).eq('id', g.id)
+    if (error) return toast(error.message)
+    const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
+    if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    await sb.from('audit_log').insert({ action: 'group_wifi', details: { group: g.name, networks: clean.map(n => n.ssid) } })
+    toast(`נשמר ונשלח ל-${ids.length} מכשירים`); load(); close()
+  }
+  return (
+    <div className="modal-bg" onClick={close}><div className="modal" onClick={e => e.stopPropagation()}>
+      <h2>📶 וויי-פיי של "{g.name}"</h2>
+      <p className="muted">הטאבלטים בקבוצה שומרים את הרשתות האלה, מתחברים אליהן לבד, ומתחברים מחדש אם החיבור נופל. אחרי החיבור הראשון לא צריך לעשות כלום.</p>
+      {list.map((n, i) => (
+        <div key={i} className="row" style={{ marginBottom: 8 }}>
+          <input placeholder="שם הרשת (SSID)" value={n.ssid} onChange={e => setList(list.map((x, j) => j === i ? { ...x, ssid: e.target.value } : x))} style={{ flex: 1 }} />
+          <input placeholder="סיסמה (ריק = רשת פתוחה)" type={show ? 'text' : 'password'} value={n.password} onChange={e => setList(list.map((x, j) => j === i ? { ...x, password: e.target.value } : x))} style={{ flex: 1 }} />
+          <button className="icon" onClick={() => setList(list.filter((_, j) => j !== i))}>✕</button>
+        </div>))}
+      <div className="row"><button className="ghost small" onClick={() => setList([...list, { ssid: '', password: '' }])}>+ רשת נוספת</button>
+        <label className="muted"><input type="checkbox" checked={show} onChange={e => setShowPw(e.target.checked)} /> הצגת סיסמאות</label></div>
+      <p className="muted">טיפ: אפשר להוסיף גם רשת גיבוי (למשל נקודה חמה של המורה), והטאבלט יעבור אליה אם הרשת הראשית לא זמינה.</p>
+      <div className="row"><button className="green" onClick={save}>💾 שמירה ושליחה</button><button className="ghost" onClick={close}>ביטול</button></div>
+    </div></div>
+  )
 }
