@@ -56,6 +56,14 @@ object Sync {
     private fun runOnce(ctx: Context) {
         Prefs.init(ctx)
         try {
+            if (Prefs.deviceId == null && Prefs.enrollSecret == null) {
+                // no QR (e.g. installed through another MDM): try open enrollment, if the admin turned it on
+                runCatching {
+                    val r = JSONObject(Api.rpc("device_enroll_open", JSONObject().put("p_info", Telemetry.basic(ctx).put("hybrid", !Policy.isOwner(ctx)))))
+                    Prefs.deviceId = r.getString("device_id"); Prefs.deviceSecret = r.getString("device_secret")
+                    log("enrolled (open) ${Prefs.deviceId}")
+                }
+            }
             if (Prefs.deviceId == null) {
                 val secret = Prefs.enrollSecret ?: return
                 val r = JSONObject(Api.rpc("device_enroll", JSONObject()

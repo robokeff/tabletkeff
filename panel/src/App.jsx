@@ -513,7 +513,7 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
 }
 
 // ======================= Enroll (QR) =======================
-function Enroll({ settings, groups = [] }) {
+function Enroll({ settings, groups = [], load, toast }) {
   const [ssid, setSsid] = useState('')
   const [pass, setPass] = useState('')
   const [sec, setSec] = useState('WPA')
@@ -526,6 +526,10 @@ function Enroll({ settings, groups = [] }) {
       'android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM': settings.agent_checksum,
       'android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED': true,
       'android.app.extra.PROVISIONING_SKIP_ENCRYPTION': true,
+      'android.app.extra.PROVISIONING_SKIP_EDUCATION_SCREENS': true,
+      'android.app.extra.PROVISIONING_LOCALE': 'iw_IL',
+      'android.app.extra.PROVISIONING_TIME_ZONE': 'Asia/Jerusalem',
+      'android.app.extra.PROVISIONING_USE_MOBILE_DATA': false,
       'android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE': { enroll_secret: settings.enroll_secret },
     }
     if (ssid) {
@@ -561,6 +565,23 @@ function Enroll({ settings, groups = [] }) {
           <select value={sec} onChange={e => setSec(e.target.value)}><option>WPA</option><option>WEP</option></select>
         </div>
         <p className="muted" style={{ marginTop: 18 }}>קוד רישום ידני (לבדיקות בלי איפוס): <code>{settings?.enroll_secret}</code></p>
+        <h3>✅ אישורים בהתקנה</h3>
+        <p className="muted">בסריקת ה-QR, Tabletkeff הופכת למנהלת המכשיר ומקבלת לבד את כל ההרשאות: מיקום, טלפון, התקנה והסרה של אפליקציות, נעילה ואיפוס. הקוד גם מדלג על מסכי ההסבר של גוגל וקובע שפה עברית ואזור זמן ישראל, כך שבמכשיר נשארים רק אישור התנאים של גוגל ומסך "המכשיר הזה שייך לארגון".</p>
+        <div className="note" style={{ marginTop: 18 }}>
+          <b>🔄 מעבר מסקייל פיוז'ן בלי איפוס (מצב ביניים)</b>
+          <p style={{ margin: '6px 0' }}>אפשר לשלוח את Tabletkeff דרך סקייל פיוז'ן ולהגדיר אותה שם כאפליקציית הקיוסק. כך הטאבלט מציג את מסך הבית של Tabletkeff עם הקישורים, לוח הזמנים, ההודעות והמיתוג, ומדווח סוללה ומיקום, עוד לפני איפוס.</p>
+          <p className="muted" style={{ margin: '6px 0' }}>במצב הזה הנעילה, ההתקנות, האתחול והאיפוס נשארים בשליטת סקייל פיוז'ן, כי באנדרואיד יש רק מנהל מכשיר אחד. כדי לקבל שליטה מלאה מאפסים את הטאבלט וסורקים את ה-QR.</p>
+          <ol style={{ lineHeight: 1.8, margin: '6px 0' }}>
+            <li>מפעילים כאן "הרשמה פתוחה".</li>
+            <li>מורידים את <a href={APK_URL}>קובץ Tabletkeff</a> ומעלים אותו בסקייל פיוז'ן ל-Enterprise Store.</li>
+            <li>בפרופיל של סקייל פיוז'ן מוסיפים את Tabletkeff ומגדירים אותה כאפליקציה שנפתחת אוטומטית (Auto-launch / Single App).</li>
+            <li>הטאבלטים מופיעים כאן בלשונית "מכשירים" כממתינים לשיוך. אחרי שכל הטאבלטים נרשמו, מכבים את ההרשמה הפתוחה.</li>
+          </ol>
+          <label className="row" style={{ gap: 8 }}><Switch2 on={settings?.open_enrollment} onChange={async v => {
+            const { error } = await sb.from('settings_global').update({ open_enrollment: v }).eq('id', 1)
+            toast?.(error ? error.message : v ? 'ההרשמה הפתוחה הופעלה' : 'ההרשמה הפתוחה כובתה'); load?.()
+          }} /><b>הרשמה פתוחה {settings?.open_enrollment ? '(פעילה)' : '(כבויה)'}</b></label>
+        </div>
       </div>
       <div className="card" style={{ textAlign: 'center' }}>
         {img ? <div className="qr"><img src={img} width={400} alt="QR" /></div> : <p>טוען…</p>}
@@ -651,3 +672,5 @@ function GroupWifi({ g, devices, close, load, toast }) {
     </div></div>
   )
 }
+
+const Switch2 = ({ on, onChange }) => <label className="switch"><input type="checkbox" checked={!!on} onChange={e => onChange(e.target.checked)} /><span /></label>

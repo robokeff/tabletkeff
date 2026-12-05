@@ -40,6 +40,14 @@ object Policy {
             }
         }
         runCatching { d.setLocationEnabled(a, true) }
+        // nobody can uninstall Tabletkeff itself, and it keeps every permission it asks for without prompts
+        runCatching { d.setUninstallBlocked(a, ctx.packageName, true) }
+        runCatching {
+            ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions?.forEach { perm ->
+                runCatching { d.setPermissionGrantState(a, ctx.packageName, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) }
+            }
+        }
+        runCatching { d.setStatusBarDisabled(a, true) }
         runCatching { d.setKeyguardDisabled(a, true) }
         runCatching {
             val f = IntentFilter(Intent.ACTION_MAIN).apply {
