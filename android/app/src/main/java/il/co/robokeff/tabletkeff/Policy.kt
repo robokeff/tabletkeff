@@ -97,6 +97,9 @@ object Policy {
             @Suppress("DEPRECATION") if (!wm.isWifiEnabled) wm.isWifiEnabled = true
         }
         restrict(UserManager.DISALLOW_UNINSTALL_APPS, s.optBoolean("block_uninstall", true))
+        restrict(UserManager.DISALLOW_INSTALL_APPS, s.optBoolean("block_installs", true))
+        // advanced Android restrictions chosen in the panel: { "no_config_date_time": true, ... }
+        s.optJSONObject("restrictions")?.let { r -> r.keys().forEach { k -> restrict(k, r.optBoolean(k)) } }
         runCatching { d.setDeviceOwnerLockScreenInfo(a, s.optString("lockscreen_message").takeIf { it.isNotBlank() && it != "null" }) }
         runCatching { d.setGlobalSetting(a, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, if (s.optBoolean("stay_on_charging", false)) "7" else "0") }
         s.optString("timezone").takeIf { it.isNotBlank() && it != "null" }?.let { tz -> runCatching { d.setTimeZone(a, tz) } }
@@ -137,6 +140,16 @@ object Policy {
                 if (pass.isEmpty()) allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.NONE) else preSharedKey = "\"$pass\""
             }
             runCatching { val id = wm.addNetwork(conf); if (id != -1) wm.enableNetwork(id, false) }
+        }
+    }
+
+    /** Our installer needs installs allowed for a moment when "block installs" is on. */
+    fun allowInstalls(ctx: Context, allow: Boolean) {
+        if (!isOwner(ctx)) return
+        val blocked = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("block_installs", true) ?: true
+        runCatching {
+            if (allow) dpm(ctx).clearUserRestriction(admin(ctx), UserManager.DISALLOW_INSTALL_APPS)
+            else if (blocked) dpm(ctx).addUserRestriction(admin(ctx), UserManager.DISALLOW_INSTALL_APPS)
         }
     }
 

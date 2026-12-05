@@ -393,6 +393,11 @@ function SettingsTab({ draft, set }) {
       <Row title="עוצמת קול" desc="-1 = ללא שינוי">
         <input type="range" min="-1" max="100" value={s.volume_level ?? -1} onChange={e => set(['settings', 'volume_level'], +e.target.value)} /> <span className="muted">{(s.volume_level ?? -1) < 0 ? 'ללא שינוי' : s.volume_level + '%'}</span></Row>
       <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>
+      <Row title="חסימת התקנות" desc="אי אפשר להתקין אפליקציות בטאבלט, גם לא מחנות Play. Tabletkeff עדיין מתקין את מה שבפרופיל.">
+        <Switch on={s.block_installs !== false} onChange={v => set(['settings', 'block_installs'], v)} /></Row>
+      <Row title="אתר לא מאושר מחזיר למסך הבית" desc="כשמנסים להיכנס לאתר שלא ברשימה, הדפדפן נסגר וחוזרים למסך הבית">
+        <Switch on={s.blocked_go_home !== false} onChange={v => set(['settings', 'blocked_go_home'], v)} /></Row>
+      <Restrictions s={s} set={set} />
       <Row title="חסימת הסרת אפליקציות" desc="אי אפשר להסיר אפליקציות מהטאבלט">
         <Switch on={s.block_uninstall !== false} onChange={v => set(['settings', 'block_uninstall'], v)} /></Row>
       <Row title="אזור זמן">
@@ -533,6 +538,35 @@ function Screensaver({ s, set, toast }) {
             }} /></label></div>
         </>}
       </div>
+    </div>
+  )
+}
+
+const RESTR = [
+  ['no_config_date_time', 'שינוי תאריך ושעה'], ['no_airplane_mode', 'מצב טיסה'], ['no_config_screen_timeout', 'שינוי זמן כיבוי מסך'],
+  ['no_config_brightness', 'שינוי בהירות'], ['no_config_mobile_networks', 'הגדרות רשת סלולרית'], ['no_network_reset', 'איפוס הגדרות רשת'],
+  ['no_config_tethering', 'נקודה חמה ושיתוף אינטרנט'], ['no_config_vpn', 'הגדרת VPN'], ['no_outgoing_calls', 'שיחות יוצאות'], ['no_sms', 'הודעות SMS'],
+  ['no_modify_accounts', 'הוספת חשבונות (גוגל ועוד)'], ['no_set_wallpaper', 'שינוי טפט'], ['no_set_user_icon', 'שינוי תמונת משתמש'],
+  ['no_create_windows', 'חלונות קופצים של אפליקציות'], ['no_system_error_dialogs', 'הודעות שגיאה של המערכת'], ['no_printing', 'הדפסה'],
+  ['no_outgoing_beam', 'שיתוף NFC'], ['no_physical_media', 'כרטיס זיכרון וכונן USB'], ['no_usb_file_transfer', 'העברת קבצים ב-USB'],
+  ['no_debugging_features', 'אפשרויות מפתחים'], ['no_config_credentials', 'אישורי אבטחה'], ['no_config_location', 'הגדרות מיקום'],
+  ['no_unmute_microphone', 'הפעלת מיקרופון'], ['no_autofill', 'מילוי אוטומטי'], ['no_content_capture', 'צילום תוכן'], ['no_config_locale', 'שינוי שפה'],
+]
+function Restrictions({ s, set }) {
+  const [open, setOpen] = useState(false)
+  const r = s.restrictions || {}
+  const n = Object.values(r).filter(Boolean).length
+  return (
+    <div className="setrow" style={{ alignItems: 'flex-start', flexDirection: 'column' }}>
+      <div className="row" style={{ width: '100%' }}><div><b>🛡️ הגבלות מתקדמות של אנדרואיד</b><div className="muted">חסימת הגדרות ופעולות במערכת ({n} פעילות)</div></div>
+        <div className="spacer" /><button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'סגירה' : 'פתיחה'}</button></div>
+      {open && <>
+        <div className="row" style={{ gap: 6 }}><button className="ghost small" onClick={() => set(['settings', 'restrictions'], Object.fromEntries(RESTR.map(([k]) => [k, true])))}>חסימת הכול</button>
+          <button className="ghost small" onClick={() => set(['settings', 'restrictions'], { no_config_date_time: true, no_airplane_mode: true, no_network_reset: true, no_config_tethering: true, no_config_vpn: true, no_modify_accounts: true, no_set_wallpaper: true, no_debugging_features: true, no_physical_media: true, no_usb_file_transfer: true })}>מומלץ לבתי ספר</button>
+          <button className="ghost small" onClick={() => set(['settings', 'restrictions'], {})}>ניקוי</button></div>
+        <div className="wchecks" style={{ width: '100%' }}>{RESTR.map(([k, t]) =>
+          <label key={k} className={`wcheck ${r[k] ? 'on' : ''}`}><input type="checkbox" checked={!!r[k]} onChange={e => set(['settings', 'restrictions'], { ...r, [k]: e.target.checked })} />🚫 {t}</label>)}</div>
+      </>}
     </div>
   )
 }

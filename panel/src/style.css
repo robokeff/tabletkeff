@@ -434,3 +434,14 @@ img, iframe, video { max-width: 100%; }
 .ssgrid > div button { position: absolute; top: 2px; left: 2px; background: #fff; }
 .ssadd { height: 70px; border-radius: 10px; border: 1.5px dashed var(--line); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow: auto; }
+.tstyles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+@media (max-width: 700px) { .tstyles { grid-template-columns: 1fr 1fr; } }
+.tstyle { border: 2px solid var(--line); border-radius: 12px; padding: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.tstyle.on { border-color: var(--pink); background: #fdf3f7; }
+.wchecks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.wcheck { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; font-size: 14px; }
+.wcheck.on { border-color: var(--green); background: #f6fbf1; }
+.wcheck input { margin: 0; }
+.bpt.icon { box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+.bpgreet { grid-column: 1 / -1; text-align: center; font-weight: 700; font-size: 16px; color: #1e2b3e; text-shadow: 0 1px 4px #fff; }
+.wbtn { background: #5ab9e9; color: #fff; border-radius: 10px; padding: 2px 8px; font-size: 10px; }

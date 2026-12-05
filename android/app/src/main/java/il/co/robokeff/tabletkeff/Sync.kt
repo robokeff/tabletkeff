@@ -413,6 +413,7 @@ object Installer {
     }
 
     private fun install(ctx: Context, apk: File) {
+        Policy.allowInstalls(ctx, true)
         val pi = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         val sid = pi.createSession(params)
@@ -439,6 +440,7 @@ class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
         log("install status=$status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) Policy.allowInstalls(ctx, false)
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)

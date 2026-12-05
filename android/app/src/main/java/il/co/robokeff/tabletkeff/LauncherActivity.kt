@@ -65,6 +65,11 @@ class LauncherActivity : Activity() {
     private val saverTick = object : Runnable {
         override fun run() { checkSaver(); mainHandler.postDelayed(this, 5_000) }
     }
+    private lateinit var dateView: TextView
+    private lateinit var weatherView: TextView
+    private lateinit var batteryView: TextView
+    private lateinit var greetView: TextView
+    private var tileStyle = "solid"
     private var tileText = 18f
     private var iconSize = 64
     private var tileRadius = 24
@@ -249,11 +254,15 @@ class LauncherActivity : Activity() {
         header.addView(brandTitle, LinearLayout.LayoutParams(0, -2, 1f))
         status = TextView(this).apply { textSize = 15f; setTextColor(Brand.NAVY) }
         header.addView(status)
-        clock = TextView(this).apply {
-            textSize = 26f; setTextColor(Brand.NAVY); typeface = Typeface.DEFAULT_BOLD
-            setPadding(dp(20), 0, dp(20), 0)
-        }
-        header.addView(clock)
+        weatherView = TextView(this).apply { textSize = 18f; setTextColor(Brand.NAVY); setPadding(dp(12), 0, dp(12), 0) }
+        header.addView(weatherView)
+        batteryView = TextView(this).apply { textSize = 15f; setTextColor(Brand.NAVY); setPadding(dp(8), 0, dp(8), 0) }
+        header.addView(batteryView)
+        val clockBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), 0) }
+        clock = TextView(this).apply { textSize = 26f; setTextColor(Brand.NAVY); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
+        dateView = TextView(this).apply { textSize = 13f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER }
+        clockBox.addView(clock); clockBox.addView(dateView)
+        header.addView(clockBox)
         wifiBtn = TextView(this).apply {
             text = tr("וויי-פיי")
             textSize = 16f
@@ -279,6 +288,12 @@ class LauncherActivity : Activity() {
             })
         }
         col.addView(adminBar, LinearLayout.LayoutParams(-1, -2))
+
+        greetView = TextView(this).apply {
+            textSize = 28f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Brand.NAVY)
+            setPadding(dp(20), dp(14), dp(20), 0); setShadowLayer(6f, 0f, 1f, 0x66FFFFFF)
+        }
+        col.addView(greetView, LinearLayout.LayoutParams(-1, -2))
 
         // tiles
         grid = GridView(this).apply {
@@ -337,7 +352,7 @@ class LauncherActivity : Activity() {
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         status.text = dev?.optString("name").orEmpty()
 
-        wifiBtn.visibility = if (profile?.optJSONObject("settings")?.optBoolean("hide_wifi", false) == true && !Prefs.adminMode) View.GONE else View.VISIBLE
+        wifiBtn.visibility = if ((profile?.optJSONObject("settings")?.optBoolean("hide_wifi", false) == true || profile?.optJSONObject("brand")?.optJSONObject("widgets")?.optBoolean("wifi", true) == false) && !Prefs.adminMode) View.GONE else View.VISIBLE
 
         // brand: header colour, title, logo
         val brand = profile?.optJSONObject("brand")
@@ -346,7 +361,30 @@ class LauncherActivity : Activity() {
         header.setBackgroundColor(hc ?: 0xF2FFFFFF.toInt())
         val fg = if (hc != null) tc else Brand.NAVY
         brandTitle.text = brand?.optString("title")?.takeIf { it.isNotBlank() && it != "null" }.orEmpty()
-        brandTitle.setTextColor(fg); status.setTextColor(fg); clock.setTextColor(fg)
+        brandTitle.setTextColor(fg); status.setTextColor(fg); clock.setTextColor(fg); dateView.setTextColor(fg); batteryView.setTextColor(fg); weatherView.setTextColor(fg)
+        // home-screen widgets from the brand
+        val w = brand?.optJSONObject("widgets")
+        val cal = java.util.Calendar.getInstance()
+        clock.visibility = if (w?.optBoolean("clock", true) != false) View.VISIBLE else View.GONE
+        clock.textSize = (w?.optInt("clock_size", 26) ?: 26).toFloat()
+        dateView.visibility = if (w?.optBoolean("date", true) != false) View.VISIBLE else View.GONE
+        dateView.text = tr(arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]) + " · " + SimpleDateFormat("d.M.yyyy", Locale.getDefault()).format(Date())
+        batteryView.visibility = if (w?.optBoolean("battery", true) != false) View.VISIBLE else View.GONE
+        registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { b ->
+            val lv = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
+            batteryView.text = (if (b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0) "⚡" else "🔋") + "$lv%"
+        }
+        if (w?.optBoolean("weather", false) == true) {
+            weatherView.visibility = View.VISIBLE
+            Weather.text?.let { weatherView.text = it }
+            Weather.refresh(this) { t -> runOnUiThread { weatherView.text = t } }
+        } else weatherView.visibility = View.GONE
+        val hr = cal.get(java.util.Calendar.HOUR_OF_DAY)
+        greetView.visibility = if (w?.optBoolean("greeting", false) == true) View.VISIBLE else View.GONE
+        greetView.text = w?.optString("greeting_text")?.takeIf { it.isNotBlank() && it != "null" } ?: when (hr) {
+            in 5..11 -> tr("בוקר טוב") + " ☀️"; in 12..16 -> tr("צהריים טובים") + " 🌤️"; in 17..20 -> tr("ערב טוב") + " 🌇"; else -> tr("לילה טוב") + " 🌙" }
+        tileStyle = brand?.optString("tile_style", "solid")?.takeIf { it != "null" && it.isNotBlank() } ?: "solid"
+
         // brand sizes
         fun bi(k: String, def: Int) = brand?.optInt(k, def)?.takeIf { it > 0 } ?: def
         brandTitle.textSize = bi("title_size", 24).toFloat()
@@ -468,20 +506,31 @@ class LauncherActivity : Activity() {
             val box = LinearLayout(this@LauncherActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = rounded(tileColors[p % tileColors.size], dp(tileRadius).toFloat())
-                elevation = dp(4).toFloat()
+                val color = tileColors[p % tileColors.size]
+                background = when (tileStyle) {
+                    "glass" -> rounded((color and 0x00FFFFFF) or 0xB3000000.toInt(), dp(tileRadius).toFloat())
+                    "white" -> rounded(0xF2FFFFFF.toInt(), dp(tileRadius).toFloat())
+                    "icon" -> null
+                    else -> rounded(color, dp(tileRadius).toFloat())
+                }
+                elevation = if (tileStyle == "icon") 0f else dp(4).toFloat()
                 minimumHeight = dp(150)
                 setPadding(dp(12), dp(16), dp(12), dp(16))
             }
             val icon = if (t.pkg != null) runCatching { packageManager.getApplicationIcon(t.pkg) }.getOrNull() else null
-            if (icon != null) box.addView(ImageView(this@LauncherActivity).apply { setImageDrawable(icon) },
-                LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
+            val circle = tileStyle == "icon" || tileStyle == "white"
+            if (icon != null) box.addView(ImageView(this@LauncherActivity).apply {
+                setImageDrawable(icon)
+                if (circle) { background = rounded(Color.WHITE, dp(iconSize).toFloat()); setPadding(dp(8), dp(8), dp(8), dp(8)); elevation = dp(4).toFloat() }
+            }, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
             else box.addView(TextView(this@LauncherActivity).apply {
-                text = t.title.take(1); textSize = iconSize * 0.6f; setTextColor(Color.WHITE)
+                text = t.title.take(1); textSize = iconSize * 0.45f; setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            })
+                if (circle) { background = rounded(tileColors[p % tileColors.size], dp(iconSize).toFloat()); elevation = dp(4).toFloat() }
+            }, if (circle) LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)) else LinearLayout.LayoutParams(-2, -2))
             box.addView(TextView(this@LauncherActivity).apply {
-                text = t.title; textSize = tileText; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                text = t.title; textSize = tileText; setTextColor(if (tileStyle == "white") Brand.NAVY else Color.WHITE); gravity = Gravity.CENTER
+                if (tileStyle == "icon") setShadowLayer(8f, 0f, 2f, 0xCC000000.toInt())
                 typeface = Typeface.DEFAULT_BOLD; maxLines = 2
                 setPadding(0, dp(8), 0, 0)
             })

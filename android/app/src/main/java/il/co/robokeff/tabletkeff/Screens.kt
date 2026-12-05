@@ -84,6 +84,8 @@ class WebActivity : Activity() {
                 if (req.url.scheme !in listOf("http", "https")) return true
                 if (restrict && allowed.none { host == it || host.endsWith(".$it") }) {
                     Toast.makeText(this@WebActivity, tr("האתר הזה חסום"), Toast.LENGTH_SHORT).show()
+                    // unapproved site: back to the home screen (unless the profile says only block)
+                    if (settings?.optBoolean("blocked_go_home", true) != false) finish()
                     return true
                 }
                 return false

@@ -10,7 +10,8 @@ export async function uploadImage(file, folder = 'brand') {
 }
 
 const DEF = { name: 'מיתוג חדש', title: 'ברוכים הבאים', header_color: '#1E2B3E', text_color: '#FFFFFF', wallpaper_url: '', logo_url: '',
-  title_size: 24, tile_text_size: 18, icon_size: 64, header_height: 88, logo_height: 72, tile_radius: 24, tile_colors: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'] }
+  title_size: 24, tile_text_size: 18, icon_size: 64, header_height: 88, logo_height: 72, tile_radius: 24, tile_colors: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'],
+  tile_style: 'solid', widgets: { clock: true, date: true, weather: false, greeting: false, battery: true, wifi: true, clock_size: 26 } }
 
 function ImagePick({ label, value, onChange, toast }) {
   const [busy, setBusy] = useState(false)
@@ -47,20 +48,24 @@ export function BrandPreview({ b, links = ['ויקידס', 'מתמטיקה', 'ס
       <div className="bph" style={{ background: b.header_color, color: b.text_color, height: b.header_height * s }}>
         <img src={b.logo_url || '/tabletkeff/logo.png'} style={{ height: b.logo_height * s }} />
         <b style={{ fontSize: b.title_size * s }}>{b.title}</b><div className="spacer" />
-        <span style={{ fontSize: 12 }}>10:30</span>
+        {b.widgets?.weather && <span style={{ fontSize: 12 }}>☀️ 24°</span>}
+        {b.widgets?.battery !== false && <span style={{ fontSize: 11 }}>🔋86%</span>}
+        {b.widgets?.wifi !== false && <span className="wbtn">וויי-פיי</span>}
+        {b.widgets?.clock !== false && <span style={{ textAlign: 'center', lineHeight: 1.1 }}><b style={{ fontSize: (b.widgets?.clock_size || 26) * s }}>10:30</b>{b.widgets?.date !== false && <><br /><small style={{ fontSize: 9 }}>שלישי · 8.12</small></>}</span>}
       </div>
       <div className="bpb" style={{ background: b.wallpaper_url ? `url("${b.wallpaper_url}") center/cover` : 'linear-gradient(#eaf6fd,#fff)' }}>
-        {links.map((t, i) => (
-          <div key={i} className="bpt" style={{ background: b.tile_colors?.[i % 4] || '#5AB9E9', borderRadius: b.tile_radius * s, fontSize: b.tile_text_size * s }}>
-            <span style={{ width: b.icon_size * s, height: b.icon_size * s, fontSize: b.icon_size * s * .6 }}>{t[0]}</span>{t}
-          </div>))}
+        {b.widgets?.greeting && <div className="bpgreet">{b.widgets?.greeting_text || 'בוקר טוב ☀️'}</div>}
+        {links.map((t, i) => { const c = b.tile_colors?.[i % 4] || '#5AB9E9'; const st = b.tile_style || 'solid'; const circle = st === 'icon' || st === 'white'; return (
+          <div key={i} className={`bpt ${st}`} style={{ background: st === 'solid' ? c : st === 'glass' ? c + 'B3' : st === 'white' ? '#fffffff2' : 'transparent', borderRadius: b.tile_radius * s, fontSize: b.tile_text_size * s, color: st === 'white' ? '#1e2b3e' : '#fff' }}>
+            <span style={{ width: b.icon_size * s, height: b.icon_size * s, fontSize: b.icon_size * s * .5, background: circle ? c : '#ffffff44', borderRadius: circle ? '50%' : '30%', color: '#fff' }}>{t[0]}</span>{t}
+          </div>) })}
       </div>
     </div>
   )
 }
 
 export function BrandEditor({ brand, onClose, load, toast }) {
-  const [f, setF] = useState({ ...DEF, ...(brand || {}) })
+  const [f, setF] = useState({ ...DEF, ...(brand || {}), widgets: { ...DEF.widgets, ...(brand?.widgets || {}) } })
   const set = (k, v) => setF({ ...f, [k]: v })
   async function save() {
     const { id, created_at, ...rest } = f
@@ -84,6 +89,15 @@ export function BrandEditor({ brand, onClose, load, toast }) {
             </div>
             <ImagePick label="לוגו" value={f.logo_url} onChange={v => set('logo_url', v)} toast={toast} />
             <ImagePick label="תמונת רקע" value={f.wallpaper_url} onChange={v => set('wallpaper_url', v)} toast={toast} />
+            <h3>עיצוב האריחים</h3>
+            <div className="tstyles">{[['solid', 'צבעוני', 'אריח בצבע מלא'], ['glass', 'שקוף', 'צבע שקוף על הרקע'], ['white', 'לבן', 'כרטיס לבן ואייקון בעיגול'], ['icon', 'אייקונים', 'רק אייקון עגול על הרקע']].map(([k, t, d]) =>
+              <div key={k} className={`tstyle ${(f.tile_style || 'solid') === k ? 'on' : ''}`} onClick={() => set('tile_style', k)}><b>{t}</b><span className="muted">{d}</span></div>)}</div>
+            <h3>תוספים במסך הבית</h3>
+            <div className="wchecks">{[['clock', '🕒 שעון'], ['date', '📅 תאריך ויום'], ['weather', '☀️ מזג אוויר'], ['greeting', '👋 ברכה (בוקר טוב…)'], ['battery', '🔋 סוללה'], ['wifi', '📶 כפתור וויי-פיי']].map(([k, t]) => {
+              const on = k === 'weather' || k === 'greeting' ? !!f.widgets?.[k] : f.widgets?.[k] !== false
+              return <label key={k} className={`wcheck ${on ? 'on' : ''}`}><input type="checkbox" checked={on} onChange={e => set('widgets', { ...(f.widgets || {}), [k]: e.target.checked })} />{t}</label> })}</div>
+            {f.widgets?.greeting && <div className="field"><label>טקסט הברכה (ריק = לפי שעה ביום)</label><input value={f.widgets?.greeting_text || ''} onChange={e => set('widgets', { ...f.widgets, greeting_text: e.target.value })} placeholder="למשל: ברוכים הבאים לפינת הטאבלטים!" /></div>}
+            {f.widgets?.clock !== false && <Slider label="גודל השעון" value={f.widgets?.clock_size || 26} min={16} max={64} onChange={v => set('widgets', { ...(f.widgets || {}), clock_size: v })} />}
             <h3>גדלים</h3>
             <Slider label="גודל הכותרת" value={f.title_size} min={14} max={48} onChange={v => set('title_size', v)} />
             <Slider label="גובה הלוגו" value={f.logo_height} min={32} max={140} onChange={v => set('logo_height', v)} />

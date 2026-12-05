@@ -17,6 +17,7 @@ object Lang {
         "🏠 בית" to "🏠 الرئيسية", "→ חזרה" to "→ رجوع", "האתר הזה חסום" to "هذا الموقع محظور", "הורדות חסומות" to "التنزيلات محظورة",
         "חיבור לוויי-פיי" to "الاتصال بالواي فاي", "🔄 סריקה מחדש" to "🔄 إعادة البحث", "לא מחובר" to "غير متصل",
         "מחובר ל: " to "متصل بـ: ", "סיסמה" to "كلمة المرور", "התחבר" to "اتصال", "החיבור נכשל" to "فشل الاتصال", "מתחבר ל-" to "جارٍ الاتصال بـ ",
+        "בוקר טוב" to "صباح الخير", "צהריים טובים" to "نهارك سعيد", "ערב טוב" to "مساء الخير", "לילה טוב" to "تصبح على خير",
         "ראשון" to "الأحد", "שני" to "الاثنين", "שלישי" to "الثلاثاء", "רביעי" to "الأربعاء", "חמישי" to "الخميس", "שישי" to "الجمعة", "שבת" to "السبت",
     )
     private val en = mapOf(
@@ -30,6 +31,7 @@ object Lang {
         "🏠 בית" to "🏠 Home", "→ חזרה" to "← Back", "האתר הזה חסום" to "This site is blocked", "הורדות חסומות" to "Downloads are blocked",
         "חיבור לוויי-פיי" to "Connect to Wi-Fi", "🔄 סריקה מחדש" to "🔄 Scan again", "לא מחובר" to "Not connected",
         "מחובר ל: " to "Connected to: ", "סיסמה" to "Password", "התחבר" to "Connect", "החיבור נכשל" to "Connection failed", "מתחבר ל-" to "Connecting to ",
+        "בוקר טוב" to "Good morning", "צהריים טובים" to "Good afternoon", "ערב טוב" to "Good evening", "לילה טוב" to "Good night",
         "ראשון" to "Sunday", "שני" to "Monday", "שלישי" to "Tuesday", "רביעי" to "Wednesday", "חמישי" to "Thursday", "שישי" to "Friday", "שבת" to "Saturday",
     )
 
@@ -99,5 +101,28 @@ object Kiosk {
         lastTouch = System.currentTimeMillis()
         app.startActivity(android.content.Intent(app, LauncherActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+}
+
+/** Weather from open-meteo (free, no key) by the tablet's last location; refreshed every 30 minutes. */
+object Weather {
+    @Volatile var text: String? = null
+    @Volatile private var at = 0L
+    @android.annotation.SuppressLint("MissingPermission")
+    fun refresh(ctx: android.content.Context, cb: (String) -> Unit) {
+        if (System.currentTimeMillis() - at < 30 * 60_000L) return
+        at = System.currentTimeMillis()
+        Thread {
+            runCatching {
+                val lm = ctx.getSystemService(android.location.LocationManager::class.java)
+                val loc = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+                val lat = loc?.latitude ?: 31.77; val lng = loc?.longitude ?: 35.21
+                val j = org.json.JSONObject(java.net.URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&current=temperature_2m,weather_code").readText())
+                val c = j.getJSONObject("current")
+                val icon = when (c.optInt("weather_code")) { 0 -> "☀️"; 1, 2 -> "🌤️"; 3 -> "☁️"; 45, 48 -> "🌫️"; in 51..67 -> "🌧️"; in 71..77 -> "❄️"; in 80..82 -> "🌦️"; in 95..99 -> "⛈️"; else -> "🌡️" }
+                val t = "$icon ${Math.round(c.optDouble("temperature_2m"))}°"
+                text = t; cb(t)
+            }.onFailure { at = 0 }
+        }.start()
     }
 }
