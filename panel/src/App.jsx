@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import QRCode from 'qrcode'
-import { sb, APK_URL, ADMIN_COMPONENT } from './supabase.js'
+import { sb, APK_URL, ADMIN_COMPONENT, setRemember, loginExpired } from './supabase.js'
+import { FloatingWidgets, InfoPage } from './widgets.jsx'
 import { Profiles } from './profiles.jsx'
 import Landing from './landing.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker, Brands } from './extra.jsx'
@@ -31,11 +32,15 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(null)
   const [tab, setTab] = useState('devices')
+  const [info, setInfo] = useState(null)
   const [toast, showToast] = useToast()
   const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null, library: [], brands: [] })
 
   useEffect(() => {
-    sb.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
+    sb.auth.getSession().then(async ({ data }) => {
+      if (data.session && loginExpired()) { await sb.auth.signOut(); setSession(null) } else setSession(data.session)
+      setReady(true)
+    })
     const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
@@ -113,6 +118,8 @@ export default function App() {
       </main>
       {toast && <div className="toast">{toast}</div>}
       <Banners />
+      <FloatingWidgets onOpenPage={setInfo} />
+      {info && <InfoPage page={info} onClose={() => setInfo(null)} />}
     </>
   )
 }
@@ -124,8 +131,10 @@ function Login() {
   const [err, setErr] = useState('')
   const [mode, setMode] = useState('login')
   const [busy, setBusy] = useState(false)
+  const [rem, setRem] = useState(true)
   async function go(e) {
     e.preventDefault(); setErr(''); setBusy(true)
+    setRemember(rem)
     const fn = mode === 'login' ? sb.auth.signInWithPassword : sb.auth.signUp
     const { error, data } = await fn.call(sb.auth, { email, password: pass })
     setBusy(false)
@@ -138,8 +147,14 @@ function Login() {
       <h2>{mode === 'login' ? 'כניסה לפאנל הניהול' : 'יצירת חשבון מנהל'}</h2>
       <input type="email" placeholder="אימייל" value={email} onChange={e => setEmail(e.target.value)} dir="ltr" required />
       <input type="password" placeholder="סיסמה" value={pass} onChange={e => setPass(e.target.value)} dir="ltr" required minLength={8} />
+      <label className="remember"><input type="checkbox" checked={rem} onChange={e => setRem(e.target.checked)} /> להישאר מחובר 30 יום במכשיר הזה</label>
       {err && <div className="err">{err}</div>}
       <button disabled={busy}>{mode === 'login' ? 'כניסה' : 'יצירת חשבון'}</button>
+      <p className="muted" style={{ cursor: 'pointer' }} onClick={async () => {
+        if (!email) return setErr('הקלידו קודם את האימייל')
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/tabletkeff/' })
+        setErr(error ? error.message : 'נשלח מייל לאיפוס הסיסמה')
+      }}>שכחתי סיסמה</p>
       <p className="muted" style={{ cursor: 'pointer' }} onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
         {mode === 'login' ? 'פעם ראשונה? יצירת חשבון מנהל' : 'יש לי חשבון'}
       </p>

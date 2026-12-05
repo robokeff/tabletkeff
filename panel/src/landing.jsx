@@ -1,9 +1,11 @@
 import React, { useState } from 'react'
+import { FloatingWidgets, InfoPage, WA_URL } from './widgets.jsx'
 
-const WA = 'https://wa.me/972549985605?text=' + encodeURIComponent('היי, אשמח לשמוע על עמדות טאבלט כיף')
+const WA = WA_URL
 
 export default function Landing({ loginForm }) {
   const [showLogin, setShowLogin] = useState(false)
+  const [page, setPage] = useState(null)
   const features = [
     ['🔒', 'מצב קיוסק נעול', 'התלמידים רואים רק את מה שבחרתם. אין יציאה, אין הגדרות, אין אתרים שלא אושרו, גם בלי אינטרנט.'],
     ['📋', 'רשימה לבנה חכמה', 'מאות אתרים לימודיים מאורגנים לפי תחומי דעת וכיתות. בוחרים לכל בית ספר מה יופיע במסך הבית.'],
@@ -57,9 +59,16 @@ export default function Landing({ loginForm }) {
       <section id="contact" className="l-sec cta">
         <h2>רוצים פינת טאבלטים בבית הספר?</h2>
         <p>התקנה, ליווי ותכנים לפי תחומי דעת. דברו איתנו.</p>
-        <a className="btn pink big" href={WA} target="_blank">💬 054-9985605</a>
+        <div className="row" style={{ justifyContent: 'center' }}><a className="btn pink big" href={WA} target="_blank">💬 וואטסאפ</a><a className="btn ghost big" href="tel:0549985605">📞 054-9985605</a></div>
       </section>
-      <footer className="l-foot">© רובוכיף · Tabletkeff · <a href="https://robokeff.co.il" target="_blank">robokeff.co.il</a></footer>
+      <footer className="l-foot">© רובוכיף · Tabletkeff ·
+        <a href="#" onClick={e => { e.preventDefault(); setPage('terms') }}>תקנון</a>·
+        <a href="#" onClick={e => { e.preventDefault(); setPage('privacy') }}>מדיניות פרטיות</a>·
+        <a href="#" onClick={e => { e.preventDefault(); setPage('a11y') }}>הצהרת נגישות</a>·
+        <a href="tel:0549985605">📞 054-9985605</a>·
+        <a href="https://robokeff.co.il" target="_blank">robokeff.co.il</a></footer>
+      <FloatingWidgets onOpenPage={setPage} />
+      {page && <InfoPage page={page} onClose={() => setPage(null)} />}
 
       {showLogin && <div className="modal-bg" onClick={() => setShowLogin(false)}><div onClick={e => e.stopPropagation()}>{loginForm}</div></div>}
     </div>
