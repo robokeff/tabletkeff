@@ -75,6 +75,27 @@ object Policy {
         runCatching { dpm(ctx).setLockTaskPackages(admin(ctx), apps.distinct().toTypedArray()) }
     }
 
+    /** Camera, screenshots, brightness and Android system-update window from the profile. */
+    fun applyDeviceSettings(ctx: Context, s: org.json.JSONObject) {
+        if (!isOwner(ctx)) return
+        val d = dpm(ctx); val a = admin(ctx)
+        runCatching { d.setCameraDisabled(a, s.optBoolean("block_camera", false)) }
+        runCatching { d.setScreenCaptureDisabled(a, s.optBoolean("block_screenshots", false)) }
+        val b = s.optInt("brightness", 0)
+        if (b > 0) runCatching {
+            d.setSystemSetting(a, Settings.System.SCREEN_BRIGHTNESS_MODE, "0")
+            d.setSystemSetting(a, Settings.System.SCREEN_BRIGHTNESS, b.coerceIn(10, 255).toString())
+        }
+        runCatching {
+            val pol = when (s.optString("os_updates", "night")) {
+                "auto" -> android.app.admin.SystemUpdatePolicy.createAutomaticInstallPolicy()
+                "postpone" -> android.app.admin.SystemUpdatePolicy.createPostponeInstallPolicy()
+                else -> android.app.admin.SystemUpdatePolicy.createWindowedInstallPolicy(0, 300)
+            }
+            d.setSystemUpdatePolicy(a, pol)
+        }
+    }
+
     fun setScreenTimeout(ctx: Context, seconds: Int) {
         if (!isOwner(ctx) || seconds <= 0) return
         runCatching {

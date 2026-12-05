@@ -59,6 +59,7 @@ class LauncherActivity : Activity() {
     private lateinit var header: LinearLayout
     private lateinit var logoView: ImageView
     private lateinit var brandTitle: TextView
+    private lateinit var wifiBtn: TextView
     private var tiles = listOf<Tile>()
     private var logoTaps = 0
     private var firstTap = 0L
@@ -194,7 +195,7 @@ class LauncherActivity : Activity() {
             setPadding(dp(20), 0, dp(20), 0)
         }
         header.addView(clock)
-        val wifi = TextView(this).apply {
+        wifiBtn = TextView(this).apply {
             text = "וויי-פיי"
             textSize = 16f
             setTextColor(Color.WHITE)
@@ -202,7 +203,7 @@ class LauncherActivity : Activity() {
             setPadding(dp(18), dp(10), dp(18), dp(10))
             setOnClickListener { startActivity(Intent(this@LauncherActivity, WifiActivity::class.java)) }
         }
-        header.addView(wifi)
+        header.addView(wifiBtn)
         col.addView(header, LinearLayout.LayoutParams(-1, -2))
 
         // admin bar
@@ -269,6 +270,8 @@ class LauncherActivity : Activity() {
         val dev = sync?.optJSONObject("device")
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         status.text = dev?.optString("name").orEmpty()
+
+        wifiBtn.visibility = if (profile?.optJSONObject("settings")?.optBoolean("hide_wifi", false) == true && !Prefs.adminMode) View.GONE else View.VISIBLE
 
         // brand: header colour, title, logo
         val brand = profile?.optJSONObject("brand")

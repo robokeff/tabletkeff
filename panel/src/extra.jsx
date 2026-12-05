@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { sb } from './supabase.js'
+import { shortUrl, normUrl } from './profiles.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -180,7 +181,12 @@ export function Library({ library, profiles = [], load, toast }) {
   const usedIn = x => profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package))
   const domains = Object.entries(library.filter(x => x.url).reduce((a, x) => { const h = host(x.url); a[h] = (a[h] || 0) + 1; return a }, {})).sort((a, b) => b[1] - a[1])
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const dupKey = x => x.kind === 'link' ? 'u:' + normUrl(x.url) : 'p:' + x.package
+  const counts = library.reduce((a, x) => { const k = dupKey(x); a[k] = (a[k] || 0) + 1; const t = 't:' + x.kind + x.title.trim(); a[t] = (a[t] || 0) + 1; return a }, {})
+  const isDup = x => counts[dupKey(x)] > 1 || counts['t:' + x.kind + x.title.trim()] > 1
+  const dupCount = library.filter(isDup).length
   const list = library.filter(x => {
+    if (use === 'dups' && !isDup(x)) return false
     const hay = `${x.title} ${x.url || ''} ${x.package || ''}`.toLowerCase()
     if (words.some(w => !hay.includes(w))) return false
     if (kind !== 'all' && x.kind !== kind) return false
@@ -192,7 +198,7 @@ export function Library({ library, profiles = [], load, toast }) {
     if (prof !== 'all' && !u.some(p => p.id === prof)) return false
     if (dom !== 'all' && host(x.url) !== dom) return false
     return true
-  }).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title, 'he') : sort === 'new' ? (b.created_at > a.created_at ? 1 : -1) : usedIn(b).length - usedIn(a).length)
+  }).sort((a, b) => sort === 'dupkey' ? dupKey(a).localeCompare(dupKey(b)) || a.title.localeCompare(b.title, 'he') : sort === 'title' ? a.title.localeCompare(b.title, 'he') : sort === 'new' ? (b.created_at > a.created_at ? 1 : -1) : usedIn(b).length - usedIn(a).length)
   useEffect(() => setPage(0), [q, kind, vis, use, prof, dom, sort])
   const shown = list.slice(page * PER, page * PER + PER)
   const toggle = id => { const s = new Set(sel); s.has(id) ? s.delete(id) : s.add(id); setSel(s) }
@@ -240,6 +246,13 @@ export function Library({ library, profiles = [], load, toast }) {
           {chip(vis === 'all', 'הכול', () => setVis('all'))}{chip(vis === 'home', '🏠 מסך הבית', () => setVis('home'), 'green')}{chip(vis === 'allow', '✅ מאושר בלבד', () => setVis('allow'), 'green')}
           <span className="muted" style={{ marginRight: 10 }}>שימוש:</span>
           {chip(use === 'all', 'הכול', () => setUse('all'))}{chip(use === 'used', 'בשימוש', () => setUse('used'))}{chip(use === 'unused', 'לא בשימוש', () => setUse('unused'))}
+          {chip(use === 'dups', `⚠️ כפילויות (${dupCount})`, () => { setUse('dups'); setSort('dupkey') }, 'yellow')}
+          {use === 'dups' && dupCount > 0 && <button className="danger small" onClick={() => {
+            const seen = new Set(); const extra = []
+            library.filter(x => isDup(x)).sort((a, b) => usedIn(b).length - usedIn(a).length).forEach(x => { const k = dupKey(x); if (seen.has(k)) extra.push(x); else seen.add(k) })
+            if (!extra.length) return toast('הכפילויות הן רק בשם, לא בכתובת. בדקו ידנית.')
+            remove(extra)
+          }}>מחיקת כפילויות בכתובת (משאיר אחד מכל אחד)</button>}
         </div>
         <div className="row" style={{ gap: 8 }}>
           <select value={prof} onChange={e => setProf(e.target.value)}><option value="all">בכל פרופיל</option>{profiles.map(p => <option key={p.id} value={p.id}>בפרופיל: {p.name}</option>)}</select>
@@ -262,14 +275,14 @@ export function Library({ library, profiles = [], load, toast }) {
       {view === 'cards' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
           {shown.map(x => { const u = usedIn(x); return (
-            <div key={x.id} className="card" style={{ margin: 0, padding: 14, border: sel.has(x.id) ? '2px solid var(--blue)' : '2px solid transparent', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div key={x.id} className={`card ${isDup(x) && use === 'dups' ? 'dup' : ''}`} style={{ margin: 0, padding: 14, border: sel.has(x.id) ? '2px solid var(--blue)' : '2px solid transparent', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
                 <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
-                {x.kind === 'link' && fav(x.url) ? <img src={fav(x.url)} width={32} height={32} style={{ borderRadius: 8, background: '#f3f8fc' }} onError={e => e.target.style.visibility = 'hidden'} />
+                {x.kind === 'link' && (x.image_url || fav(x.url)) ? <img src={x.image_url || fav(x.url)} width={40} height={40} style={{ borderRadius: 8, objectFit: 'cover', background: '#f3f8fc' }} onError={e => { e.target.src = fav(x.url) }} /> : x.icon_url ? <img src={x.icon_url} width={40} height={40} style={{ borderRadius: 8, background: '#f3f8fc' }} onError={e => e.target.style.visibility = 'hidden'} />
                   : <span style={{ fontSize: 26 }}>📱</span>}
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.title}</b>
-                  <span className="muted" dir="ltr" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right' }}>{x.kind === 'link' ? host(x.url) : x.package}</span>
+                  <span className="muted" dir="ltr" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right' }}>{x.kind === 'link' ? shortUrl(x.url, 34) : x.package}</span>
                 </div>
               </div>
               <div className="row" style={{ gap: 6 }}>
@@ -292,7 +305,7 @@ export function Library({ library, profiles = [], load, toast }) {
             <tr key={x.id} className={sel.has(x.id) ? 'sel' : ''}>
               <td><input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} /></td>
               <td><b>{x.kind === 'app' ? '📱 ' : ''}{x.title}</b></td>
-              <td className="muted" dir="ltr" style={{ textAlign: 'right', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.url ? <a href={x.url} target="_blank">{x.url}</a> : x.package}</td>
+              <td className="muted" dir="ltr" style={{ textAlign: 'right', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.url ? <a href={x.url} target="_blank" title={x.url}>{shortUrl(x.url, 45)}</a> : x.package}</td>
               <td>{x.kind === 'link' && <span className={`pill ${x.show_default ? 'p-open' : 'p-pending'}`}>{x.show_default ? 'מסך הבית' : 'מאושר בלבד'}</span>}</td>
               <td className="muted" title={u.map(p => p.name).join(', ')}>{u.length || '—'}</td>
               <td><div className="row" style={{ gap: 6 }}><button className="ghost small" onClick={() => setEdit(x)}>✏️</button><button className="ghost small" onClick={() => remove([x])}>🗑</button></div></td>

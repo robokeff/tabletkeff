@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import QRCode from 'qrcode'
 import { sb, APK_URL, ADMIN_COMPONENT } from './supabase.js'
+import { Profiles } from './profiles.jsx'
+import Landing from './landing.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker, Brands } from './extra.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -72,7 +74,7 @@ export default function App() {
   }, [isAdmin, load])
 
   if (!ready) return null
-  if (!session) return <Login />
+  if (!session) return <><Landing loginForm={<Login />} /><Banners /></>
   if (needMfa) return <MfaPrompt />
   if (isAdmin === false) return (
     <div className="login card"><img src="/tabletkeff/logo.png" /><p>למשתמש הזה אין הרשאת ניהול.</p>
@@ -110,6 +112,7 @@ export default function App() {
         {tab === 'settings' && <SettingsTab {...ctx} session={session} />}
       </main>
       {toast && <div className="toast">{toast}</div>}
+      <Banners />
     </>
   )
 }
@@ -461,179 +464,6 @@ function Groups({ groups, profiles, devices, load, toast }) {
   )
 }
 
-// ======================= Profiles =======================
-const emptyProfile = () => ({
-  name: 'פרופיל חדש', apps: [], links: [],
-  settings: { landscape: true, exit_code: String(Math.floor(1000 + Math.random() * 9000)), restrict_sites: false, allowed_domains: [], wallpaper_url: '', screen_timeout_sec: 0 },
-  schedule: { enabled: false, days: {} },
-})
-
-function Profiles({ profiles, groups, devices, library, brands = [], load, toast }) {
-  const [selId, setSelId] = useState(profiles[0]?.id || null)
-  const [wq, setWq] = useState('')
-  const [wf, setWf] = useState('all')
-  const [draft, setDraft] = useState(null)
-  const cur = profiles.find(p => p.id === selId)
-  useEffect(() => { setDraft(cur ? JSON.parse(JSON.stringify(cur)) : null) }, [selId, cur?.updated_at])
-
-  async function create(from) {
-    const base = from ? { ...JSON.parse(JSON.stringify(from)), name: `${from.name} (העתק)` } : emptyProfile()
-    delete base.id; delete base.created_at; delete base.updated_at
-    const { data, error } = await sb.from('profiles').insert(base).select().single()
-    if (error) return toast(error.message)
-    await load(); setSelId(data.id)
-  }
-  async function save() {
-    const { id, created_at, updated_at, ...rest } = draft
-    const { error } = await sb.from('profiles').update(rest).eq('id', id)
-    if (error) return toast(error.message)
-    const gids = groups.filter(g => g.profile_id === id).map(g => g.id)
-    const ids = devices.filter(d => gids.includes(d.group_id)).map(d => d.id)
-    if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
-    await sb.from('audit_log').insert({ action: 'profile_saved', details: { profile: draft.name } })
-    toast(`נשמר ונשלח ל-${ids.length} מכשירים`); load()
-  }
-  const set = (path, v) => setDraft(d => {
-    const n = JSON.parse(JSON.stringify(d)); let o = n
-    path.slice(0, -1).forEach(k => { o[k] = o[k] ?? {}; o = o[k] }); o[path.at(-1)] = v; return n
-  })
-  const dirty = draft && cur && JSON.stringify(draft) !== JSON.stringify(cur)
-
-  return (
-    <div className="grid2">
-      <div className="card">
-        <h2>פרופילים</h2>
-        {profiles.map(p => (
-          <div key={p.id} className={`list-item ${p.id === selId ? 'on' : ''}`} onClick={() => setSelId(p.id)}>
-            <b>{p.name}</b>
-            <div className="muted">{p.links.filter(l => l.show !== false).length} קישורים במסך הבית{p.links.some(l => l.show === false) ? ` + ${p.links.filter(l => l.show === false).length} מאושרים` : ''} · {p.apps.length} אפליקציות · {groups.filter(g => g.profile_id === p.id).length} קבוצות</div>
-          </div>))}
-        <button className="green" style={{ width: '100%' }} onClick={() => create()}>+ פרופיל חדש</button>
-      </div>
-
-      {draft ? (
-        <div className="card">
-          <div className="row" style={{ marginBottom: 10 }}>
-            <input value={draft.name} onChange={e => set(['name'], e.target.value)} style={{ fontSize: 20, fontWeight: 700, flex: 1 }} />
-            <button disabled={!dirty} onClick={save}>💾 שמירה ושליחה</button>
-            <button className="ghost" onClick={() => create(cur)}>שכפול</button>
-            <button className="ghost" onClick={async () => {
-              if (!confirm('למחוק את הפרופיל?')) return
-              await sb.from('profiles').delete().eq('id', draft.id); setSelId(null); load()
-            }}>מחיקה</button>
-          </div>
-
-          {library.some(x => x.kind === 'link') && <>
-            <h3>📋 מהרשימה הלבנה</h3>
-            <p className="muted">לכל אתר מהרשימה הלבנה בוחרים אם הוא יופיע בפרופיל הזה במסך הבית, יהיה מאושר בלבד, או לא ייכלל בכלל.</p>
-            <div className="row" style={{ marginBottom: 8 }}>
-              <input placeholder="חיפוש ברשימה הלבנה…" value={wq} onChange={e => setWq(e.target.value)} />
-              {[['all', 'הכול'], ['in', 'בפרופיל'], ['out', 'לא בפרופיל']].map(([k, t]) =>
-                <button key={k} className={wf === k ? 'navy small' : 'ghost small'} onClick={() => setWf(k)}>{t}</button>)}
-            </div>
-            <div style={{ maxHeight: 420, overflow: 'auto', marginBottom: 10 }}>
-            <table><tbody>{library.filter(x => x.kind === 'link' && (!wq || x.title.includes(wq) || (x.url || '').includes(wq)))
-              .filter(x => wf === 'all' || (wf === 'in') === draft.links.some(l => l.url === x.url)).map(x => {
-              const i = draft.links.findIndex(l => l.url === x.url)
-              const st = i < 0 ? 'none' : draft.links[i].show === false ? 'allow' : 'home'
-              const change = v => {
-                const links = draft.links.filter(l => l.url !== x.url)
-                if (v !== 'none') links.push({ title: x.title, url: x.url, show: v === 'home' })
-                set(['links'], links)
-                if (v === 'allow') set(['settings', 'restrict_sites'], true)
-              }
-              return <tr key={x.id}><td><b>{x.title}</b></td><td className="muted" dir="ltr" style={{ textAlign: 'right' }}>{x.url}</td>
-                <td><div className="row" style={{ gap: 4 }}>
-                  {[['home', '🏠 במסך הבית'], ['allow', '✅ מאושר בלבד'], ['none', '— לא כלול']].map(([k, t]) =>
-                    <button key={k} className={st === k ? (k === 'none' ? 'navy small' : 'green small') : 'ghost small'} onClick={() => change(k)}>{t}</button>)}
-                </div></td></tr>
-            })}</tbody></table></div>
-          </>}
-
-          <h3>🔗 קישורים בפרופיל</h3>
-          <p className="muted">לכל קישור בוחרים: <b>במסך הבית</b> (אריח שהתלמידים לוחצים עליו) או <b>מאושר בלבד</b> (לא מופיע, אבל מותר להגיע אליו מתוך קישור אחר).</p>
-          {draft.links.map((l, i) => (
-            <div key={i} className="line-edit" style={{ gridTemplateColumns: '1fr 2fr 150px auto' }}>
-              <input placeholder="כותרת" value={l.title || ''} onChange={e => set(['links', i, 'title'], e.target.value)} />
-              <input placeholder="https://…" dir="ltr" value={l.url || ''} onChange={e => set(['links', i, 'url'], e.target.value)} />
-              <select value={l.show === false ? 'allow' : 'home'} onChange={e => {
-                set(['links', i, 'show'], e.target.value === 'home')
-                if (e.target.value === 'allow') set(['settings', 'restrict_sites'], true)
-              }}>
-                <option value="home">🏠 במסך הבית</option>
-                <option value="allow">✅ מאושר בלבד</option>
-              </select>
-              <button className="ghost small" onClick={() => set(['links'], draft.links.filter((_, j) => j !== i))}>✕</button>
-            </div>))}
-          <div className="row"><button className="ghost small" onClick={() => set(['links'], [...draft.links, { title: '', url: '' }])}>+ קישור</button>
-            <LibraryPicker items={library.filter(x => x.kind === 'link')} onPick={x => set(['links'], [...draft.links, { title: x.title, url: x.url, show: x.show_default !== false }])} /></div>
-
-          <h3>📱 אפליקציות</h3>
-          {draft.settings.sf_apps?.length > 0 && <div className="card" style={{ background: '#f9eeda', boxShadow: 'none' }}>
-            <b>אפליקציות שהיו בפרופיל בסקייל פיוז'ן:</b> {draft.settings.sf_apps.join(' · ')}
-            <div className="muted">כדי להתקין אותן, מוסיפים כל אחת עם קישור לקובץ APK.</div></div>}
-          <p className="muted">האפליקציה מותקנת בשקט מקובץ APK בקישור ישיר. מספר גרסה גבוה יותר מעדכן אותה במכשירים.</p>
-          {draft.apps.map((a, i) => (
-            <div key={i} className="line-edit" style={{ gridTemplateColumns: '1fr 1.3fr 2fr 80px auto' }}>
-              <input placeholder="שם" value={a.name || ''} onChange={e => set(['apps', i, 'name'], e.target.value)} />
-              <input placeholder="package" dir="ltr" value={a.package || ''} onChange={e => set(['apps', i, 'package'], e.target.value)} />
-              <input placeholder="קישור לקובץ APK" dir="ltr" value={a.apk_url || ''} onChange={e => set(['apps', i, 'apk_url'], e.target.value)} />
-              <input placeholder="גרסה" type="number" value={a.version_code || ''} onChange={e => set(['apps', i, 'version_code'], +e.target.value || 0)} />
-              <button className="ghost small" onClick={() => set(['apps'], draft.apps.filter((_, j) => j !== i))}>✕</button>
-            </div>))}
-          <div className="row"><button className="ghost small" onClick={() => set(['apps'], [...draft.apps, { name: '', package: '', apk_url: '', version_code: 0 }])}>+ אפליקציה</button>
-            <LibraryPicker items={library.filter(x => x.kind === 'app')} onPick={x => set(['apps'], [...draft.apps, { name: x.title, package: x.package, apk_url: x.apk_url, version_code: x.version_code || 0 }])} /></div>
-
-          <h3>🎨 מיתוג</h3>
-          <div className="row">
-            <select value={draft.settings.brand_id || ''} onChange={e => set(['settings', 'brand_id'], e.target.value || null)}>
-              <option value="">ללא מיתוג (ברירת מחדל Tabletkeff)</option>
-              {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-            {(() => { const b = brands.find(x => x.id === draft.settings.brand_id); return b ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: b.header_color, color: b.text_color, padding: '6px 12px', borderRadius: 10 }}>
-              {b.logo_url && <img src={b.logo_url} height={26} style={{ borderRadius: 6 }} />}<b>{b.title || b.name}</b>
-              {b.wallpaper_url && <img src={b.wallpaper_url} height={26} style={{ borderRadius: 4 }} />}</div> : null })()}
-          </div>
-
-          <h3>⚙️ הגדרות</h3>
-          <div className="row" style={{ gap: 18 }}>
-            <label><input type="checkbox" checked={!!draft.settings.landscape} onChange={e => set(['settings', 'landscape'], e.target.checked)} /> מצב שוכב (לרוחב)</label>
-            <div className="field"><label>קוד יציאה למנהל</label>
-              <input value={draft.settings.exit_code || ''} onChange={e => set(['settings', 'exit_code'], e.target.value.replace(/\D/g, ''))} style={{ width: 120 }} /></div>
-            <div className="field"><label>כיבוי מסך אחרי (שניות, 0 = ברירת מחדל)</label>
-              <input type="number" value={draft.settings.screen_timeout_sec || 0} onChange={e => set(['settings', 'screen_timeout_sec'], +e.target.value)} style={{ width: 120 }} /></div>
-          </div>
-          <div className="field"><label>תמונת רקע (קישור לתמונה)</label>
-            <input dir="ltr" value={draft.settings.wallpaper_url || ''} onChange={e => set(['settings', 'wallpaper_url'], e.target.value)} /></div>
-          <label><input type="checkbox" checked={!!draft.settings.restrict_sites} onChange={e => set(['settings', 'restrict_sites'], e.target.checked)} /> לחסום כל אתר שלא ברשימת הקישורים (גם המוצגים וגם המאושרים בלבד)</label>
-          {draft.settings.restrict_sites && <div className="field" style={{ marginTop: 8 }}><label>אתרים מותרים נוספים (מופרדים בפסיק)</label>
-            <input dir="ltr" value={(draft.settings.allowed_domains || []).join(', ')}
-              onChange={e => set(['settings', 'allowed_domains'], e.target.value.split(',').map(s => s.trim()).filter(Boolean))} /></div>}
-          <p className="muted">לחיצה 5 פעמים על הלוגו בטאבלט פותחת את חלון קוד המנהל.</p>
-
-          <h3>🕒 לוח זמנים לפתיחה וסגירה</h3>
-          <label><input type="checkbox" checked={!!draft.schedule.enabled} onChange={e => set(['schedule', 'enabled'], e.target.checked)} /> להפעיל לוח זמנים (מחוץ לשעות המכשיר סגור)</label>
-          {draft.schedule.enabled && <div className="days" style={{ marginTop: 10 }}>
-            {DAYS.map((n, i) => {
-              const day = draft.schedule.days?.[i]
-              return <React.Fragment key={i}>
-                <span>{n}</span>
-                <input type="checkbox" checked={!!day} onChange={e => set(['schedule', 'days', String(i)], e.target.checked ? { open: '08:00', close: '14:00' } : undefined)} />
-                {day ? <>
-                  <input type="time" value={day.open} onChange={e => set(['schedule', 'days', String(i), 'open'], e.target.value)} />
-                  <input type="time" value={day.close} onChange={e => set(['schedule', 'days', String(i), 'close'], e.target.value)} />
-                </> : <><span className="muted">סגור כל היום</span><span /></>}
-              </React.Fragment>
-            })}
-          </div>}
-          {dirty && <div className="actions"><b>יש שינויים שלא נשמרו</b><button className="green" onClick={save}>💾 שמירה ושליחה</button>
-            <button className="ghost" onClick={() => setDraft(JSON.parse(JSON.stringify(cur)))}>ביטול</button></div>}
-        </div>
-      ) : <div className="card"><p className="muted">בחרו פרופיל או צרו חדש.</p></div>}
-    </div>
-  )
-}
-
 // ======================= Enroll (QR) =======================
 function Enroll({ settings }) {
   const [ssid, setSsid] = useState('')
@@ -705,4 +535,21 @@ function Log({ settings }) {
       </table>
     </div>
   )
+}
+
+// cookie notice + "new version" prompt
+function Banners() {
+  const [cookie, setCookie] = useState(() => { try { return !localStorage.getItem('tk_cookie_ok') } catch { return false } })
+  const [update, setUpdate] = useState(false)
+  useEffect(() => {
+    const mine = typeof __BUILD__ !== 'undefined' ? __BUILD__ : ''
+    const check = () => fetch('/tabletkeff/version.json?t=' + Date.now()).then(r => r.json()).then(v => { if (mine && v.build !== mine) setUpdate(true) }).catch(() => {})
+    const t = setInterval(check, 3 * 60 * 1000); check()
+    return () => clearInterval(t)
+  }, [])
+  if (update) return <div className="banner"><span>🎉 יש גרסה חדשה של הפאנל.</span><div className="spacer" />
+    <button className="green" onClick={async () => { try { const rs = await navigator.serviceWorker?.getRegistrations(); rs?.forEach(r => r.update()) } catch {} location.reload() }}>רענון עכשיו</button></div>
+  if (cookie) return <div className="banner"><span>🍪 האתר משתמש בעוגיות ובאחסון מקומי חיוניים בלבד, לצורך התחברות ושמירת העדפות. אין עוגיות פרסום או מעקב.</span>
+    <button className="yellow" onClick={() => { try { localStorage.setItem('tk_cookie_ok', '1') } catch {} setCookie(false) }}>הבנתי</button></div>
+  return null
 }

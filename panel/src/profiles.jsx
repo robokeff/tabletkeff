@@ -1,0 +1,397 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import { sb, SUPABASE_URL } from './supabase.js'
+
+const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
+export const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
+export const shortUrl = (u, n = 38) => {
+  try { const x = new URL(u); const s = x.hostname.replace(/^www\./, '') + (x.pathname !== '/' ? decodeURIComponent(x.pathname) : ''); return s.length > n ? s.slice(0, n - 1) + '…' : s } catch { return (u || '').slice(0, n) }
+}
+export const fav = u => { const h = host(u); return h ? `https://www.google.com/s2/favicons?sz=64&domain=${h}` : '' }
+export const normUrl = u => (u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '')
+
+export async function playSearch(body) {
+  const { data: { session } } = await sb.auth.getSession()
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/play-search`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+    body: JSON.stringify(body),
+  })
+  const j = await r.json()
+  if (j.error) throw new Error(j.error)
+  return j.results || []
+}
+
+const emptyProfile = () => ({
+  name: 'פרופיל חדש', apps: [], links: [],
+  settings: { landscape: true, exit_code: String(Math.floor(1000 + Math.random() * 9000)), restrict_sites: true, allowed_domains: [], wallpaper_url: '', screen_timeout_sec: 0 },
+  schedule: { enabled: false, days: {} },
+})
+
+const Seg = ({ value, options, onChange }) => (
+  <div className="seg">{options.map(([k, t]) => <button key={k} className={value === k ? 'on ' + k : ''} onClick={() => onChange(k)}>{t}</button>)}</div>
+)
+
+export function Profiles({ profiles, groups, devices, library, brands = [], load, toast }) {
+  const [selId, setSelId] = useState(null)
+  const [draft, setDraft] = useState(null)
+  const [tab, setTab] = useState('sites')
+  const [pq, setPq] = useState('')
+  const cur = profiles.find(p => p.id === selId)
+  useEffect(() => { if (!selId && profiles.length) setSelId(profiles[0].id) }, [profiles.length])
+  useEffect(() => { setDraft(cur ? JSON.parse(JSON.stringify(cur)) : null) }, [selId, cur?.updated_at])
+  const dirty = draft && cur && JSON.stringify(draft) !== JSON.stringify(cur)
+  const set = (path, v) => setDraft(d => {
+    const n = JSON.parse(JSON.stringify(d)); let o = n
+    path.slice(0, -1).forEach(k => { o[k] = o[k] ?? {}; o = o[k] }); o[path.at(-1)] = v; return n
+  })
+  const groupsOf = id => groups.filter(g => g.profile_id === id)
+
+  async function create(from) {
+    const base = from ? { ...JSON.parse(JSON.stringify(from)), name: `${from.name} (העתק)` } : emptyProfile()
+    delete base.id; delete base.created_at; delete base.updated_at; delete base.sf_id
+    const { data, error } = await sb.from('profiles').insert(base).select().single()
+    if (error) return toast(error.message)
+    await load(); setSelId(data.id); toast(from ? 'הפרופיל שוכפל' : 'נוצר פרופיל חדש')
+  }
+  async function save() {
+    const { id, created_at, updated_at, sf_id, ...rest } = draft
+    const { error } = await sb.from('profiles').update(rest).eq('id', id)
+    if (error) return toast(error.message)
+    const gids = groupsOf(id).map(g => g.id)
+    const ids = devices.filter(d => gids.includes(d.group_id)).map(d => d.id)
+    if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    await sb.from('audit_log').insert({ action: 'profile_saved', details: { profile: draft.name } })
+    toast(`נשמר ונשלח ל-${ids.length} מכשירים`); load()
+  }
+  async function remove(p) {
+    const g = groupsOf(p.id)
+    if (!confirm(`למחוק את הפרופיל "${p.name}"?${g.length ? `\n${g.length} קבוצות יישארו בלי פרופיל.` : ''}`)) return
+    await sb.from('profiles').delete().eq('id', p.id); setSelId(null); load(); toast('הפרופיל נמחק')
+  }
+
+  const plist = profiles.filter(p => !pq || p.name.includes(pq))
+  const home = draft?.links.filter(l => l.show !== false).length || 0
+  const allow = draft?.links.filter(l => l.show === false).length || 0
+
+  return (
+    <div className="split">
+      <aside className="card side">
+        <div className="row" style={{ marginBottom: 10 }}>
+          <h2 style={{ margin: 0 }}>פרופילים</h2><div className="spacer" />
+          <button className="green small" onClick={() => create()}>+ חדש</button>
+        </div>
+        <input placeholder="חיפוש פרופיל…" value={pq} onChange={e => setPq(e.target.value)} style={{ width: '100%', marginBottom: 10 }} />
+        <div className="side-list">
+          {plist.map(p => (
+            <div key={p.id} className={`plist ${p.id === selId ? 'on' : ''}`} onClick={() => { if (dirty && !confirm('יש שינויים שלא נשמרו. לעבור בכל זאת?')) return; setSelId(p.id) }}>
+              <div className="row" style={{ flexWrap: 'nowrap' }}>
+                <b style={{ flex: 1 }}>{p.name}</b>
+                <button className="icon" title="שכפול" onClick={e => { e.stopPropagation(); create(p) }}>⧉</button>
+                <button className="icon" title="מחיקה" onClick={e => { e.stopPropagation(); remove(p) }}>🗑</button>
+              </div>
+              <div className="muted">🔗 {p.links.length} · 📱 {p.apps.length} · 🏫 {groupsOf(p.id).length} קבוצות</div>
+            </div>))}
+        </div>
+      </aside>
+
+      {!draft ? <div className="card"><p className="muted">בחרו פרופיל מהרשימה או צרו חדש.</p></div> : (
+        <section className="card editor">
+          <div className="editor-head">
+            <input className="title-input" value={draft.name} onChange={e => set(['name'], e.target.value)} />
+            <div className="row" style={{ gap: 6 }}>
+              <span className="pill p-open">🏠 {home} במסך הבית</span>
+              <span className="pill p-pending">✅ {allow} מאושרים</span>
+              <span className="pill" style={{ background: '#eef2f6' }}>📱 {draft.apps.length} אפליקציות</span>
+              <span className="pill" style={{ background: '#eef2f6' }}>🏫 {groupsOf(draft.id).length} קבוצות</span>
+            </div>
+          </div>
+          <div className="tabs2">
+            {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות']].map(([k, t]) =>
+              <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
+          </div>
+          {tab === 'sites' && <SitesTab draft={draft} set={set} library={library} load={load} toast={toast} />}
+          {tab === 'apps' && <AppsTab draft={draft} set={set} library={library} load={load} toast={toast} />}
+          {tab === 'brand' && <BrandTab draft={draft} set={set} brands={brands} />}
+          {tab === 'settings' && <SettingsTab draft={draft} set={set} />}
+          {tab === 'schedule' && <ScheduleTab draft={draft} set={set} />}
+          {tab === 'groups' && <GroupsTab draft={draft} groups={groups} devices={devices} load={load} toast={toast} />}
+
+          <div className={`savebar ${dirty ? 'show' : ''}`}>
+            <b>{dirty ? 'יש שינויים שלא נשמרו' : 'הכול שמור'}</b>
+            <div className="spacer" />
+            {dirty && <button className="ghost" onClick={() => setDraft(JSON.parse(JSON.stringify(cur)))}>ביטול שינויים</button>}
+            <button className="green" disabled={!dirty} onClick={save}>💾 שמירה ושליחה לטאבלטים</button>
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
+// ---------------- Sites ----------------
+function SitesTab({ draft, set, library, load, toast }) {
+  const [q, setQ] = useState('')
+  const [subj, setSubj] = useState('all')
+  const [grade, setGrade] = useState('all')
+  const [only, setOnly] = useState('all')
+  const [page, setPage] = useState(0)
+  const [adding, setAdding] = useState(false)
+  const [nl, setNl] = useState({ title: '', url: '' })
+  const PER = 40
+  const links = library.filter(x => x.kind === 'link')
+  const subjects = useMemo(() => [...new Set(links.flatMap(x => x.subjects || []))].sort(), [library])
+  const grades = useMemo(() => [...new Set(links.flatMap(x => x.grades || []))].sort(), [library])
+  const stateOf = x => { const l = draft.links.find(l => normUrl(l.url) === normUrl(x.url)); return !l ? 'none' : l.show === false ? 'allow' : 'home' }
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const list = links.filter(x => {
+    const hay = `${x.title} ${x.url} ${x.description || ''} ${(x.subjects || []).join(' ')}`.toLowerCase()
+    if (words.some(w => !hay.includes(w))) return false
+    if (subj !== 'all' && !(x.subjects || []).includes(subj)) return false
+    if (grade !== 'all' && !(x.grades || []).includes(grade)) return false
+    const st = stateOf(x)
+    if (only === 'in' && st === 'none') return false
+    if (only === 'out' && st !== 'none') return false
+    if (only === 'home' && st !== 'home') return false
+    if (only === 'allow' && st !== 'allow') return false
+    return true
+  }).sort((a, b) => (stateOf(a) === 'none') - (stateOf(b) === 'none') || a.title.localeCompare(b.title, 'he'))
+  useEffect(() => setPage(0), [q, subj, grade, only])
+  const shown = list.slice(page * PER, page * PER + PER)
+
+  function apply(items, v) {
+    const keys = new Set(items.map(x => normUrl(x.url)))
+    let next = draft.links.filter(l => !keys.has(normUrl(l.url)))
+    if (v !== 'none') next = next.concat(items.map(x => ({ title: x.title, url: x.url, show: v === 'home' })))
+    set(['links'], next)
+    if (v === 'allow' && !draft.settings.restrict_sites) set(['settings', 'restrict_sites'], true)
+  }
+  // links in the profile that are not in the whitelist (added by hand earlier)
+  const orphans = draft.links.filter(l => !links.some(x => normUrl(x.url) === normUrl(l.url)))
+
+  async function addNew() {
+    if (!nl.title.trim() || !/^https?:\/\//.test(nl.url.trim())) return toast('צריך שם וכתובת שמתחילה ב-https://')
+    const { error } = await sb.from('library').insert({ kind: 'link', title: nl.title.trim(), url: nl.url.trim(), show_default: true })
+    if (error) return toast(error.message)
+    set(['links'], [...draft.links, { title: nl.title.trim(), url: nl.url.trim(), show: true }])
+    setNl({ title: '', url: '' }); setAdding(false); toast('נוסף לרשימה הלבנה ולפרופיל'); load()
+  }
+
+  return (
+    <div>
+      <div className="toolbar">
+        <input className="search" placeholder={`🔍 חיפוש ב-${links.length} אתרים מהרשימה הלבנה…`} value={q} onChange={e => setQ(e.target.value)} />
+        <select value={subj} onChange={e => setSubj(e.target.value)}><option value="all">כל תחומי הדעת</option>{subjects.map(s => <option key={s}>{s}</option>)}</select>
+        <select value={grade} onChange={e => setGrade(e.target.value)}><option value="all">כל הכיתות</option>{grades.map(s => <option key={s}>{s}</option>)}</select>
+        <Seg value={only} onChange={setOnly} options={[['all', 'הכול'], ['in', 'בפרופיל'], ['home', '🏠'], ['allow', '✅'], ['out', 'לא בפרופיל']]} />
+      </div>
+      <div className="bulk">
+        <span className="muted">{list.length} אתרים מוצגים · פעולה על כולם:</span>
+        <button className="small green" onClick={() => apply(list, 'home')}>🏠 הכול למסך הבית</button>
+        <button className="small" style={{ background: '#2b6f9c' }} onClick={() => apply(list, 'allow')}>✅ הכול למאושרים</button>
+        <button className="small ghost" onClick={() => apply(list, 'none')}>✕ הסרת כולם</button>
+        <div className="spacer" />
+        <button className="small ghost" onClick={() => setAdding(!adding)}>+ אתר שלא ברשימה</button>
+      </div>
+      {adding && <div className="row" style={{ marginBottom: 10 }}>
+        <input placeholder="שם" value={nl.title} onChange={e => setNl({ ...nl, title: e.target.value })} />
+        <input dir="ltr" placeholder="https://…" value={nl.url} onChange={e => setNl({ ...nl, url: e.target.value })} style={{ flex: 1 }} />
+        <button className="green small" onClick={addNew}>הוספה</button></div>}
+
+      <div className="rows">
+        {shown.map(x => { const st = stateOf(x); return (
+          <div key={x.id} className={`lrow ${st}`}>
+            <img src={x.image_url || fav(x.url)} className="thumb" onError={e => { e.target.src = fav(x.url) }} />
+            <div className="lmain">
+              <b>{x.title}</b>
+              <span className="muted" dir="ltr" title={x.url}>{shortUrl(x.url)}</span>
+              {(x.subjects?.length > 0 || x.grades?.length > 0) && <div className="tags">{(x.subjects || []).slice(0, 3).map(s => <span key={s}>{s}</span>)}{(x.grades || []).slice(0, 2).map(s => <span key={s} className="g">{s}</span>)}</div>}
+            </div>
+            <Seg value={st} onChange={v => apply([x], v)} options={[['home', '🏠 מסך הבית'], ['allow', '✅ מאושר'], ['none', '—']]} />
+          </div>) })}
+      </div>
+      {list.length > PER && <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
+        <button className="ghost small" disabled={page === 0} onClick={() => setPage(page - 1)}>הקודם</button>
+        <span className="muted">עמוד {page + 1} מתוך {Math.ceil(list.length / PER)}</span>
+        <button className="ghost small" disabled={(page + 1) * PER >= list.length} onClick={() => setPage(page + 1)}>הבא</button></div>}
+      {orphans.length > 0 && <>
+        <h3>קישורים בפרופיל שלא נמצאים ברשימה הלבנה ({orphans.length})</h3>
+        <div className="rows">{orphans.map((l, i) => (
+          <div key={i} className={`lrow ${l.show === false ? 'allow' : 'home'}`}>
+            <img src={fav(l.url)} className="thumb" />
+            <div className="lmain"><b>{l.title}</b><span className="muted" dir="ltr">{shortUrl(l.url)}</span></div>
+            <Seg value={l.show === false ? 'allow' : 'home'} onChange={v => set(['links'], v === 'none' ? draft.links.filter(x => x !== l) : draft.links.map(x => x === l ? { ...x, show: v === 'home' } : x))}
+              options={[['home', '🏠 מסך הבית'], ['allow', '✅ מאושר'], ['none', '—']]} />
+          </div>))}</div>
+      </>}
+    </div>
+  )
+}
+
+// ---------------- Apps ----------------
+function AppsTab({ draft, set, library, load, toast }) {
+  const [q, setQ] = useState('')
+  const [pq, setPq] = useState('')
+  const [res, setRes] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const mine = library.filter(x => x.kind === 'app')
+  const inProf = x => draft.apps.some(a => a.package === x.package)
+  const toggle = x => set(['apps'], inProf(x) ? draft.apps.filter(a => a.package !== x.package)
+    : [...draft.apps, { name: x.title, package: x.package, apk_url: x.apk_url || '', version_code: x.version_code || 0, icon_url: x.icon_url || '', source: x.source || (x.apk_url ? 'apk' : 'play') }])
+  async function search() {
+    if (!pq.trim()) return
+    setBusy(true); setRes(null)
+    try {
+      const m = pq.match(/id=([A-Za-z0-9_.]+)/)
+      setRes(await playSearch(m ? { pkg: m[1] } : /^[a-z][\w]*(\.[\w]+)+$/i.test(pq.trim()) ? { pkg: pq.trim() } : { q: pq }))
+    } catch (e) { toast('החיפוש נכשל: ' + e.message) }
+    setBusy(false)
+  }
+  async function addMine(r, alsoProfile) {
+    let item = mine.find(x => x.package === r.package)
+    if (!item) {
+      const { data, error } = await sb.from('library').insert({ kind: 'app', title: r.title, package: r.package, icon_url: r.icon_url, developer: r.developer, source: 'play' }).select().single()
+      if (error) return toast(error.message)
+      item = data
+    }
+    if (alsoProfile && !inProf(item)) toggle(item)
+    toast(alsoProfile ? 'נוסף לאפליקציות שלי ולפרופיל' : 'נוסף לאפליקציות שלי'); load()
+  }
+  const list = mine.filter(x => !q || `${x.title} ${x.package}`.toLowerCase().includes(q.toLowerCase()))
+  return (
+    <div>
+      <div className="playbox">
+        <b>🔎 חיפוש בחנות Google Play</b>
+        <div className="row" style={{ marginTop: 8 }}>
+          <input className="search" placeholder="שם אפליקציה, שם חבילה או קישור מהחנות…" value={pq} onChange={e => setPq(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} />
+          <button onClick={search} disabled={busy}>{busy ? 'מחפש…' : 'חיפוש'}</button>
+        </div>
+        {res && (res.length === 0 ? <p className="muted">לא נמצאו תוצאות.</p> :
+          <div className="appgrid" style={{ marginTop: 10 }}>{res.map(r => (
+            <div key={r.package} className="appcard">
+              {r.icon_url ? <img src={r.icon_url} /> : <span className="noicon">📱</span>}
+              <div className="lmain"><b>{r.title}</b><span className="muted" dir="ltr">{r.package}</span>{r.developer && <span className="muted">{r.developer}</span>}</div>
+              {mine.some(x => x.package === r.package) ? <span className="pill p-open">ברשימה שלי</span> :
+                <div className="col"><button className="green small" onClick={() => addMine(r, true)}>+ לפרופיל</button>
+                  <button className="ghost small" onClick={() => addMine(r, false)}>שמירה בלבד</button></div>}
+            </div>))}</div>)}
+        <p className="muted" style={{ margin: '8px 0 0' }}>אפליקציות מהחנות נשמרות ב"אפליקציות שלי" ואפשר לבחור אותן בכל פרופיל. אפליקציה עם קובץ APK מותקנת כבר עכשיו. אפליקציה מהחנות תותקן אוטומטית אחרי החיבור ל-Android Management.</p>
+      </div>
+
+      <div className="toolbar" style={{ marginTop: 14 }}>
+        <h3 style={{ margin: 0 }}>האפליקציות שלי ({mine.length})</h3>
+        <input className="search" placeholder="חיפוש באפליקציות שלי…" value={q} onChange={e => setQ(e.target.value)} />
+        <span className="muted">{draft.apps.length} בפרופיל</span>
+      </div>
+      {mine.length === 0 ? <p className="muted">עוד אין אפליקציות. חפשו בחנות למעלה, או הוסיפו קובץ APK בלשונית "רשימה לבנה".</p> :
+        <div className="appgrid">{list.map(x => { const on = inProf(x); return (
+          <div key={x.id} className={`appcard pick ${on ? 'on' : ''}`} onClick={() => toggle(x)}>
+            <input type="checkbox" checked={on} readOnly />
+            {x.icon_url ? <img src={x.icon_url} /> : <span className="noicon">📱</span>}
+            <div className="lmain"><b>{x.title}</b><span className="muted" dir="ltr">{x.package}</span>
+              <span className={`pill ${x.apk_url ? 'p-open' : 'p-pending'}`} style={{ alignSelf: 'flex-start' }}>{x.apk_url ? 'APK · מותקן עכשיו' : 'Google Play'}</span></div>
+          </div>) })}</div>}
+      {draft.settings.sf_apps?.length > 0 && <div className="note">
+        <b>אפליקציות שהיו בפרופיל בסקייל פיוז'ן:</b> {draft.settings.sf_apps.join(' · ')}
+        <div className="muted">אפשר לחפש כל אחת בחנות למעלה ולהוסיף אותה בלחיצה.</div></div>}
+    </div>
+  )
+}
+
+// ---------------- Brand ----------------
+function BrandTab({ draft, set, brands }) {
+  return (
+    <div className="brandpick">
+      {[{ id: null, name: 'ברירת מחדל', title: 'Tabletkeff', header_color: '#ffffff', text_color: '#1e2b3e' }, ...brands].map(b => {
+        const on = (draft.settings.brand_id || null) === b.id
+        return (
+          <div key={b.id || 'none'} className={`bcard ${on ? 'on' : ''}`} onClick={() => set(['settings', 'brand_id'], b.id)}>
+            <div className="bhead" style={{ background: b.header_color, color: b.text_color }}>
+              <img src={b.logo_url || '/tabletkeff/logo.png'} /><b>{b.title || b.name}</b></div>
+            <div className="bimg" style={{ background: b.wallpaper_url ? `url("${b.wallpaper_url}") center/cover` : 'linear-gradient(#eaf6fd,#fff)' }} />
+            <div className="bname">{on ? '✓ ' : ''}{b.name}</div>
+          </div>)
+      })}
+    </div>
+  )
+}
+
+// ---------------- Settings ----------------
+function SettingsTab({ draft, set }) {
+  const s = draft.settings
+  const Row = ({ title, desc, children }) => <div className="setrow"><div><b>{title}</b>{desc && <div className="muted">{desc}</div>}</div><div>{children}</div></div>
+  const Sw = ({ k }) => <label className="switch"><input type="checkbox" checked={!!s[k]} onChange={e => set(['settings', k], e.target.checked)} /><span /></label>
+  return (
+    <div className="setlist">
+      <Row title="מצב שוכב" desc="המסך מוצג לרוחב"><Sw k="landscape" /></Row>
+      <Row title="קוד יציאה למנהל" desc="לחיצה 5 פעמים על הלוגו בטאבלט ואז הקוד">
+        <input value={s.exit_code || ''} onChange={e => set(['settings', 'exit_code'], e.target.value.replace(/\D/g, ''))} style={{ width: 110, textAlign: 'center', fontSize: 18, letterSpacing: 3 }} /></Row>
+      <Row title="חסימת אתרים שלא ברשימה" desc="רק אתרים מהפרופיל (במסך הבית או מאושרים) נפתחים"><Sw k="restrict_sites" /></Row>
+      {s.restrict_sites && <Row title="דומיינים מותרים נוספים" desc="מופרדים בפסיק, למשל google.com">
+        <input dir="ltr" value={(s.allowed_domains || []).join(', ')} onChange={e => set(['settings', 'allowed_domains'], e.target.value.split(',').map(x => x.trim()).filter(Boolean))} style={{ width: 280 }} /></Row>}
+      <Row title="כיבוי מסך אחרי" desc="בשניות, 0 = ברירת המחדל של המכשיר">
+        <input type="number" value={s.screen_timeout_sec || 0} onChange={e => set(['settings', 'screen_timeout_sec'], +e.target.value)} style={{ width: 110 }} /></Row>
+      <Row title="בהירות מסך" desc="0 = ללא שינוי">
+        <input type="range" min="0" max="255" value={s.brightness || 0} onChange={e => set(['settings', 'brightness'], +e.target.value)} /> <span className="muted">{s.brightness ? Math.round(s.brightness / 2.55) + '%' : 'ללא שינוי'}</span></Row>
+      <Row title="חסימת מצלמה"><Sw k="block_camera" /></Row>
+      <Row title="חסימת צילומי מסך"><Sw k="block_screenshots" /></Row>
+      <Row title="הסתרת כפתור וויי-פיי" desc="התלמידים לא יוכלו להחליף רשת"><Sw k="hide_wifi" /></Row>
+      <Row title="עדכוני מערכת" desc="מתי הטאבלט מתקין עדכוני אנדרואיד">
+        <select value={s.os_updates || 'night'} onChange={e => set(['settings', 'os_updates'], e.target.value)}>
+          <option value="night">בלילה בלבד (00:00–05:00)</option><option value="auto">אוטומטי</option><option value="postpone">לדחות (30 יום)</option>
+        </select></Row>
+      <Row title="תמונת רקע משלכם" desc="דורסת את הרקע של המיתוג">
+        <input dir="ltr" placeholder="https://…" value={s.wallpaper_url || ''} onChange={e => set(['settings', 'wallpaper_url'], e.target.value)} style={{ width: 280 }} /></Row>
+    </div>
+  )
+}
+
+// ---------------- Schedule ----------------
+function ScheduleTab({ draft, set }) {
+  const sch = draft.schedule
+  const preset = (days, open, close) => { const d = {}; days.forEach(i => d[i] = { open, close }); set(['schedule'], { enabled: true, days: d }) }
+  return (
+    <div>
+      <div className="setrow"><div><b>להפעיל לוח זמנים</b><div className="muted">מחוץ לשעות המכשיר מציג מסך "סגור"</div></div>
+        <label className="switch"><input type="checkbox" checked={!!sch.enabled} onChange={e => set(['schedule', 'enabled'], e.target.checked)} /><span /></label></div>
+      {sch.enabled && <>
+        <div className="row" style={{ margin: '10px 0' }}><span className="muted">תבניות מהירות:</span>
+          <button className="ghost small" onClick={() => preset([0, 1, 2, 3, 4], '08:00', '14:00')}>א׳–ה׳ 08:00–14:00</button>
+          <button className="ghost small" onClick={() => preset([0, 1, 2, 3, 4, 5], '08:00', '13:00')}>א׳–ו׳ 08:00–13:00</button>
+          <button className="ghost small" onClick={() => preset([0, 1, 2, 3, 4], '08:00', '16:00')}>א׳–ה׳ 08:00–16:00</button></div>
+        <div className="days">
+          {DAYS.map((n, i) => { const day = sch.days?.[i]; return (
+            <React.Fragment key={i}>
+              <b>{n}</b>
+              <label className="switch"><input type="checkbox" checked={!!day} onChange={e => set(['schedule', 'days', String(i)], e.target.checked ? { open: '08:00', close: '14:00' } : undefined)} /><span /></label>
+              {day ? <><input type="time" value={day.open} onChange={e => set(['schedule', 'days', String(i), 'open'], e.target.value)} />
+                <input type="time" value={day.close} onChange={e => set(['schedule', 'days', String(i), 'close'], e.target.value)} /></>
+                : <><span className="muted">סגור כל היום</span><span /></>}
+            </React.Fragment>) })}
+        </div></>}
+    </div>
+  )
+}
+
+// ---------------- Groups ----------------
+function GroupsTab({ draft, groups, devices, load, toast }) {
+  const [q, setQ] = useState('')
+  const list = groups.filter(g => g.active && (!q || g.name.includes(q)))
+  async function toggle(g) {
+    const on = g.profile_id === draft.id
+    await sb.from('groups').update({ profile_id: on ? null : draft.id }).eq('id', g.id)
+    const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
+    if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    toast(on ? `הוסר מ"${g.name}"` : `"${g.name}" מקבלת עכשיו את הפרופיל`); load()
+  }
+  return (
+    <div>
+      <div className="toolbar"><input className="search" placeholder="חיפוש קבוצה פעילה…" value={q} onChange={e => setQ(e.target.value)} />
+        <span className="muted">{groups.filter(g => g.profile_id === draft.id).length} קבוצות משתמשות בפרופיל</span></div>
+      <div className="appgrid">{list.map(g => { const on = g.profile_id === draft.id; const other = !on && g.profile_id; return (
+        <div key={g.id} className={`appcard pick ${on ? 'on' : ''}`} onClick={() => toggle(g)}>
+          <input type="checkbox" checked={on} readOnly />
+          <div className="lmain"><b>{g.name}</b><span className="muted">{devices.filter(d => d.group_id === g.id).length} מכשירים{other ? ' · יש לה פרופיל אחר' : ''}</span></div>
+        </div>) })}</div>
+    </div>
+  )
+}
