@@ -374,3 +374,37 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after 
 
 .playbox.agent { background: linear-gradient(135deg, #eef7e6, #eef7fd); margin-bottom: 12px; }
 .playbox + .playbox { margin-top: 0; }
+.kmodes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+@media (max-width: 700px) { .kmodes { grid-template-columns: 1fr; } }
+.kmode { border: 2px solid var(--line); border-radius: 16px; padding: 16px; cursor: pointer; }
+.kmode span { font-size: 28px; display: block; }
+.kmode p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.kmode.on { border-color: var(--green); background: #f6fbf1; }
+
+/* ===== mobile: no sideways movement, no zoom on input ===== */
+html, body { overflow-x: hidden; max-width: 100%; }
+img, iframe, video { max-width: 100%; }
+@media (max-width: 900px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { overscroll-behavior-x: none; touch-action: pan-y pinch-zoom; }
+  #root, main, .card, .landing, section { max-width: 100vw; }
+  input, select, textarea { font-size: 16px !important; max-width: 100%; }
+  .top { flex-wrap: wrap; }
+  .gresults { min-width: 0; right: 0; left: 0; position: fixed; top: 120px; margin: 0 8px; }
+  .row, .toolbar, .bulk { min-width: 0; }
+  .row > *, .toolbar > *, .bulk > * { min-width: 0; max-width: 100%; }
+  .seg { max-width: 100%; overflow-x: auto; }
+  .tabs2 { -webkit-overflow-scrolling: touch; }
+  .stat::after { display: none; }
+  .hero-stats, .fgrid, .steps { max-width: 100%; }
+  .dinfos { grid-template-columns: 1fr; }
+  .dacts button { padding: 6px 8px; }
+  .actions { flex-wrap: wrap; }
+  .appcard, .lrow { max-width: 100%; }
+  .lmain b, .lmain .muted { max-width: 100%; }
+  .pbody { grid-template-columns: repeat(3, 1fr); }
+  .days { grid-template-columns: 52px 46px 1fr 1fr; gap: 6px; }
+  .days input { min-width: 0; padding: 6px; }
+  table.resp td { flex-wrap: wrap; }
+  table.resp td > * { max-width: 100%; }
+}

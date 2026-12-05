@@ -27,6 +27,9 @@ const emptyProfile = () => ({
   schedule: { enabled: false, days: {} },
 })
 
+const SetRow = ({ title, desc, children }) => <div className="setrow"><div><b>{title}</b>{desc && <div className="muted">{desc}</div>}</div><div>{children}</div></div>
+const Switch = ({ on, onChange }) => <label className="switch"><input type="checkbox" checked={!!on} onChange={e => onChange(e.target.checked)} /><span /></label>
+
 const Seg = ({ value, options, onChange }) => (
   <div className="seg">{options.map(([k, t]) => <button key={k} className={value === k ? 'on ' + k : ''} onClick={() => onChange(k)}>{t}</button>)}</div>
 )
@@ -107,11 +110,12 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
             </div>
           </div>
           <div className="tabs2">
-            {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות']].map(([k, t]) =>
+            {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['kiosk', '🔒 קיוסק'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות']].map(([k, t]) =>
               <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
           </div>
           {tab === 'sites' && <SitesTab draft={draft} set={set} library={library} load={load} toast={toast} />}
           {tab === 'apps' && <AppsTab draft={draft} set={set} library={library} load={load} toast={toast} />}
+          {tab === 'kiosk' && <KioskTab draft={draft} set={set} />}
           {tab === 'brand' && <BrandTab draft={draft} set={set} brands={brands} />}
           {tab === 'settings' && <SettingsTab draft={draft} set={set} />}
           {tab === 'schedule' && <ScheduleTab draft={draft} set={set} />}
@@ -344,8 +348,8 @@ function BrandTab({ draft, set, brands }) {
 // ---------------- Settings ----------------
 function SettingsTab({ draft, set }) {
   const s = draft.settings
-  const Row = ({ title, desc, children }) => <div className="setrow"><div><b>{title}</b>{desc && <div className="muted">{desc}</div>}</div><div>{children}</div></div>
-  const Sw = ({ k }) => <label className="switch"><input type="checkbox" checked={!!s[k]} onChange={e => set(['settings', k], e.target.checked)} /><span /></label>
+  const Row = SetRow
+  const Sw = ({ k }) => <Switch on={s[k]} onChange={v => set(['settings', k], v)} />
   return (
     <div className="setlist">
       <Row title="שפת המסך בטאבלט" desc="השפה של מסך הבית, ההודעות וחלון הוויי-פיי">
@@ -428,6 +432,41 @@ function GroupsTab({ draft, groups, devices, load, toast }) {
           <input type="checkbox" checked={on} readOnly />
           <div className="lmain"><b>{g.name}</b><span className="muted">{devices.filter(d => d.group_id === g.id).length} מכשירים{other ? ' · יש לה פרופיל אחר' : ''}</span></div>
         </div>) })}</div>
+    </div>
+  )
+}
+
+// ---------------- Kiosk ----------------
+function KioskTab({ draft, set }) {
+  const s = draft.settings
+  const single = !!s.single_target
+  const Row = SetRow
+  const num = (k, unit) => <span><input type="number" min="0" value={s[k] || 0} onChange={e => set(['settings', k], +e.target.value)} style={{ width: 90 }} /> <span className="muted">{unit}</span></span>
+  const targets = [...draft.links.map(l => [l.url, '🔗 ' + l.title]), ...draft.apps.map(a => [a.package, '📱 ' + a.name])]
+  return (
+    <div className="setlist">
+      <div className="kmodes">
+        <div className={`kmode ${!single ? 'on' : ''}`} onClick={() => set(['settings', 'single_target'], '')}>
+          <span>▦</span><b>מסך בית עם אריחים</b><p>התלמידים בוחרים מבין האתרים והאפליקציות שבפרופיל.</p></div>
+        <div className={`kmode ${single ? 'on' : ''}`} onClick={() => set(['settings', 'single_target'], targets[0]?.[0] || 'https://')}>
+          <span>⬛</span><b>אפליקציה או אתר יחיד</b><p>הטאבלט פותח רק דבר אחד במסך מלא. מתאים לעמדת מבחן, הצגה או משחק.</p></div>
+      </div>
+      {single && <Row title="מה נפתח" desc="אתר או אפליקציה מהפרופיל, או כתובת אחרת">
+        <div className="col" style={{ minWidth: 280 }}>
+          <select value={targets.some(t => t[0] === s.single_target) ? s.single_target : ''} onChange={e => e.target.value && set(['settings', 'single_target'], e.target.value)}>
+            <option value="">כתובת אחרת…</option>{targets.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+          <input dir="ltr" value={s.single_target || ''} onChange={e => set(['settings', 'single_target'], e.target.value)} />
+          <span className="muted">יציאה: 5 לחיצות מהירות על הפס העליון, ואז קוד המנהל.</span>
+        </div></Row>}
+      <Row title="חזרה למסך הבית כשאין פעילות" desc="אחרי כמה דקות בלי מגע הטאבלט חוזר למסך הבית (0 = כבוי)">{num("idle_return_min", "דקות")}</Row>
+      <Row title="הגבלת זמן באפליקציה" desc="אחרי כמה דקות באפליקציה הטאבלט חוזר למסך הבית (0 = ללא הגבלה)">{num("app_session_min", "דקות")}</Row>
+      <Row title="ניקוי פרטיות ביציאה מאתר" desc="מוחק התחברויות, עוגיות והיסטוריה, כדי שהתלמיד הבא יתחיל נקי">
+        <label className="switch"><input type="checkbox" checked={s.clear_web_on_exit !== false} onChange={e => set(['settings', 'clear_web_on_exit'], e.target.checked)} /><span /></label></Row>
+      <Row title="הסתרת כתובת האתר" desc="בפס העליון לא תוצג הכתובת"><label className="switch"><input type="checkbox" checked={!!s.hide_url_bar} onChange={e => set(['settings', 'hide_url_bar'], e.target.checked)} /><span /></label></Row>
+      <Row title="גודל האריחים במסך הבית">
+        <div className="seg">{[['small', 'קטן'], ['medium', 'בינוני'], ['large', 'גדול']].map(([k, t]) =>
+          <button key={k} className={(s.tile_size || 'medium') === k ? 'on' : ''} onClick={() => set(['settings', 'tile_size'], k)}>{t}</button>)}</div></Row>
+      <Row title="נעילה אחרי קוד שגוי" desc="אחרי 5 ניסיונות שגויים חלון הקוד ננעל ל-5 דקות, ונשלחת התראה לפאנל"><span className="pill p-open">פעיל תמיד</span></Row>
     </div>
   )
 }

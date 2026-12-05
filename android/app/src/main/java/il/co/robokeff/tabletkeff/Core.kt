@@ -34,6 +34,7 @@ class App : Application() {
         Prefs.init(this)
         if (Policy.isOwner(this)) runCatching { Policy.applyBaseline(this) }
         Sync.start(this)
+        Kiosk.start(this)
     }
 }
 

@@ -51,3 +51,53 @@ object Usage {
         }
     }
 }
+
+/** Extended kiosk: return home when idle, limit time in other apps, single-app mode, wrong-code lockout. */
+object Kiosk {
+    @Volatile var lastTouch = System.currentTimeMillis()
+    @Volatile var onHome = true
+    @Volatile var exitLockedUntil = 0L
+    private var wrong = 0
+
+    fun settings() = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
+
+    fun touched() { lastTouch = System.currentTimeMillis() }
+
+    /** true = the code may be checked; counts wrong tries and locks for 5 minutes after 5 */
+    fun canTryCode() = System.currentTimeMillis() > exitLockedUntil
+    fun wrongCode() { if (++wrong >= 5) { wrong = 0; exitLockedUntil = System.currentTimeMillis() + 5 * 60_000 } }
+    fun goodCode() { wrong = 0 }
+
+    /** single-app mode target: a link (https://…) or an app package */
+    fun singleTarget(): String? = settings()?.optString("single_target")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            runCatching { check() }
+            mainHandler.postDelayed(this, 20_000)
+        }
+    }
+    private var started = false
+    lateinit var app: android.content.Context
+    fun start(ctx: android.content.Context) {
+        if (started) return
+        started = true; app = ctx.applicationContext
+        mainHandler.postDelayed(ticker, 20_000)
+    }
+
+    private fun check() {
+        if (Prefs.adminMode || onHome) return
+        val s = settings() ?: return
+        val idleMin = s.optInt("idle_return_min", 0)
+        val appMin = s.optInt("app_session_min", 0)
+        val idle = System.currentTimeMillis() - lastTouch
+        val limit = listOf(idleMin, appMin).filter { it > 0 }.minOrNull() ?: return
+        if (idle > limit * 60_000L) goHome()
+    }
+
+    fun goHome() {
+        lastTouch = System.currentTimeMillis()
+        app.startActivity(android.content.Intent(app, LauncherActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+}

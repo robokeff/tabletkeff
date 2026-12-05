@@ -93,8 +93,20 @@ class WebActivity : Activity() {
             Toast.makeText(this, tr("הורדות חסומות"), Toast.LENGTH_SHORT).show()
         }
 
+        val single = intent.getBooleanExtra("single", false)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(topBar(url) { if (web.canGoBack()) web.goBack() else finish() })
+        val hideBar = settings?.optBoolean("hide_url_bar", false) == true
+        val bar = topBar(if (hideBar) "" else url, if (single) null else ({ if (web.canGoBack()) web.goBack() else finish() }))
+        if (single) {
+            // single-app mode: no home button; 5 quick taps on the bar = back to home (admin code is asked there)
+            bar.getChildAt(0)?.visibility = View.GONE
+            var taps = 0; var first = 0L
+            bar.setOnClickListener {
+                val now = System.currentTimeMillis(); if (now - first > 3000) { first = now; taps = 0 }
+                if (++taps >= 5) { Kiosk.onHome = true; startActivity(android.content.Intent(this, LauncherActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)); finish() }
+            }
+        }
+        col.addView(bar)
         col.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(col)
         web.loadUrl(url)
@@ -111,8 +123,16 @@ class WebActivity : Activity() {
         if (web.canGoBack()) web.goBack() else finish()
     }
 
+    override fun onUserInteraction() { super.onUserInteraction(); Kiosk.touched() }
+
     override fun onDestroy() {
-        if (::web.isInitialized) web.destroy()
+        if (::web.isInitialized) {
+            // privacy between students: forget logins and site data when leaving the site
+            if (Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("clear_web_on_exit", true) != false) {
+                runCatching { android.webkit.CookieManager.getInstance().removeAllCookies(null); android.webkit.WebStorage.getInstance().deleteAllData(); web.clearCache(true); web.clearHistory() }
+            }
+            web.destroy()
+        }
         super.onDestroy()
     }
 }

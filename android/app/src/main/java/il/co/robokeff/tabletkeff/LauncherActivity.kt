@@ -88,14 +88,20 @@ class LauncherActivity : Activity() {
             render()
         }
         if (!Prefs.adminMode) enterKiosk()
+        Kiosk.onHome = true
         render()
+        maybeSingleApp()
         mainHandler.removeCallbacks(ticker)
         mainHandler.postDelayed(ticker, 30_000)
         Sync.now(this)
     }
 
+    override fun onUserInteraction() { super.onUserInteraction(); Kiosk.touched() }
+
     override fun onPause() {
         super.onPause()
+        Kiosk.onHome = false
+        Kiosk.touched()
         mainHandler.removeCallbacks(ticker)
     }
 
@@ -124,13 +130,33 @@ class LauncherActivity : Activity() {
         render()
     }
 
+    private var singlePending: Runnable? = null
+    /** Single-app mode: after 3 seconds open the one link/app (5 taps on the logo first = admin). */
+    private fun maybeSingleApp() {
+        singlePending?.let { mainHandler.removeCallbacks(it) }
+        val target = Kiosk.singleTarget() ?: return
+        if (Prefs.adminMode || !Schedule.isOpen(Prefs.lastSync)) return
+        val r = Runnable {
+            if (!isFinishing && !Prefs.adminMode) {
+                if (target.startsWith("http")) startActivity(Intent(this, WebActivity::class.java).putExtra("url", target).putExtra("single", true))
+                else packageManager.getLaunchIntentForPackage(target)?.let { startActivity(it) }
+            }
+        }
+        singlePending = r
+        mainHandler.postDelayed(r, 3000)
+    }
+
     private fun onLogoTap() {
+        singlePending?.let { mainHandler.removeCallbacks(it) }
         val now = System.currentTimeMillis()
         if (now - firstTap > 3000) { firstTap = now; logoTaps = 0 }
         if (++logoTaps < 5) return
         logoTaps = 0
         val code = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
             ?.optString("exit_code")?.takeIf { it.isNotBlank() } ?: "1234"
+        if (!Kiosk.canTryCode()) {
+            Toast.makeText(this, "⛔", Toast.LENGTH_SHORT).show(); return
+        }
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             gravity = Gravity.CENTER
@@ -140,8 +166,9 @@ class LauncherActivity : Activity() {
             .setTitle(tr("קוד מנהל"))
             .setView(input)
             .setPositiveButton(tr("כניסה")) { _, _ ->
-                if (input.text.toString() == code) exitKiosk()
+                if (input.text.toString() == code) { Kiosk.goodCode(); exitKiosk() }
                 else {
+                    Kiosk.wrongCode()
                     Prefs.exitFails = Prefs.exitFails + 1
                     Sync.now(this)
                     Toast.makeText(this, tr("קוד שגוי"), Toast.LENGTH_SHORT).show()
@@ -315,6 +342,8 @@ class LauncherActivity : Activity() {
             }
         }
         tiles = list
+        val size = profile?.optJSONObject("settings")?.optString("tile_size", "medium") ?: "medium"
+        grid.columnWidth = dp(when (size) { "small" -> 130; "large" -> 230; else -> 170 })
         (grid.adapter as BaseAdapter).notifyDataSetChanged()
 
         // empty / waiting state
@@ -410,7 +439,8 @@ class LauncherActivity : Activity() {
                 typeface = Typeface.DEFAULT_BOLD; maxLines = 2
                 setPadding(0, dp(8), 0, 0)
             })
-            box.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(160))
+            val sz = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("tile_size", "medium")
+            box.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(when (sz) { "small" -> 120; "large" -> 210; else -> 160 }))
             return box
         }
     }
