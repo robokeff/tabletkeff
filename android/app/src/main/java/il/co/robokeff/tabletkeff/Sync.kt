@@ -30,6 +30,8 @@ object Sync {
     @Volatile var onChange: (() -> Unit)? = null
     /** The kiosk screen registers here to show messages from the panel */
     @Volatile var onMessage: ((String) -> Unit)? = null
+    /** The kiosk screen registers here so the panel can open/close admin mode remotely */
+    @Volatile var onAdminMode: ((Boolean) -> Unit)? = null
 
     fun start(ctx: Context) {
         if (started) return
@@ -115,8 +117,20 @@ object Sync {
         }
         Prefs.managedApps = wanted
 
-        // wallpaper
-        val wp = settings.optString("wallpaper_url").trim()
+        // brand logo
+        val brand = profile.optJSONObject("brand")
+        val logo = brand?.optString("logo_url")?.trim().orEmpty().let { if (it == "null") "" else it }
+        if (logo.isNotEmpty() && logo != Prefs.logoUrl) {
+            runCatching { Installer.download(logo, File(ctx.filesDir, "brand_logo.img")); Prefs.logoUrl = logo }
+                .onFailure { log("logo failed", it) }
+        } else if (logo.isEmpty() && Prefs.logoUrl != null) {
+            File(ctx.filesDir, "brand_logo.img").delete(); Prefs.logoUrl = null
+        }
+
+        // wallpaper: profile setting wins, otherwise the brand's
+        val wp = settings.optString("wallpaper_url").trim().ifEmpty {
+            brand?.optString("wallpaper_url")?.trim().orEmpty().let { if (it == "null") "" else it }
+        }
         if (wp.isNotEmpty() && wp != Prefs.wallpaperUrl) {
             runCatching {
                 val f = File(ctx.filesDir, "wallpaper.img")
@@ -149,6 +163,23 @@ object Sync {
                     mainHandler.postDelayed({ onMessage?.invoke(p.optString("text")) }, 600)
                 }
                 "lock" -> d.lockNow()
+                "buzz" -> mainHandler.post { Buzzer.buzz(ctx, p.optInt("seconds", 15)) }
+                "unlock_kiosk" -> {
+                    Prefs.adminUntil = System.currentTimeMillis() + p.optInt("minutes", 15) * 60_000L
+                    mainHandler.post {
+                        ctx.startActivity(Intent(ctx, LauncherActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                        mainHandler.postDelayed({ onAdminMode?.invoke(true) }, 600)
+                    }
+                }
+                "relock" -> {
+                    Prefs.adminUntil = 0
+                    mainHandler.post {
+                        ctx.startActivity(Intent(ctx, LauncherActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                        mainHandler.postDelayed({ onAdminMode?.invoke(false) }, 600)
+                    }
+                }
                 "reboot" -> { ack(id, true, "מאתחל"); d.reboot(a); return }
                 "wipe" -> { ack(id, true, "מאפס"); d.wipeData(0); return }
                 "clear_app" -> {
@@ -189,6 +220,28 @@ object Sync {
             log("self update to $v")
             runCatching { Installer.installFromUrl(ctx, url) }.onFailure { log("self update failed", it) }
         }
+    }
+}
+
+/** Loud alarm sound so a lost tablet can be found. */
+object Buzzer {
+    private var player: android.media.Ringtone? = null
+    fun buzz(ctx: Context, seconds: Int) {
+        runCatching {
+            val am = ctx.getSystemService(android.media.AudioManager::class.java)
+            am.setStreamVolume(android.media.AudioManager.STREAM_ALARM,
+                am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0)
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE)
+            player?.stop()
+            player = android.media.RingtoneManager.getRingtone(ctx, uri)?.apply {
+                audioAttributes = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ALARM).build()
+                isLooping = true
+                play()
+            }
+            mainHandler.postDelayed({ player?.stop() }, seconds.coerceIn(3, 60) * 1000L)
+        }.onFailure { log("buzz failed", it) }
     }
 }
 

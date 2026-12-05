@@ -116,90 +116,195 @@ export function LibraryPicker({ items, onPick }) {
   )
 }
 
-function LibRow({ x, profiles, load, toast }) {
-  const [edit, setEdit] = useState(false)
-  const [f, setF] = useState(x)
-  useEffect(() => setF(x), [x])
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
+const fav = u => { const h = host(u); return h ? `https://www.google.com/s2/favicons?sz=64&domain=${h}` : '' }
+
+function LibEdit({ x, onClose, profiles, load, toast }) {
+  const [f, setF] = useState({ ...x })
   async function save() {
-    const patch = x.kind === 'link' ? { title: f.title, url: f.url }
-      : { title: f.title, package: f.package, apk_url: f.apk_url, version_code: +f.version_code || 0 }
-    const { error } = await sb.from('library').update(patch).eq('id', x.id)
+    if (!f.title?.trim()) return toast('חסר שם')
+    const patch = x.kind === 'link' ? { title: f.title.trim(), url: f.url?.trim(), show_default: !!f.show_default }
+      : { title: f.title.trim(), package: f.package?.trim(), apk_url: f.apk_url?.trim(), version_code: +f.version_code || 0 }
+    const { error } = x.id ? await sb.from('library').update(patch).eq('id', x.id) : await sb.from('library').insert({ kind: x.kind, ...patch })
     if (error) return toast(error.message)
-    // update every profile that uses this item
     let n = 0
-    for (const p of profiles) {
+    if (x.id) for (const p of profiles) {
       if (x.kind === 'link' && p.links.some(l => l.url === x.url)) {
-        await sb.from('profiles').update({ links: p.links.map(l => l.url === x.url ? { ...l, title: f.title, url: f.url } : l) }).eq('id', p.id); n++
+        await sb.from('profiles').update({ links: p.links.map(l => l.url === x.url ? { ...l, title: patch.title, url: patch.url } : l) }).eq('id', p.id); n++
       }
       if (x.kind === 'app' && p.apps.some(a => a.package === x.package)) {
-        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === x.package ? { name: f.title, package: f.package, apk_url: f.apk_url, version_code: +f.version_code || 0 } : a) }).eq('id', p.id); n++
+        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === x.package ? { name: patch.title, package: patch.package, apk_url: patch.apk_url, version_code: patch.version_code } : a) }).eq('id', p.id); n++
       }
     }
-    setEdit(false); toast(n ? `נשמר ועודכן ב-${n} פרופילים` : 'נשמר'); load()
+    toast(x.id ? (n ? `נשמר ועודכן ב-${n} פרופילים` : 'נשמר') : 'נוסף לרשימה הלבנה'); onClose(); load()
   }
-  async function del() {
-    const used = profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package))
-    if (!confirm(used.length ? `הפריט נמצא ב-${used.length} פרופילים ויוסר גם מהם. למחוק?` : 'למחוק?')) return
-    for (const p of used) {
-      if (x.kind === 'link') await sb.from('profiles').update({ links: p.links.filter(l => l.url !== x.url) }).eq('id', p.id)
-      else await sb.from('profiles').update({ apps: p.apps.filter(a => a.package !== x.package) }).eq('id', p.id)
-    }
-    await sb.from('library').delete().eq('id', x.id); load()
-  }
-  const usedIn = profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package)).length
-  if (edit) return (
-    <tr><td>{x.kind === 'link' ? '🔗 קישור' : '📱 אפליקציה'}</td>
-      <td><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></td>
-      <td>{x.kind === 'link' ? <input dir="ltr" value={f.url || ''} onChange={e => setF({ ...f, url: e.target.value })} style={{ width: '100%' }} /> :
-        <div className="row" style={{ gap: 6 }}>
-          <input dir="ltr" placeholder="package" value={f.package || ''} onChange={e => setF({ ...f, package: e.target.value })} />
-          <input dir="ltr" placeholder="APK" value={f.apk_url || ''} onChange={e => setF({ ...f, apk_url: e.target.value })} />
-          <input type="number" placeholder="גרסה" value={f.version_code || ''} onChange={e => setF({ ...f, version_code: e.target.value })} style={{ width: 70 }} />
-        </div>}</td>
-      <td></td>
-      <td><div className="row" style={{ gap: 6 }}><button className="green small" onClick={save}>שמירה</button>
-        <button className="ghost small" onClick={() => { setF(x); setEdit(false) }}>ביטול</button></div></td></tr>
-  )
   return (
-    <tr><td>{x.kind === 'link' ? '🔗 קישור' : '📱 אפליקציה'}</td><td><b>{x.title}</b></td>
-      <td className="muted" dir="ltr" style={{ textAlign: 'right' }}>{x.url ? <a href={x.url} target="_blank">{x.url}</a> : x.package}</td>
-      <td className="muted">{usedIn ? `ב-${usedIn} פרופילים` : 'לא בשימוש'}</td>
-      <td><div className="row" style={{ gap: 6 }}><button className="ghost small" onClick={() => setEdit(true)}>✏️ עריכה</button>
-        <button className="ghost small" onClick={del}>מחיקה</button></div></td></tr>
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>{x.id ? 'עריכה' : 'הוספה לרשימה הלבנה'}</h2>
+        {!x.id && <div className="row" style={{ marginBottom: 10 }}>
+          {[['link', '🔗 אתר'], ['app', '📱 אפליקציה']].map(([k, t]) =>
+            <button key={k} className={f.kind === k ? 'navy' : 'ghost'} onClick={() => { x.kind = k; setF({ ...f, kind: k }) }}>{t}</button>)}
+        </div>}
+        <div className="field"><label>שם</label><input value={f.title || ''} onChange={e => setF({ ...f, title: e.target.value })} autoFocus /></div>
+        {f.kind === 'link' ? <>
+          <div className="field"><label>כתובת</label><input dir="ltr" value={f.url || ''} onChange={e => setF({ ...f, url: e.target.value })} placeholder="https://" /></div>
+          <div className="field"><label>ברירת מחדל כשמוסיפים לפרופיל</label>
+            <div className="row">{[[true, '🏠 במסך הבית'], [false, '✅ מאושר בלבד']].map(([v, t]) =>
+              <button key={t} className={!!f.show_default === v ? 'green small' : 'ghost small'} onClick={() => setF({ ...f, show_default: v })}>{t}</button>)}</div></div>
+        </> : <>
+          <div className="field"><label>שם החבילה (package)</label><input dir="ltr" value={f.package || ''} onChange={e => setF({ ...f, package: e.target.value })} /></div>
+          <div className="field"><label>קישור לקובץ APK</label><input dir="ltr" value={f.apk_url || ''} onChange={e => setF({ ...f, apk_url: e.target.value })} /></div>
+          <div className="field"><label>מספר גרסה</label><input type="number" value={f.version_code || ''} onChange={e => setF({ ...f, version_code: e.target.value })} style={{ width: 120 }} /></div>
+        </>}
+        {x.id && x.kind === 'link' && <p className="muted">שינוי השם או הכתובת מתעדכן אוטומטית בכל הפרופילים שמשתמשים באתר.</p>}
+        <div className="row"><button className="green" onClick={save}>{x.id ? 'שמירה' : 'הוספה'}</button><button className="ghost" onClick={onClose}>ביטול</button></div>
+      </div>
+    </div>
   )
 }
 
 export function Library({ library, profiles = [], load, toast }) {
   const [q, setQ] = useState('')
-  const [f, setF] = useState({ kind: 'link', title: '', url: '', package: '', apk_url: '', version_code: 0 })
-  async function add() {
-    if (!f.title.trim()) return toast('חסר שם')
-    const row = f.kind === 'link' ? { kind: 'link', title: f.title, url: f.url }
-      : { kind: 'app', title: f.title, package: f.package, apk_url: f.apk_url, version_code: +f.version_code || 0 }
-    const { error } = await sb.from('library').insert(row)
-    if (error) return toast(error.message)
-    setF({ ...f, title: '', url: '', package: '', apk_url: '', version_code: 0 }); toast('נוסף לרשימה הלבנה'); load()
+  const [kind, setKind] = useState('all')
+  const [vis, setVis] = useState('all')
+  const [use, setUse] = useState('all')
+  const [prof, setProf] = useState('all')
+  const [dom, setDom] = useState('all')
+  const [sort, setSort] = useState('title')
+  const [view, setView] = useState('cards')
+  const [sel, setSel] = useState(new Set())
+  const [edit, setEdit] = useState(null)
+  const [page, setPage] = useState(0)
+  const PER = 60
+  const usedIn = x => profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package))
+  const domains = Object.entries(library.filter(x => x.url).reduce((a, x) => { const h = host(x.url); a[h] = (a[h] || 0) + 1; return a }, {})).sort((a, b) => b[1] - a[1])
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const list = library.filter(x => {
+    const hay = `${x.title} ${x.url || ''} ${x.package || ''}`.toLowerCase()
+    if (words.some(w => !hay.includes(w))) return false
+    if (kind !== 'all' && x.kind !== kind) return false
+    if (vis !== 'all' && x.kind === 'link' && (vis === 'home') !== !!x.show_default) return false
+    if (vis !== 'all' && x.kind !== 'link') return false
+    const u = usedIn(x)
+    if (use === 'used' && !u.length) return false
+    if (use === 'unused' && u.length) return false
+    if (prof !== 'all' && !u.some(p => p.id === prof)) return false
+    if (dom !== 'all' && host(x.url) !== dom) return false
+    return true
+  }).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title, 'he') : sort === 'new' ? (b.created_at > a.created_at ? 1 : -1) : usedIn(b).length - usedIn(a).length)
+  useEffect(() => setPage(0), [q, kind, vis, use, prof, dom, sort])
+  const shown = list.slice(page * PER, page * PER + PER)
+  const toggle = id => { const s = new Set(sel); s.has(id) ? s.delete(id) : s.add(id); setSel(s) }
+
+  async function remove(items) {
+    const n = items.reduce((a, x) => a + usedIn(x).length, 0)
+    if (!confirm(`למחוק ${items.length} פריטים?${n ? ` הם יוסרו גם מ-${n} שימושים בפרופילים.` : ''}`)) return
+    for (const p of profiles) {
+      const links = p.links.filter(l => !items.some(x => x.kind === 'link' && x.url === l.url))
+      const apps = p.apps.filter(a => !items.some(x => x.kind === 'app' && x.package === a.package))
+      if (links.length !== p.links.length || apps.length !== p.apps.length) await sb.from('profiles').update({ links, apps }).eq('id', p.id)
+    }
+    await sb.from('library').delete().in('id', items.map(x => x.id))
+    setSel(new Set()); toast(`נמחקו ${items.length}`); load()
   }
+  async function setDefault(items, v) {
+    await sb.from('library').update({ show_default: v }).in('id', items.filter(x => x.kind === 'link').map(x => x.id))
+    setSel(new Set()); toast('עודכן'); load()
+  }
+  const chip = (on, t, f, color = 'navy') => <button className={on ? `${color} small` : 'ghost small'} onClick={f}>{t}</button>
+  const links = library.filter(x => x.kind === 'link')
+
   return (
-    <div className="card">
-      <h2>רשימה לבנה: אתרים ואפליקציות מאושרים</h2>
-      <p className="muted">כאן מנהלים את כל האתרים והאפליקציות שאישרת. בכל פרופיל בוחרים מהרשימה מה יופיע במסך הבית, מה יהיה מאושר בלבד, ומה לא ייכלל.</p>
-      <div className="row" style={{ marginBottom: 14 }}>
-        <select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="link">קישור</option><option value="app">אפליקציה</option></select>
-        <input placeholder="שם" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
-        {f.kind === 'link' ? <input placeholder="https://…" dir="ltr" value={f.url} onChange={e => setF({ ...f, url: e.target.value })} style={{ flex: 1 }} /> : <>
-          <input placeholder="package" dir="ltr" value={f.package} onChange={e => setF({ ...f, package: e.target.value })} />
-          <input placeholder="קישור ל-APK" dir="ltr" value={f.apk_url} onChange={e => setF({ ...f, apk_url: e.target.value })} style={{ flex: 1 }} />
-          <input placeholder="גרסה" type="number" value={f.version_code || ''} onChange={e => setF({ ...f, version_code: e.target.value })} style={{ width: 80 }} />
-        </>}
-        <button className="green" onClick={add}>+ הוספה לרשימה</button>
+    <>
+      <div className="stats">
+        <div className="stat" style={{ background: 'var(--navy)' }}>אתרים ברשימה<b>{links.length}</b></div>
+        <div className="stat" style={{ background: 'var(--green)' }}>במסך הבית כברירת מחדל<b>{links.filter(x => x.show_default).length}</b></div>
+        <div className="stat" style={{ background: 'var(--blue)' }}>בשימוש בפרופילים<b>{library.filter(x => usedIn(x).length).length}</b></div>
+        <div className="stat" style={{ background: 'var(--pink)' }}>אפליקציות<b>{library.filter(x => x.kind === 'app').length}</b></div>
       </div>
-      <div className="row" style={{ marginBottom: 8 }}><input placeholder={`חיפוש ב-${library.length} פריטים…`} value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 260 }} /></div>
-      <table><thead><tr><th>סוג</th><th>שם</th><th>כתובת / חבילה</th><th>שימוש</th><th></th></tr></thead>
-        <tbody>{library.filter(x => !q || x.title.includes(q) || (x.url || x.package || '').includes(q)).map(x => <LibRow key={x.id} x={x} profiles={profiles} load={load} toast={toast} />)}</tbody>
-      </table>
-      {library.length === 0 && <p className="muted">הרשימה ריקה. הוסיפו את האתר הראשון למעלה.</p>}
-    </div>
+      <div className="card">
+        <div className="row" style={{ marginBottom: 12 }}>
+          <h2 style={{ margin: 0 }}>רשימה לבנה</h2>
+          <span className="muted">כל האתרים והאפליקציות המאושרים. בכל פרופיל בוחרים מה מתוכם יופיע.</span>
+          <div className="spacer" />
+          <button className="green" onClick={() => setEdit({ kind: 'link', title: '', url: '', show_default: true })}>+ אתר חדש</button>
+          <button className="ghost" onClick={() => setEdit({ kind: 'app', title: '', package: '', apk_url: '' })}>+ אפליקציה</button>
+        </div>
+        <input placeholder="🔍 חיפוש לפי שם, כתובת או חבילה (אפשר כמה מילים)" value={q} onChange={e => setQ(e.target.value)}
+          style={{ width: '100%', padding: 12, fontSize: 16, marginBottom: 10 }} />
+        <div className="row" style={{ gap: 6, marginBottom: 6 }}>
+          <span className="muted">סוג:</span>
+          {chip(kind === 'all', 'הכול', () => setKind('all'))}{chip(kind === 'link', '🔗 אתרים', () => setKind('link'))}{chip(kind === 'app', '📱 אפליקציות', () => setKind('app'))}
+          <span className="muted" style={{ marginRight: 10 }}>ברירת מחדל:</span>
+          {chip(vis === 'all', 'הכול', () => setVis('all'))}{chip(vis === 'home', '🏠 מסך הבית', () => setVis('home'), 'green')}{chip(vis === 'allow', '✅ מאושר בלבד', () => setVis('allow'), 'green')}
+          <span className="muted" style={{ marginRight: 10 }}>שימוש:</span>
+          {chip(use === 'all', 'הכול', () => setUse('all'))}{chip(use === 'used', 'בשימוש', () => setUse('used'))}{chip(use === 'unused', 'לא בשימוש', () => setUse('unused'))}
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <select value={prof} onChange={e => setProf(e.target.value)}><option value="all">בכל פרופיל</option>{profiles.map(p => <option key={p.id} value={p.id}>בפרופיל: {p.name}</option>)}</select>
+          <select value={dom} onChange={e => setDom(e.target.value)}><option value="all">כל האתרים (דומיין)</option>{domains.map(([d, n]) => <option key={d} value={d}>{d} ({n})</option>)}</select>
+          <select value={sort} onChange={e => setSort(e.target.value)}><option value="title">מיון: א-ב</option><option value="new">מיון: חדשים</option><option value="used">מיון: הכי בשימוש</option></select>
+          <div className="spacer" />
+          <span className="muted">{list.length} תוצאות</span>
+          {chip(view === 'cards', '▦ כרטיסים', () => setView('cards'))}{chip(view === 'table', '☰ טבלה', () => setView('table'))}
+        </div>
+      </div>
+
+      {sel.size > 0 && <div className="actions" style={{ position: 'sticky', top: 80, zIndex: 5, marginBottom: 12 }}>
+        <b>{sel.size} נבחרו</b>
+        <button className="ghost" onClick={() => setDefault(library.filter(x => sel.has(x.id)), true)}>ברירת מחדל: מסך הבית</button>
+        <button className="ghost" onClick={() => setDefault(library.filter(x => sel.has(x.id)), false)}>ברירת מחדל: מאושר בלבד</button>
+        <button className="danger" onClick={() => remove(library.filter(x => sel.has(x.id)))}>🗑 מחיקה</button>
+        <button className="ghost" onClick={() => setSel(new Set())}>ביטול בחירה</button>
+      </div>}
+
+      {view === 'cards' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
+          {shown.map(x => { const u = usedIn(x); return (
+            <div key={x.id} className="card" style={{ margin: 0, padding: 14, border: sel.has(x.id) ? '2px solid var(--blue)' : '2px solid transparent', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
+                {x.kind === 'link' && fav(x.url) ? <img src={fav(x.url)} width={32} height={32} style={{ borderRadius: 8, background: '#f3f8fc' }} onError={e => e.target.style.visibility = 'hidden'} />
+                  : <span style={{ fontSize: 26 }}>📱</span>}
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.title}</b>
+                  <span className="muted" dir="ltr" style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'right' }}>{x.kind === 'link' ? host(x.url) : x.package}</span>
+                </div>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                {x.kind === 'link' && <span className={`pill ${x.show_default ? 'p-open' : 'p-pending'}`}>{x.show_default ? '🏠 מסך הבית' : '✅ מאושר בלבד'}</span>}
+                <span className="pill" style={{ background: '#eef2f6' }} title={u.map(p => p.name).join(', ')}>{u.length ? `ב-${u.length} פרופילים` : 'לא בשימוש'}</span>
+              </div>
+              <div className="row" style={{ gap: 6, marginTop: 'auto' }}>
+                {x.url && <a href={x.url} target="_blank" className="muted">פתיחה ↗</a>}
+                <div className="spacer" />
+                <button className="ghost small" onClick={() => setEdit(x)}>✏️ עריכה</button>
+                <button className="ghost small" onClick={() => remove([x])}>🗑</button>
+              </div>
+            </div>) })}
+        </div>
+      ) : (
+        <div className="card"><table>
+          <thead><tr><th><input type="checkbox" checked={shown.length > 0 && shown.every(x => sel.has(x.id))} onChange={e => setSel(e.target.checked ? new Set([...sel, ...shown.map(x => x.id)]) : new Set())} /></th>
+            <th>שם</th><th>כתובת / חבילה</th><th>ברירת מחדל</th><th>שימוש</th><th></th></tr></thead>
+          <tbody>{shown.map(x => { const u = usedIn(x); return (
+            <tr key={x.id} className={sel.has(x.id) ? 'sel' : ''}>
+              <td><input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} /></td>
+              <td><b>{x.kind === 'app' ? '📱 ' : ''}{x.title}</b></td>
+              <td className="muted" dir="ltr" style={{ textAlign: 'right', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.url ? <a href={x.url} target="_blank">{x.url}</a> : x.package}</td>
+              <td>{x.kind === 'link' && <span className={`pill ${x.show_default ? 'p-open' : 'p-pending'}`}>{x.show_default ? 'מסך הבית' : 'מאושר בלבד'}</span>}</td>
+              <td className="muted" title={u.map(p => p.name).join(', ')}>{u.length || '—'}</td>
+              <td><div className="row" style={{ gap: 6 }}><button className="ghost small" onClick={() => setEdit(x)}>✏️</button><button className="ghost small" onClick={() => remove([x])}>🗑</button></div></td>
+            </tr>) })}</tbody></table></div>
+      )}
+      {list.length === 0 && <div className="card"><p className="muted">לא נמצאו תוצאות.</p></div>}
+      {list.length > PER && <div className="row" style={{ justifyContent: 'center', margin: 14 }}>
+        <button className="ghost small" disabled={page === 0} onClick={() => setPage(page - 1)}>הקודם</button>
+        <span className="muted">עמוד {page + 1} מתוך {Math.ceil(list.length / PER)}</span>
+        <button className="ghost small" disabled={(page + 1) * PER >= list.length} onClick={() => setPage(page + 1)}>הבא</button></div>}
+      {edit && <LibEdit x={edit} onClose={() => setEdit(null)} profiles={profiles} load={load} toast={toast} />}
+    </>
   )
 }
 
@@ -292,5 +397,67 @@ export function MfaPrompt() {
       <button disabled={code.trim().length !== 6}>אישור</button>
       <p className="muted" style={{ cursor: 'pointer' }} onClick={() => sb.auth.signOut().then(() => location.reload())}>יציאה</p>
     </form>
+  )
+}
+
+// ======================= Brands =======================
+function BrandRow({ b, profiles, load, toast }) {
+  const [f, setF] = useState(b)
+  useEffect(() => setF(b), [b])
+  const dirty = JSON.stringify(f) !== JSON.stringify(b)
+  const used = profiles.filter(p => p.settings?.brand_id === b.id).length
+  async function save() {
+    const { id, created_at, ...rest } = f
+    const { error } = await sb.from('brands').update(rest).eq('id', b.id)
+    toast(error ? error.message : 'נשמר'); load()
+  }
+  return (
+    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div style={{ background: f.header_color, color: f.text_color, padding: '10px 14px', display: 'flex', gap: 10, alignItems: 'center' }}>
+        {f.logo_url ? <img src={f.logo_url} height={34} style={{ borderRadius: 8, background: '#fff' }} /> : <img src="/tabletkeff/logo.png" height={34} style={{ borderRadius: 8, background: '#fff' }} />}
+        <b style={{ fontSize: 17 }}>{f.title || f.name}</b>
+      </div>
+      <div style={{ height: 120, background: f.wallpaper_url ? `url("${f.wallpaper_url}") center/cover` : 'linear-gradient(#eaf6fd,#fff)' }} />
+      <div style={{ padding: 14 }}>
+        <div className="row" style={{ marginBottom: 8 }}>
+          <input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} placeholder="שם המיתוג" style={{ flex: 1 }} />
+          <label className="muted">כותרת <input type="color" value={f.header_color} onChange={e => setF({ ...f, header_color: e.target.value })} /></label>
+          <label className="muted">טקסט <input type="color" value={f.text_color} onChange={e => setF({ ...f, text_color: e.target.value })} /></label>
+        </div>
+        <input value={f.title || ''} onChange={e => setF({ ...f, title: e.target.value })} placeholder="הכותרת שמופיעה בראש המסך" style={{ width: '100%', marginBottom: 8 }} />
+        <input dir="ltr" value={f.wallpaper_url || ''} onChange={e => setF({ ...f, wallpaper_url: e.target.value })} placeholder="קישור לתמונת רקע" style={{ width: '100%', marginBottom: 8 }} />
+        <input dir="ltr" value={f.logo_url || ''} onChange={e => setF({ ...f, logo_url: e.target.value })} placeholder="קישור ללוגו (ריק = לוגו Tabletkeff)" style={{ width: '100%', marginBottom: 8 }} />
+        <div className="row">
+          <button disabled={!dirty} onClick={save}>שמירה</button>
+          <span className="muted">{used ? `בשימוש ב-${used} פרופילים` : 'לא בשימוש'}</span>
+          <div className="spacer" />
+          <button className="ghost small" onClick={async () => {
+            if (used) return toast('המיתוג בשימוש בפרופילים. קודם מחליפים להם מיתוג.')
+            await sb.from('brands').delete().eq('id', b.id); load()
+          }}>מחיקה</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Brands({ brands = [], profiles = [], load, toast }) {
+  return (
+    <>
+      <div className="card">
+        <div className="row">
+          <h2 style={{ margin: 0 }}>מיתוג</h2>
+          <span className="muted">הכותרת, הצבע, הלוגו ותמונת הרקע שמופיעים בטאבלט. בוחרים מיתוג לכל פרופיל בלשונית "פרופילים".</span>
+          <div className="spacer" />
+          <button className="green" onClick={async () => {
+            const { error } = await sb.from('brands').insert({ name: 'מיתוג חדש', title: 'ברוכים הבאים', header_color: '#1E2B3E', text_color: '#FFFFFF' })
+            toast(error ? error.message : 'נוסף'); load()
+          }}>+ מיתוג חדש</button>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+        {brands.map(b => <BrandRow key={b.id} b={b} profiles={profiles} load={load} toast={toast} />)}
+      </div>
+    </>
   )
 }

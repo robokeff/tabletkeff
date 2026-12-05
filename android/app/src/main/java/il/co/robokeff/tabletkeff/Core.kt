@@ -71,6 +71,9 @@ object Prefs {
     var exitFails: Int
         get() = sp.getInt("exit_fails", 0)
         set(v) = sp.edit().putInt("exit_fails", v).apply()
+    var logoUrl: String?
+        get() = sp.getString("logo_url", null)
+        set(v) = sp.edit().putString("logo_url", v).apply()
     var lastError: String?
         get() = sp.getString("last_error", null)
         set(v) = sp.edit().putString("last_error", v).apply()

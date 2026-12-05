@@ -56,6 +56,9 @@ class LauncherActivity : Activity() {
     private lateinit var closed: LinearLayout
     private lateinit var closedText: TextView
     private lateinit var adminBar: LinearLayout
+    private lateinit var header: LinearLayout
+    private lateinit var logoView: ImageView
+    private lateinit var brandTitle: TextView
     private var tiles = listOf<Tile>()
     private var logoTaps = 0
     private var firstTap = 0L
@@ -75,6 +78,13 @@ class LauncherActivity : Activity() {
         applyOrientation(this)
         Sync.onChange = { render() }
         Sync.onMessage = { showMessage(it) }
+        Sync.onAdminMode = { open ->
+            if (open) {
+                Policy.lockDown(this, false)
+                runCatching { stopLockTask() }
+            } else relock()
+            render()
+        }
         if (!Prefs.adminMode) enterKiosk()
         render()
         mainHandler.removeCallbacks(ticker)
@@ -158,19 +168,25 @@ class LauncherActivity : Activity() {
         root.addView(col, FrameLayout.LayoutParams(-1, -1))
 
         // header
-        val header = LinearLayout(this).apply {
+        header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(10), dp(20), dp(10))
             setBackgroundColor(0xF2FFFFFF.toInt())
         }
-        val logo = ImageView(this).apply {
+        logoView = ImageView(this).apply {
             setImageResource(R.drawable.logo)
             adjustViewBounds = true
+            background = rounded(Color.WHITE, dp(14).toFloat())
+            setPadding(dp(6), dp(4), dp(6), dp(4))
             setOnClickListener { onLogoTap() }
         }
-        header.addView(logo, LinearLayout.LayoutParams(-2, dp(72)))
-        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        header.addView(logoView, LinearLayout.LayoutParams(-2, dp(72)))
+        brandTitle = TextView(this).apply {
+            textSize = 24f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Brand.NAVY)
+            setPadding(dp(20), 0, dp(20), 0); maxLines = 1
+        }
+        header.addView(brandTitle, LinearLayout.LayoutParams(0, -2, 1f))
         status = TextView(this).apply { textSize = 15f; setTextColor(Brand.NAVY) }
         header.addView(status)
         clock = TextView(this).apply {
@@ -253,6 +269,18 @@ class LauncherActivity : Activity() {
         val dev = sync?.optJSONObject("device")
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         status.text = dev?.optString("name").orEmpty()
+
+        // brand: header colour, title, logo
+        val brand = profile?.optJSONObject("brand")
+        val hc = runCatching { Color.parseColor(brand?.optString("header_color")) }.getOrNull()
+        val tc = runCatching { Color.parseColor(brand?.optString("text_color")) }.getOrNull() ?: Color.WHITE
+        header.setBackgroundColor(hc ?: 0xF2FFFFFF.toInt())
+        val fg = if (hc != null) tc else Brand.NAVY
+        brandTitle.text = brand?.optString("title")?.takeIf { it.isNotBlank() && it != "null" }.orEmpty()
+        brandTitle.setTextColor(fg); status.setTextColor(fg); clock.setTextColor(fg)
+        val lf = File(filesDir, "brand_logo.img")
+        val bmp = if (lf.exists()) BitmapFactory.decodeFile(lf.path) else null
+        if (bmp != null) logoView.setImageBitmap(bmp) else logoView.setImageResource(R.drawable.logo)
 
         // background
         val wp = File(filesDir, "wallpaper.img")
