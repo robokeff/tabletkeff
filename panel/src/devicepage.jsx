@@ -1,0 +1,172 @@
+import React, { useEffect, useState } from 'react'
+import { sb } from './supabase.js'
+import { shortUrl, fav } from './profiles.jsx'
+
+const ONLINE_MS = 3 * 60 * 1000
+const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
+function ago(ts) {
+  if (!ts) return 'אף פעם'
+  const s = Math.round((Date.now() - new Date(ts)) / 1000)
+  if (s < 60) return 'עכשיו'
+  if (s < 3600) return `לפני ${Math.round(s / 60)} דק׳`
+  if (s < 86400) return `לפני ${Math.round(s / 3600)} שע׳`
+  return `לפני ${Math.round(s / 86400)} ימים`
+}
+function distM(aLat, aLng, bLat, bLng) {
+  const R = 6371000, r = x => x * Math.PI / 180
+  const h = Math.sin(r(bLat - aLat) / 2) ** 2 + Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(r(bLng - aLng) / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(h))
+}
+const gb = v => v == null ? '—' : `${(+v).toFixed(1)} GB`
+const Info = ({ icon, label, children }) => (
+  <div className="dinfo"><span className="di">{icon}</span><div><div className="muted">{label}</div><div className="dv">{children ?? '—'}</div></div></div>
+)
+
+export function DevicePage({ d, groups, profiles, brands = [], load, toast, close }) {
+  const [tab, setTab] = useState('overview')
+  const [cmds, setCmds] = useState([])
+  const [usage, setUsage] = useState([])
+  const [name, setName] = useState(d.name || '')
+  const [aq, setAq] = useState('')
+  const g = groups.find(x => x.id === d.group_id)
+  const p = profiles.find(x => x.id === g?.profile_id)
+  const brand = brands.find(b => b.id === p?.settings?.brand_id)
+  const info = d.info || {}
+  const on = online(d)
+  useEffect(() => {
+    sb.from('commands').select('*').eq('device_id', d.id).order('created_at', { ascending: false }).limit(40).then(({ data }) => setCmds(data || []))
+    sb.from('usage_events').select('kind,title,target,at').eq('device_id', d.id).order('at', { ascending: false }).limit(60).then(({ data }) => setUsage(data || []))
+  }, [d.id, d.last_seen])
+  useEffect(() => setName(d.name || ''), [d.name])
+
+  async function cmd(type, payload = {}, label) {
+    const { error } = await sb.rpc('send_command', { p_device_ids: [d.id], p_type: type, p_payload: payload })
+    toast(error ? error.message : `${label} נשלח`); load()
+  }
+  async function patch(x, label) {
+    const { error } = await sb.from('devices').update(x).eq('id', d.id)
+    await sb.from('audit_log').insert({ action: label, details: { devices: [d.id], patch: x } })
+    if (!error && ('group_id' in x || 'manual_state' in x)) await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' })
+    toast(error ? error.message : 'עודכן'); load()
+  }
+  const dist = g?.lat && d.lat ? distM(g.lat, g.lng, d.lat, d.lng) : null
+  const st = { pending: '⏳ ממתין', sent: '📤 נשלח', done: '✓ בוצע', failed: '✗ נכשל' }
+  const names = { message: 'הודעה', lock: 'כיבוי מסך', reboot: 'אתחול', wipe: 'איפוס', refresh: 'רענון', buzz: 'צלצול', unlock_kiosk: 'פתיחת קיוסק', relock: 'נעילת קיוסק', clear_app: 'ניקוי נתוני אפליקציה', install: 'התקנה', uninstall: 'הסרה', update_agent: 'עדכון Tabletkeff', sync_apps: 'סנכרון אפליקציות' }
+  const homeLinks = (p?.links || []).filter(l => l.show !== false)
+  const apps = (d.installed_apps || []).filter(a => !aq || `${a.name} ${a.package}`.toLowerCase().includes(aq.toLowerCase()))
+
+  return (
+    <div className="dpage">
+      <div className="row" style={{ marginBottom: 12 }}>
+        <button className="ghost small" onClick={close}>→ חזרה לכל המכשירים</button>
+        <span className="muted">מכשירים › {d.name}</span>
+      </div>
+      <div className="dgrid">
+        <div className="card dcard">
+          <div className={`dhead ${on ? 'on' : d.group_id ? 'off' : 'pend'}`}>
+            <span style={{ fontSize: 26 }}>{d.kiosk_state === 'admin' ? '🔓' : '🔒'}</span>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <input className="dname" value={name} onChange={e => setName(e.target.value)} onBlur={() => name !== d.name && patch({ name }, 'rename')}
+                onKeyDown={e => e.key === 'Enter' && e.target.blur()} title="לחיצה לשינוי שם" />
+              <div>{on ? '🟢 מחובר עכשיו' : `⚪ חיבור אחרון ${ago(d.last_seen)}`}</div>
+            </div>
+            <div className="dacts">
+              <button title="רענון" onClick={() => cmd('refresh', {}, 'רענון')}>🔄</button>
+              <button title="צלצול לאיתור" onClick={() => cmd('buzz', { seconds: 15 }, 'צלצול')}>🔔</button>
+              <button title="כיבוי מסך" onClick={() => cmd('lock', {}, 'כיבוי מסך')}>🔒</button>
+            </div>
+          </div>
+          <div className="dinfos">
+            <Info icon="🏫" label="קבוצה">
+              <select value={d.group_id || ''} onChange={e => patch({ group_id: e.target.value || null, status: 'active' }, 'assign_group')}>
+                <option value="">ממתין לשיוך</option>
+                {groups.filter(x => x.active || x.id === d.group_id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select></Info>
+            <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
+            <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
+            <Info icon="📶" label="וויי-פיי">{d.ssid ? `${d.ssid}${info.wifi_rssi ? ` · ${info.wifi_rssi} dBm` : ''}` : null}</Info>
+            <Info icon="📱" label="דגם ומערכת">{[d.manufacturer, d.model].filter(Boolean).join(' ')} · אנדרואיד {d.android_version}</Info>
+            <Info icon="🧰" label="גרסת Tabletkeff">{d.app_version}{info.agent_version ? ` (${info.agent_version})` : ''}</Info>
+            <Info icon="💾" label="אחסון פנוי">{info.storage_free_gb != null ? `${gb(info.storage_free_gb)} מתוך ${gb(info.storage_total_gb)}` : null}</Info>
+            <Info icon="🧠" label="זיכרון (RAM)">{info.ram_total_gb != null ? `${gb(info.ram_free_gb)} פנוי מתוך ${gb(info.ram_total_gb)}` : null}</Info>
+            <Info icon="🌐" label="כתובת IP">{info.ip}</Info>
+            <Info icon="🔢" label="מספר סידורי">{info.serial}</Info>
+            <Info icon="🖥️" label="מסך">{info.screen ? `${info.screen}${info.screen_on === false ? ' · כבוי' : ''}` : null}</Info>
+            <Info icon="⏱️" label="פועל ברציפות">{info.uptime_min != null ? (info.uptime_min > 1440 ? `${Math.round(info.uptime_min / 1440)} ימים` : `${Math.round(info.uptime_min / 60)} שעות`) : null}</Info>
+            <Info icon="🛡️" label="עדכון אבטחה">{info.security_patch}</Info>
+            <Info icon="🔐" label="ניהול">{info.device_owner === false ? '⚠️ לא מנהל מכשיר' : 'מנהל מכשיר (Device Owner)'}</Info>
+            <Info icon="🚪" label="מצב קיוסק">{d.manual_state ? (d.manual_state === 'open' ? 'פתוח ידנית' : 'סגור ידנית') : d.kiosk_state === 'admin' ? 'מצב מנהל' : d.kiosk_state === 'closed' ? 'סגור (לוח זמנים)' : 'פתוח'}</Info>
+            <Info icon="📅" label="נרשם">{new Date(d.enrolled_at).toLocaleDateString('he-IL')}</Info>
+            {d.exit_fails > 0 && <Info icon="⚠️" label="ניסיונות קוד שגוי">{d.exit_fails} {d.exit_fail_at && `(אחרון ${ago(d.exit_fail_at)})`}</Info>}
+          </div>
+        </div>
+        <div className="card dmap">
+          {d.lat ? <iframe title="map" src={`https://www.openstreetmap.org/export/embed.html?bbox=${d.lng - .006},${d.lat - .004},${d.lng + .006},${d.lat + .004}&marker=${d.lat},${d.lng}`} /> :
+            <div className="nomap">📍 עוד אין מיקום מהמכשיר</div>}
+          <div className="row" style={{ padding: '10px 14px' }}>
+            <div><b>מיקום המכשיר</b><div className="muted">דווח {ago(d.location_at)}</div></div>
+            <div className="spacer" />
+            {dist != null && <span className={`pill ${dist > (g.radius_m || 300) ? 'p-closed' : 'p-open'}`}>{dist > (g.radius_m || 300) ? `מחוץ לאזור (${dist > 2000 ? (dist / 1000).toFixed(1) + ' ק״מ' : Math.round(dist) + ' מ׳'})` : 'בתוך אזור בית הספר'}</span>}
+            {d.lat && <a href={`https://maps.google.com/?q=${d.lat},${d.lng}`} target="_blank">Google Maps ↗</a>}
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="tabs2" style={{ padding: '0 14px' }}>
+          {[['overview', '🏠 מסך הבית'], ['actions', '⚡ פעולות'], ['apps', `📦 אפליקציות מותקנות${d.installed_apps ? ` (${d.installed_apps.length})` : ''}`], ['history', '🕘 היסטוריית פקודות'], ['usage', '📊 שימוש']].map(([k, t]) =>
+            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
+        </div>
+        <div style={{ padding: '4px 18px 18px' }}>
+          {tab === 'overview' && (!p ? <p className="muted">המכשיר לא משויך לקבוצה עם פרופיל, ולכן מוצג בו מסך "ממתין לשיוך".</p> :
+            <div className="preview">
+              <div className="phead" style={{ background: brand?.header_color || '#fff', color: brand?.text_color || '#1e2b3e' }}>
+                <img src={brand?.logo_url || '/tabletkeff/logo.png'} /><b>{brand?.title || ''}</b><div className="spacer" /><span>{d.name}</span>
+              </div>
+              <div className="pbody" style={{ background: brand?.wallpaper_url || p.settings?.wallpaper_url ? `url("${p.settings?.wallpaper_url || brand.wallpaper_url}") center/cover` : 'linear-gradient(#eaf6fd,#fff)' }}>
+                {homeLinks.map((l, i) => <div key={i} className="ptile" style={{ background: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'][i % 4] }} title={l.url}><img src={fav(l.url)} /><span>{l.title}</span></div>)}
+                {(p.apps || []).map((a, i) => <div key={'a' + i} className="ptile" style={{ background: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'][(homeLinks.length + i) % 4] }}>{a.icon_url ? <img src={a.icon_url} /> : <b>📱</b>}<span>{a.name}</span></div>)}
+              </div>
+              <p className="muted">{homeLinks.length} אתרים ו-{(p.apps || []).length} אפליקציות במסך הבית · {(p.links || []).length - homeLinks.length} אתרים מאושרים בלבד · פרופיל "{p.name}"</p>
+            </div>)}
+          {tab === 'actions' && (
+            <div className="actgrid">
+              {[['message', '💬', 'שליחת הודעה', () => { const t = prompt('טקסט ההודעה'); t && cmd('message', { text: t }, 'הודעה') }],
+                ['buzz', '🔔', 'צלצול לאיתור', () => cmd('buzz', { seconds: 15 }, 'צלצול')],
+                ['lock', '🔒', 'כיבוי מסך', () => cmd('lock', {}, 'כיבוי מסך')],
+                ['refresh', '🔄', 'רענון הגדרות', () => cmd('refresh', {}, 'רענון')],
+                ['open', '✅', 'פתיחה ידנית', () => patch({ manual_state: 'open' }, 'force_open')],
+                ['close', '⛔', 'סגירה ידנית', () => patch({ manual_state: 'closed' }, 'force_close')],
+                ['auto', '🕒', 'חזרה ללוח הזמנים', () => patch({ manual_state: null }, 'schedule_auto')],
+                ['unlock', '🔓', 'פתיחת קיוסק למנהל (15 דק׳)', () => cmd('unlock_kiosk', { minutes: 15 }, 'פתיחת קיוסק')],
+                ['relock', '🔐', 'נעילת קיוסק', () => cmd('relock', {}, 'נעילת קיוסק')],
+                ['apps', '📦', 'סנכרון רשימת אפליקציות', () => cmd('sync_apps', {}, 'סנכרון')],
+                ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
+                ['clear', '🧹', 'ניקוי נתוני אפליקציה', () => { const t = prompt('שם החבילה (package)'); t && cmd('clear_app', { package: t.trim() }, 'ניקוי') }],
+                ['reboot', '🔁', 'אתחול', () => confirm('לאתחל את המכשיר?') && cmd('reboot', {}, 'אתחול')],
+                ['wipe', '🗑️', 'איפוס להגדרות יצרן', () => prompt('זה מוחק הכול במכשיר. כדי לאשר הקלידו: איפוס') === 'איפוס' && cmd('wipe', {}, 'איפוס')],
+              ].map(([k, i, t, f]) => <button key={k} className={`actbtn ${k === 'wipe' || k === 'reboot' ? 'danger' : ''}`} onClick={f}><span>{i}</span>{t}</button>)}
+            </div>)}
+          {tab === 'apps' && (!d.installed_apps ? <p className="muted">הרשימה עוד לא התקבלה. לחצו "סנכרון רשימת אפליקציות" בלשונית הפעולות.</p> : <>
+            <div className="toolbar"><input className="search" placeholder="חיפוש אפליקציה…" value={aq} onChange={e => setAq(e.target.value)} />
+              <span className="muted">עודכן {ago(d.apps_at)}</span><button className="ghost small" onClick={() => cmd('sync_apps', {}, 'סנכרון')}>🔄 סנכרון</button></div>
+            <table><thead><tr><th>אפליקציה</th><th>חבילה</th><th>גרסה</th><th>סוג</th><th></th></tr></thead>
+              <tbody>{apps.sort((a, b) => a.system - b.system || a.name.localeCompare(b.name)).map(a => <tr key={a.package}><td><b>{a.name}</b></td><td className="muted" dir="ltr">{a.package}</td><td className="muted">{a.version}</td>
+                <td>{a.system ? <span className="pill" style={{ background: '#eef2f6' }}>מערכת</span> : <span className="pill p-pending">מותקנת</span>}</td>
+                <td>{!a.system && a.package !== 'il.co.robokeff.tabletkeff' && <div className="row" style={{ gap: 4 }}>
+                  <button className="ghost small" onClick={() => cmd('clear_app', { package: a.package }, 'ניקוי נתונים')}>ניקוי</button>
+                  <button className="ghost small" onClick={() => confirm(`להסיר את ${a.name}?`) && cmd('uninstall', { package: a.package }, 'הסרה')}>הסרה</button></div>}</td></tr>)}</tbody></table>
+          </>)}
+          {tab === 'history' && (cmds.length === 0 ? <p className="muted">אין פקודות</p> :
+            <table><thead><tr><th>פקודה</th><th>מצב</th><th>תוצאה</th><th>נשלחה</th><th>בוצעה</th></tr></thead>
+              <tbody>{cmds.map(c => <tr key={c.id}><td>{names[c.type] || c.type}{c.payload?.text ? `: "${c.payload.text}"` : ''}</td><td>{st[c.status]}</td><td className="muted">{c.result}</td>
+                <td className="muted">{ago(c.created_at)}</td><td className="muted">{c.done_at ? ago(c.done_at) : '—'}</td></tr>)}</tbody></table>)}
+          {tab === 'usage' && (usage.length === 0 ? <p className="muted">עוד לא נפתחו תכנים במכשיר הזה (או שהמכשיר בגרסה ישנה).</p> :
+            <table><thead><tr><th>מתי</th><th>תוכן</th><th>כתובת</th></tr></thead>
+              <tbody>{usage.map((u, i) => <tr key={i}><td className="muted">{new Date(u.at).toLocaleString('he-IL')}</td><td>{u.kind === 'app' ? '📱 ' : '🔗 '}<b>{u.title}</b></td>
+                <td className="muted" dir="ltr">{u.kind === 'link' ? shortUrl(u.target, 40) : u.target}</td></tr>)}</tbody></table>)}
+        </div>
+      </div>
+    </div>
+  )
+}

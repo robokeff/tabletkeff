@@ -6,6 +6,7 @@ import { Profiles } from './profiles.jsx'
 import Landing from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
 import { Reports } from './reports.jsx'
+import { DevicePage } from './devicepage.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker, Brands } from './extra.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -185,7 +186,7 @@ function StatePill({ d }) {
   return <span className="pill p-open">פתוח{d.manual_state ? ' (ידני)' : ''}</span>
 }
 
-function Devices({ devices, groups, profiles = [], load, toast, focus }) {
+function Devices({ devices, groups, profiles = [], brands = [], library = [], load, toast, focus }) {
   const [q, setQ] = useState('')
   const [fg, setFg] = useState('all')
   const [fs, setFs] = useState('all')
@@ -255,6 +256,7 @@ function Devices({ devices, groups, profiles = [], load, toast, focus }) {
     toast(error ? `שגיאה: ${error.message}` : 'עודכן'); load()
   }
 
+  if (detail) return <DevicePage d={devices.find(x => x.id === detail.id) || detail} groups={groups} profiles={profiles} brands={brands} load={load} toast={toast} close={() => setDetail(null)} />
   const on = devices.filter(online).length
   const low = devices.filter(d => d.battery != null && d.battery < 20).length
   const pending = devices.filter(d => !d.group_id).length
@@ -341,6 +343,7 @@ function Devices({ devices, groups, profiles = [], load, toast, focus }) {
             <button className="ghost" onClick={() => cmd('relock', {}, 'נעילת קיוסק')}>🔐 נעילת קיוסק</button>
             <button className="ghost" onClick={() => cmd('refresh', {}, 'רענון')}>🔄 רענון</button>
             <button className="ghost" onClick={() => confirm(`לאתחל ${ids.length} מכשירים?`) && cmd('reboot', {}, 'אתחול')}>אתחול</button>
+            <button className="ghost" onClick={() => setModal({ type: 'install' })}>📦 התקנת אפליקציה</button>
             <button className="ghost" onClick={() => setModal({ type: 'clear' })}>ניקוי נתוני אפליקציה</button>
             <button className="ghost" onClick={() => cmd('update_agent', {}, 'עדכון Tabletkeff')}>⬆ עדכון</button>
             <button className="danger" onClick={() => setModal({ type: 'wipe' })}>איפוס</button>
@@ -349,8 +352,20 @@ function Devices({ devices, groups, profiles = [], load, toast, focus }) {
         )}
       </div>
 
-      {detail && <DeviceDetail d={devices.find(x => x.id === detail.id) || detail} groups={groups} load={load} toast={toast} close={() => setDetail(null)} />}
 
+
+      {modal?.type === 'install' && <div className="modal-bg" onClick={() => setModal(null)}><div className="modal" onClick={e => e.stopPropagation()}>
+        <h2>התקנת אפליקציה על {ids.length} מכשירים</h2>
+        <p className="muted">אפליקציות עם קובץ APK מותקנות מיד. אפליקציות מהחנות יותקנו אחרי החיבור ל-Android Management. כדי שהאפליקציה תופיע גם במסך הבית, מוסיפים אותה לפרופיל.</p>
+        <div className="appgrid">{library.filter(x => x.kind === 'app').map(x => (
+          <div key={x.id} className="appcard pick" onClick={() => {
+            if (!x.apk_url) return toast('לאפליקציה הזאת אין קובץ APK. היא תותקן מהחנות אחרי החיבור ל-Android Management.')
+            cmd('install', { apk_url: x.apk_url, package: x.package }, `התקנת ${x.title}`); setModal(null)
+          }}>{x.icon_url ? <img src={x.icon_url} /> : <span className="noicon">📱</span>}
+            <div className="lmain"><b>{x.title}</b><span className="muted">{x.apk_url ? 'APK · התקנה מיידית' : 'Google Play'}</span></div></div>))}</div>
+        {library.filter(x => x.kind === 'app').length === 0 && <p>אין עדיין אפליקציות. מוסיפים אותן בעורך הפרופיל, בלשונית "אפליקציות".</p>}
+        <div className="row" style={{ marginTop: 12 }}><button className="ghost" onClick={() => setModal(null)}>סגירה</button></div>
+      </div></div>}
       {modal?.type === 'message' && <Prompt title="הודעה למכשירים" label="טקסט ההודעה" multiline
         onCancel={() => setModal(null)} onOk={t => { cmd('message', { text: t }, 'ההודעה'); setModal(null) }} />}
       {modal?.type === 'clear' && <Prompt title="ניקוי נתוני אפליקציה" label="שם החבילה (package), למשל com.example.app"

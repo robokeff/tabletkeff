@@ -26,6 +26,8 @@ object Sync {
     private val exec = Executors.newSingleThreadScheduledExecutor()
     private var started = false
     @Volatile var intervalSec = 60L
+    @Volatile private var lastAppsAt = 0L
+    @Volatile private var forceApps = false
     /** The kiosk screen registers here to redraw after each sync */
     @Volatile var onChange: (() -> Unit)? = null
     /** The kiosk screen registers here to show messages from the panel */
@@ -69,6 +71,13 @@ object Sync {
                 .put("p_secret", Prefs.deviceSecret)
                 .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails))))
             if (fails > 0) Prefs.exitFails = (Prefs.exitFails - fails).coerceAtLeast(0)
+            // extra details (storage, memory, IP…) every sync, installed apps every 6 hours or on request
+            runCatching {
+                val wantApps = forceApps || System.currentTimeMillis() - lastAppsAt > 6 * 3600_000L
+                Api.rpc("device_details", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret)
+                    .put("p_info", Telemetry.details(ctx)).put("p_apps", if (wantApps) Telemetry.apps(ctx) else JSONObject.NULL))
+                if (wantApps) { lastAppsAt = System.currentTimeMillis(); forceApps = false }
+            }.onFailure { log("details failed", it) }
             val usage = Prefs.usage
             if (usage.length() > 0) runCatching {
                 Api.rpc("device_usage", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret).put("p_events", usage))
@@ -165,6 +174,7 @@ object Sync {
         try {
             when (cmd.getString("type")) {
                 "refresh" -> {}
+                "sync_apps" -> { forceApps = true; lastAppsAt = 0 }
                 "message" -> mainHandler.post {
                     ctx.startActivity(Intent(ctx, LauncherActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
@@ -260,6 +270,58 @@ object Telemetry {
         .put("model", Build.MODEL)
         .put("android_version", Build.VERSION.RELEASE)
         .put("app_version", BuildConfig.VERSION_CODE)
+
+    @Suppress("DEPRECATION")
+    fun details(ctx: Context): JSONObject {
+        val j = JSONObject()
+        runCatching {
+            val st = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+            j.put("storage_total_gb", st.totalBytes / 1e9).put("storage_free_gb", st.availableBytes / 1e9)
+        }
+        runCatching {
+            val mi = android.app.ActivityManager.MemoryInfo()
+            ctx.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi)
+            j.put("ram_total_gb", mi.totalMem / 1e9).put("ram_free_gb", mi.availMem / 1e9)
+        }
+        runCatching {
+            val wm = ctx.applicationContext.getSystemService(WifiManager::class.java)
+            val ci = wm.connectionInfo
+            j.put("wifi_rssi", ci.rssi).put("wifi_speed_mbps", ci.linkSpeed)
+            val ip = ci.ipAddress
+            if (ip != 0) j.put("ip", "${ip and 255}.${ip shr 8 and 255}.${ip shr 16 and 255}.${ip shr 24 and 255}")
+            j.put("mac", ci.macAddress)
+        }
+        runCatching { j.put("serial", Build.getSerial()) }
+        j.put("uptime_min", android.os.SystemClock.elapsedRealtime() / 60000)
+        j.put("security_patch", Build.VERSION.SECURITY_PATCH)
+        j.put("sdk", Build.VERSION.SDK_INT)
+        j.put("brand", Build.BRAND)
+        j.put("device_owner", Policy.isOwner(ctx))
+        j.put("kiosk_locked", !Prefs.adminMode)
+        runCatching {
+            val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+            j.put("screen_on", pm.isInteractive)
+        }
+        runCatching {
+            val dm = ctx.resources.displayMetrics
+            j.put("screen", "${dm.widthPixels}x${dm.heightPixels}")
+        }
+        j.put("agent_version", BuildConfig.VERSION_NAME)
+        return j
+    }
+
+    fun apps(ctx: Context): org.json.JSONArray {
+        val pm = ctx.packageManager
+        val arr = org.json.JSONArray()
+        pm.getInstalledPackages(0).forEach { p ->
+            val ai = p.applicationInfo ?: return@forEach
+            val system = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            if (system && pm.getLaunchIntentForPackage(p.packageName) == null) return@forEach
+            arr.put(JSONObject().put("package", p.packageName).put("name", pm.getApplicationLabel(ai).toString())
+                .put("version", p.versionName ?: "").put("code", p.longVersionCode).put("system", system))
+        }
+        return arr
+    }
 
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")

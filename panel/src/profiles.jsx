@@ -234,6 +234,7 @@ function AppsTab({ draft, set, library, load, toast }) {
   const [pq, setPq] = useState('')
   const [res, setRes] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [topic, setTopic] = useState('')
   const mine = library.filter(x => x.kind === 'app')
   const inProf = x => draft.apps.some(a => a.package === x.package)
   const toggle = x => set(['apps'], inProf(x) ? draft.apps.filter(a => a.package !== x.package)
@@ -260,6 +261,20 @@ function AppsTab({ draft, set, library, load, toast }) {
   const list = mine.filter(x => !q || `${x.title} ${x.package}`.toLowerCase().includes(q.toLowerCase()))
   return (
     <div>
+      <div className="playbox agent">
+        <div className="row"><b>🤖 סוכן אפליקציות לבתי ספר</b><span className="muted">מחפש בחנות אפליקציות חינמיות, מתאימות לכל הגילאים ובדירוג 3.8 ומעלה</span></div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <select value={topic} onChange={e => setTopic(e.target.value)}>
+            <option value="">כל התחומים</option>
+            {['עברית וקריאה', 'מתמטיקה', 'אנגלית', 'ערבית', 'תכנות ורובוטיקה', 'מדעים', 'יצירה ואמנות', 'חשיבה ופאזלים', 'גאוגרפיה'].map(t => <option key={t}>{t}</option>)}
+          </select>
+          <button className="green" disabled={busy} onClick={async () => {
+            setBusy(true); setRes(null)
+            try { setRes(await playSearch({ mode: 'schools', topic: topic || undefined })) } catch (e) { toast('הסוכן נכשל: ' + e.message) }
+            setBusy(false)
+          }}>{busy ? 'הסוכן מחפש… (עד דקה)' : '✨ הפעלת הסוכן'}</button>
+        </div>
+      </div>
       <div className="playbox">
         <b>🔎 חיפוש בחנות Google Play</b>
         <div className="row" style={{ marginTop: 8 }}>
@@ -270,12 +285,22 @@ function AppsTab({ draft, set, library, load, toast }) {
           <div className="appgrid" style={{ marginTop: 10 }}>{res.map(r => (
             <div key={r.package} className="appcard">
               {r.icon_url ? <img src={r.icon_url} /> : <span className="noicon">📱</span>}
-              <div className="lmain"><b>{r.title}</b><span className="muted" dir="ltr">{r.package}</span>{r.developer && <span className="muted">{r.developer}</span>}</div>
+              <div className="lmain"><b>{r.title}</b><span className="muted">{r.developer || r.package}</span>
+                <div className="tags">
+                  {r.topic && <span>{r.topic}</span>}
+                  {r.free === true && <span className="g">חינם</span>}
+                  {r.price && <span style={{ background: '#fff3d6', color: '#8a6111' }}>{r.price}</span>}
+                  {r.rating && <span className="g">⭐ {r.rating}</span>}
+                  {r.content_rating && <span className="g">{r.content_rating}</span>}
+                  {r.ads && <span>פרסומות</span>}
+                  {r.in_app_purchases && <span>רכישות בתוך האפליקציה</span>}
+                </div></div>
+              <a className="muted" href={`https://play.google.com/store/apps/details?id=${r.package}`} target="_blank" title="פתיחה בחנות">↗</a>
               {mine.some(x => x.package === r.package) ? <span className="pill p-open">ברשימה שלי</span> :
                 <div className="col"><button className="green small" onClick={() => addMine(r, true)}>+ לפרופיל</button>
                   <button className="ghost small" onClick={() => addMine(r, false)}>שמירה בלבד</button></div>}
             </div>))}</div>)}
-        <p className="muted" style={{ margin: '8px 0 0' }}>אפליקציות מהחנות נשמרות ב"אפליקציות שלי" ואפשר לבחור אותן בכל פרופיל. אפליקציה עם קובץ APK מותקנת כבר עכשיו. אפליקציה מהחנות תותקן אוטומטית אחרי החיבור ל-Android Management.</p>
+        <p className="muted" style={{ margin: '8px 0 0' }}>אפליקציות מהחנות נשמרות ב"אפליקציות שלי" ואפשר לבחור אותן בכל פרופיל. אפליקציה עם קובץ APK מותקנת כבר עכשיו. אפליקציה מהחנות (כולל אפליקציות בתשלום שנרכשו) תותקן אוטומטית אחרי החיבור ל-Android Management.</p>
       </div>
 
       <div className="toolbar" style={{ marginTop: 14 }}>
@@ -338,6 +363,12 @@ function SettingsTab({ draft, set }) {
       <Row title="בהירות מסך" desc="0 = ללא שינוי">
         <input type="range" min="0" max="255" value={s.brightness || 0} onChange={e => set(['settings', 'brightness'], +e.target.value)} /> <span className="muted">{s.brightness ? Math.round(s.brightness / 2.55) + '%' : 'ללא שינוי'}</span></Row>
       <Row title="חסימת מצלמה"><Sw k="block_camera" /></Row>
+      <Row title="חסימת בלוטות'" desc="אי אפשר להפעיל בלוטות' או לחבר מכשירים"><Sw k="block_bluetooth" /></Row>
+      <Row title="וויי-פיי תמיד דלוק" desc="אם הוויי-פיי נכבה, הטאבלט מדליק אותו מחדש לבד"><label className="switch"><input type="checkbox" checked={s.keep_wifi_on !== false} onChange={e => set(['settings', 'keep_wifi_on'], e.target.checked)} /><span /></label></Row>
+      <Row title="נעילת הגדרות וויי-פיי" desc="אי אפשר לכבות את הוויי-פיי או לשנות רשתות (חוץ ממסך הוויי-פיי של Tabletkeff)"><Sw k="lock_wifi" /></Row>
+      <Row title="נעילת עוצמת קול"><Sw k="lock_volume" /></Row>
+      <Row title="השתקת הטאבלט"><Sw k="mute" /></Row>
+      <Row title="נעילת שירותי מיקום" desc="אי אפשר לכבות את המיקום, כדי שהטאבלט תמיד יופיע במפה"><label className="switch"><input type="checkbox" checked={s.lock_location !== false} onChange={e => set(['settings', 'lock_location'], e.target.checked)} /><span /></label></Row>
       <Row title="חסימת צילומי מסך"><Sw k="block_screenshots" /></Row>
       <Row title="הסתרת כפתור וויי-פיי" desc="התלמידים לא יוכלו להחליף רשת"><Sw k="hide_wifi" /></Row>
       <Row title="עדכוני מערכת" desc="מתי הטאבלט מתקין עדכוני אנדרואיד">

@@ -44,7 +44,7 @@ export function Reports({ groups, toast }) {
         </div>
         <p className="muted" style={{ margin: 0 }}>הנתונים נאספים מגרסה 8 של האפליקציה בטאבלט: כל פתיחה של אתר או אפליקציה ממסך הבית. לא נאסף שום מידע אישי על התלמידים.</p>
       </div>
-      {!r ? <div className="card"><p className="muted">טוען…</p></div> : <>
+      {!r?.totals ? <div className="card"><p className="muted">טוען…</p></div> : <>
         <div className="stats">
           <div className="stat" style={{ background: 'var(--navy)' }}>פתיחות של תכנים<b>{r.totals.opens}</b></div>
           <div className="stat" style={{ background: 'var(--green)' }}>טאבלטים בשימוש<b>{r.totals.devices}</b></div>

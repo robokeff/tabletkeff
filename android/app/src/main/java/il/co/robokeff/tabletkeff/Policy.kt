@@ -34,7 +34,7 @@ object Policy {
         val a = admin(ctx)
         restrictions.forEach { r -> runCatching { d.addUserRestriction(a, r) } }
         runCatching { d.setPermissionPolicy(a, DevicePolicyManager.PERMISSION_POLICY_AUTO_GRANT) }
-        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).forEach {
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.READ_PHONE_STATE).forEach {
             runCatching {
                 d.setPermissionGrantState(a, ctx.packageName, it, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
             }
@@ -81,6 +81,21 @@ object Policy {
         val d = dpm(ctx); val a = admin(ctx)
         runCatching { d.setCameraDisabled(a, s.optBoolean("block_camera", false)) }
         runCatching { d.setScreenCaptureDisabled(a, s.optBoolean("block_screenshots", false)) }
+        fun restrict(key: String, on: Boolean) = runCatching { if (on) d.addUserRestriction(a, key) else d.clearUserRestriction(a, key) }
+        restrict(UserManager.DISALLOW_BLUETOOTH, s.optBoolean("block_bluetooth", false))
+        restrict(UserManager.DISALLOW_CONFIG_BLUETOOTH, s.optBoolean("block_bluetooth", false))
+        restrict(UserManager.DISALLOW_CONFIG_WIFI, s.optBoolean("lock_wifi", false))
+        if (android.os.Build.VERSION.SDK_INT >= 33) restrict("no_change_wifi_state", s.optBoolean("lock_wifi", false))
+        restrict(UserManager.DISALLOW_ADJUST_VOLUME, s.optBoolean("lock_volume", false))
+        restrict(UserManager.DISALLOW_CONFIG_LOCATION, s.optBoolean("lock_location", true))
+        restrict(UserManager.DISALLOW_SHARE_LOCATION, false)
+        runCatching { d.setMasterVolumeMuted(a, s.optBoolean("mute", false)) }
+        // Wi-Fi must stay on so the tablet keeps syncing
+        if (s.optBoolean("keep_wifi_on", true)) runCatching {
+            @Suppress("DEPRECATION")
+            val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+            @Suppress("DEPRECATION") if (!wm.isWifiEnabled) wm.isWifiEnabled = true
+        }
         val b = s.optInt("brightness", 0)
         if (b > 0) runCatching {
             d.setSystemSetting(a, Settings.System.SCREEN_BRIGHTNESS_MODE, "0")
