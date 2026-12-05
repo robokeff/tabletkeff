@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import QRCode from 'qrcode'
 import { sb, APK_URL, ADMIN_COMPONENT } from './supabase.js'
+import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000
@@ -29,7 +30,7 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(null)
   const [tab, setTab] = useState('devices')
   const [toast, showToast] = useToast()
-  const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null })
+  const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null, library: [] })
 
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
@@ -37,19 +38,25 @@ export default function App() {
     return () => sub.subscription.unsubscribe()
   }, [])
 
+  const [needMfa, setNeedMfa] = useState(false)
   useEffect(() => {
     if (!session) return
-    sb.rpc('claim_admin').then(({ data, error }) => setIsAdmin(error ? false : !!data))
+    sb.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
+      if (data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') { setNeedMfa(true); return }
+      setNeedMfa(false)
+      sb.rpc('claim_admin').then(({ data, error }) => setIsAdmin(error ? false : !!data))
+    })
   }, [session])
 
   const load = useCallback(async () => {
-    const [d, g, p, s] = await Promise.all([
+    const [d, g, p, s, l] = await Promise.all([
       sb.from('devices').select('*').order('enrolled_at', { ascending: false }),
       sb.from('groups').select('*').order('name'),
       sb.from('profiles').select('*').order('name'),
       sb.from('settings_global').select('*').single(),
+      sb.from('library').select('*').order('title'),
     ])
-    setData({ devices: d.data || [], groups: g.data || [], profiles: p.data || [], settings: s.data })
+    setData({ devices: d.data || [], groups: g.data || [], profiles: p.data || [], settings: s.data, library: l.data || [] })
   }, [])
 
   useEffect(() => {
@@ -65,6 +72,7 @@ export default function App() {
 
   if (!ready) return null
   if (!session) return <Login />
+  if (needMfa) return <MfaPrompt />
   if (isAdmin === false) return (
     <div className="login card"><img src="/tabletkeff/logo.png" /><p>למשתמש הזה אין הרשאת ניהול.</p>
       <button onClick={() => sb.auth.signOut()}>יציאה</button></div>
@@ -73,13 +81,15 @@ export default function App() {
 
   const ctx = { ...data, load, toast: showToast }
   const pending = data.devices.filter(d => !d.group_id).length
+  const alertCount = computeAlerts(data.devices, data.groups, data.settings).length
   return (
     <>
       <div className="top">
         <img src="/tabletkeff/logo.png" alt="Tabletkeff" />
         <div className="tabs">
-          {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['groups', 'קבוצות'], ['profiles', 'פרופילים'],
-            ['enroll', 'רישום מכשיר'], ['log', 'יומן']].map(([k, t]) =>
+          {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
+            ['map', 'מפה'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'ספרייה'],
+            ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
         <div className="spacer" />
@@ -92,6 +102,10 @@ export default function App() {
         {tab === 'profiles' && <Profiles {...ctx} />}
         {tab === 'enroll' && <Enroll {...ctx} />}
         {tab === 'log' && <Log {...ctx} />}
+        {tab === 'alerts' && <Alerts {...ctx} />}
+        {tab === 'map' && <DeviceMap {...ctx} />}
+        {tab === 'library' && <Library {...ctx} />}
+        {tab === 'settings' && <SettingsTab {...ctx} session={session} />}
       </main>
       {toast && <div className="toast">{toast}</div>}
     </>
@@ -345,7 +359,7 @@ function Groups({ groups, profiles, devices, load, toast }) {
         <button className="green" onClick={add}>+ קבוצה חדשה</button>
       </div>
       <table>
-        <thead><tr><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>קבוצת ניסוי</th><th></th></tr></thead>
+        <thead><tr><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
         <tbody>{groups.map(g => (
           <tr key={g.id}>
             <td><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} /></td>
@@ -355,6 +369,24 @@ function Groups({ groups, profiles, devices, load, toast }) {
             </select></td>
             <td>{devices.filter(d => d.group_id === g.id).length}</td>
             <td><input type="checkbox" checked={g.is_test} onChange={e => patch(g, { is_test: e.target.checked })} /></td>
+            <td><div className="row" style={{ gap: 6 }}>
+              {g.lat ? <a href={`https://maps.google.com/?q=${g.lat},${g.lng}`} target="_blank">📍 נקבע</a> : <span className="muted">לא נקבע</span>}
+              <input type="number" title="רדיוס במטרים" value={g.radius_m} onChange={e => patch(g, { radius_m: +e.target.value || 300 })} style={{ width: 80 }} />
+              <span className="muted">מ׳</span>
+              <button className="ghost small" onClick={() => {
+                const pts = devices.filter(d => d.group_id === g.id && d.lat)
+                if (!pts.length) return toast('אין עדיין מיקום ממכשירי הקבוצה')
+                patch(g, { lat: pts.reduce((a, d) => a + d.lat, 0) / pts.length, lng: pts.reduce((a, d) => a + d.lng, 0) / pts.length })
+                toast('האזור נקבע לפי מיקום המכשירים')
+              }}>קבע לפי המכשירים</button>
+              <button className="ghost small" onClick={() => {
+                const v = prompt('קואורדינטות (רוחב, אורך), למשל 31.77, 35.21', g.lat ? `${g.lat}, ${g.lng}` : '')
+                if (!v) return
+                const [la, ln] = v.split(',').map(x => parseFloat(x))
+                if (isNaN(la) || isNaN(ln)) return toast('ערך לא תקין')
+                patch(g, { lat: la, lng: ln })
+              }}>ידני</button>
+            </div></td>
             <td><button className="ghost small" onClick={async () => {
               if (!confirm(`למחוק את "${g.name}"? המכשירים יחזרו לממתינים.`)) return
               await sb.from('groups').delete().eq('id', g.id); load()
@@ -372,7 +404,7 @@ const emptyProfile = () => ({
   schedule: { enabled: false, days: {} },
 })
 
-function Profiles({ profiles, groups, devices, load, toast }) {
+function Profiles({ profiles, groups, devices, library, load, toast }) {
   const [selId, setSelId] = useState(profiles[0]?.id || null)
   const [draft, setDraft] = useState(null)
   const cur = profiles.find(p => p.id === selId)
@@ -432,7 +464,8 @@ function Profiles({ profiles, groups, devices, load, toast }) {
               <input placeholder="https://…" dir="ltr" value={l.url || ''} onChange={e => set(['links', i, 'url'], e.target.value)} />
               <button className="ghost small" onClick={() => set(['links'], draft.links.filter((_, j) => j !== i))}>✕</button>
             </div>))}
-          <button className="ghost small" onClick={() => set(['links'], [...draft.links, { title: '', url: '' }])}>+ קישור</button>
+          <div className="row"><button className="ghost small" onClick={() => set(['links'], [...draft.links, { title: '', url: '' }])}>+ קישור</button>
+            <LibraryPicker items={library.filter(x => x.kind === 'link')} onPick={x => set(['links'], [...draft.links, { title: x.title, url: x.url }])} /></div>
 
           <h3>📱 אפליקציות</h3>
           <p className="muted">האפליקציה מותקנת בשקט מקובץ APK בקישור ישיר. מספר גרסה גבוה יותר מעדכן אותה במכשירים.</p>
@@ -444,7 +477,8 @@ function Profiles({ profiles, groups, devices, load, toast }) {
               <input placeholder="גרסה" type="number" value={a.version_code || ''} onChange={e => set(['apps', i, 'version_code'], +e.target.value || 0)} />
               <button className="ghost small" onClick={() => set(['apps'], draft.apps.filter((_, j) => j !== i))}>✕</button>
             </div>))}
-          <button className="ghost small" onClick={() => set(['apps'], [...draft.apps, { name: '', package: '', apk_url: '', version_code: 0 }])}>+ אפליקציה</button>
+          <div className="row"><button className="ghost small" onClick={() => set(['apps'], [...draft.apps, { name: '', package: '', apk_url: '', version_code: 0 }])}>+ אפליקציה</button>
+            <LibraryPicker items={library.filter(x => x.kind === 'app')} onPick={x => set(['apps'], [...draft.apps, { name: x.title, package: x.package, apk_url: x.apk_url, version_code: x.version_code || 0 }])} /></div>
 
           <h3>⚙️ הגדרות</h3>
           <div className="row" style={{ gap: 18 }}>
@@ -542,7 +576,7 @@ function Enroll({ settings }) {
 function Log({ settings }) {
   const [rows, setRows] = useState([])
   useEffect(() => { sb.from('audit_log').select('*').order('at', { ascending: false }).limit(150).then(({ data }) => setRows(data || [])) }, [])
-  const names = { command: 'פקודה', assign_group: 'שיוך לקבוצה', force_open: 'פתיחה ידנית', force_close: 'סגירה ידנית',
+  const names = { exit_code_failed: '⚠️ קוד יציאה שגוי', command: 'פקודה', assign_group: 'שיוך לקבוצה', force_open: 'פתיחה ידנית', force_close: 'סגירה ידנית',
     schedule_auto: 'חזרה ללוח זמנים', profile_saved: 'שמירת פרופיל', agent_published: 'גרסה חדשה של Tabletkeff' }
   return (
     <div className="card">
@@ -552,7 +586,7 @@ function Log({ settings }) {
         <tbody>{rows.map(r => (
           <tr key={r.id}><td className="muted">{new Date(r.at).toLocaleString('he-IL')}</td>
             <td>{names[r.action] || r.action}{r.details?.type ? `: ${r.details.type}` : ''}</td>
-            <td className="muted">{r.details?.devices ? `${r.details.devices.length} מכשירים` : ''}{r.details?.profile || ''}{r.details?.version ? `גרסה ${r.details.version}` : ''}{r.details?.payload?.text ? ` · "${r.details.payload.text}"` : ''}</td></tr>))}</tbody>
+            <td className="muted">{r.details?.devices ? `${r.details.devices.length} מכשירים` : ''}{r.details?.profile || ''}{r.details?.version ? `גרסה ${r.details.version}` : ''}{r.details?.name ? ` ${r.details.name}` : ''}{r.details?.payload?.text ? ` · "${r.details.payload.text}"` : ''}</td></tr>))}</tbody>
       </table>
     </div>
   )

@@ -129,7 +129,11 @@ class LauncherActivity : Activity() {
             .setView(input)
             .setPositiveButton("כניסה") { _, _ ->
                 if (input.text.toString() == code) exitKiosk()
-                else Toast.makeText(this, "קוד שגוי", Toast.LENGTH_SHORT).show()
+                else {
+                    Prefs.exitFails = Prefs.exitFails + 1
+                    Sync.now(this)
+                    Toast.makeText(this, "קוד שגוי", Toast.LENGTH_SHORT).show()
+                }
             }
             .setNegativeButton("ביטול", null)
             .show()

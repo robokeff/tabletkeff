@@ -61,10 +61,12 @@ object Sync {
                 Prefs.deviceSecret = r.getString("device_secret")
                 log("enrolled ${Prefs.deviceId}")
             }
+            val fails = Prefs.exitFails
             val resp = JSONObject(Api.rpc("device_sync", JSONObject()
                 .put("p_device_id", Prefs.deviceId)
                 .put("p_secret", Prefs.deviceSecret)
-                .put("p_info", Telemetry.collect(ctx))))
+                .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails))))
+            if (fails > 0) Prefs.exitFails = (Prefs.exitFails - fails).coerceAtLeast(0)
             Prefs.lastSync = resp
             Prefs.lastError = null
             intervalSec = resp.optLong("sync_interval_sec", 60).coerceIn(15, 900)
