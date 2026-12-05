@@ -1,0 +1,199 @@
+package il.co.robokeff.tabletkeff
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.net.wifi.ScanResult
+import android.net.wifi.WifiConfiguration
+import android.net.wifi.WifiManager
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+import android.widget.Toast
+
+private fun Activity.topBar(title: String, onBack: (() -> Unit)? = null): LinearLayout =
+    LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(Brand.NAVY)
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        fun btn(t: String, color: Int, click: () -> Unit) = addView(TextView(context).apply {
+            text = t; textSize = 18f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            background = rounded(color, dp(18).toFloat())
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setOnClickListener { click() }
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
+        btn("🏠 בית", Brand.PINK) { finish() }
+        if (onBack != null) btn("→ חזרה", Brand.BLUE, onBack)
+        addView(TextView(context).apply {
+            text = title; textSize = 16f; setTextColor(Color.WHITE); maxLines = 1
+            setPadding(dp(12), 0, dp(12), 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+    }
+
+/** Locked in-app browser for links from the profile. */
+class WebActivity : Activity() {
+    private lateinit var web: WebView
+    private val allowed = mutableSetOf<String>()
+    private var restrict = false
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        applyOrientation(this)
+        val url = intent.getStringExtra("url") ?: return finish()
+        val settings = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
+        restrict = settings?.optBoolean("restrict_sites", false) ?: false
+        Uri.parse(url).host?.let { allowed += it.removePrefix("www.") }
+        settings?.optJSONArray("allowed_domains")?.let { a ->
+            for (i in 0 until a.length()) a.optString(i).trim().removePrefix("www.").takeIf { it.isNotEmpty() }?.let { allowed += it }
+        }
+
+        web = WebView(this)
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            setSupportMultipleWindows(false)
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                val host = req.url.host?.removePrefix("www.") ?: return true
+                if (req.url.scheme !in listOf("http", "https")) return true
+                if (restrict && allowed.none { host == it || host.endsWith(".$it") }) {
+                    Toast.makeText(this@WebActivity, "האתר הזה חסום", Toast.LENGTH_SHORT).show()
+                    return true
+                }
+                return false
+            }
+        }
+        web.setDownloadListener { _, _, _, _, _ ->
+            Toast.makeText(this, "הורדות חסומות", Toast.LENGTH_SHORT).show()
+        }
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(topBar(url) { if (web.canGoBack()) web.goBack() else finish() })
+        col.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(col)
+        web.loadUrl(url)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // schedule closed → back to home (which shows the closed screen)
+        if (!Prefs.adminMode && !Schedule.isOpen(Prefs.lastSync)) finish()
+    }
+
+    @Deprecated("handled with web history")
+    override fun onBackPressed() {
+        if (web.canGoBack()) web.goBack() else finish()
+    }
+
+    override fun onDestroy() {
+        if (::web.isInitialized) web.destroy()
+        super.onDestroy()
+    }
+}
+
+/** Wi-Fi picker inside the kiosk, so nobody needs the system settings. */
+@Suppress("DEPRECATION")
+class WifiActivity : Activity() {
+    private lateinit var wm: WifiManager
+    private lateinit var current: TextView
+    private val nets = mutableListOf<ScanResult>()
+    private lateinit var adapter: ArrayAdapter<String>
+    private val names = mutableListOf<String>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        wm = applicationContext.getSystemService(WifiManager::class.java)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
+        col.addView(topBar("חיבור לוויי-פיי"))
+        current = TextView(this).apply { textSize = 18f; setTextColor(Brand.NAVY); setPadding(dp(20), dp(16), dp(20), dp(8)) }
+        col.addView(current)
+        col.addView(TextView(this).apply {
+            text = "🔄 סריקה מחדש"; textSize = 18f; setTextColor(Color.WHITE)
+            background = rounded(Brand.GREEN, dp(18).toFloat())
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            setOnClickListener { scan() }
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(20) })
+        adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, names) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                (super.getView(position, convertView, parent) as TextView).apply {
+                    textSize = 20f; setTextColor(Brand.NAVY); setPadding(dp(24), dp(18), dp(24), dp(18))
+                }
+        }
+        val list = ListView(this).apply {
+            adapter = this@WifiActivity.adapter
+            setOnItemClickListener { _, _, pos, _ -> pick(nets[pos]) }
+        }
+        col.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(col)
+        if (!wm.isWifiEnabled) runCatching { wm.isWifiEnabled = true }
+        scan()
+    }
+
+    private fun scan() {
+        runCatching { wm.startScan() }
+        mainHandler.postDelayed({ refresh() }, 2500)
+        refresh()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun refresh() {
+        val ssid = wm.connectionInfo?.ssid?.trim('"')
+        current.text = if (ssid.isNullOrBlank() || ssid == "<unknown ssid>") "לא מחובר" else "מחובר ל: $ssid"
+        val res = runCatching { wm.scanResults }.getOrDefault(emptyList())
+            .filter { it.SSID.isNotBlank() }
+            .groupBy { it.SSID }.map { g -> g.value.maxBy { it.level } }
+            .sortedByDescending { it.level }
+        nets.clear(); nets += res
+        names.clear(); names += res.map { (if (secured(it)) "🔒 " else "📶 ") + it.SSID }
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun secured(r: ScanResult) = r.capabilities.contains("WPA") || r.capabilities.contains("WEP") || r.capabilities.contains("SAE")
+
+    private fun pick(r: ScanResult) {
+        if (!secured(r)) return connect(r.SSID, "")
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            hint = "סיסמה"
+        }
+        AlertDialog.Builder(this).setTitle(r.SSID).setView(input)
+            .setPositiveButton("התחבר") { _, _ -> connect(r.SSID, input.text.toString()) }
+            .setNegativeButton("ביטול", null).show()
+    }
+
+    private fun connect(ssid: String, pass: String) {
+        val conf = WifiConfiguration().apply {
+            SSID = "\"$ssid\""
+            if (pass.isEmpty()) allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
+            else preSharedKey = "\"$pass\""
+        }
+        val id = wm.addNetwork(conf)
+        if (id == -1) {
+            Toast.makeText(this, "החיבור נכשל", Toast.LENGTH_LONG).show(); return
+        }
+        wm.disconnect(); wm.enableNetwork(id, true); wm.reconnect()
+        Toast.makeText(this, "מתחבר ל-$ssid…", Toast.LENGTH_SHORT).show()
+        mainHandler.postDelayed({ refresh(); Sync.now(this) }, 5000)
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tabletkeff</string>
+    <string name="admin_label">Tabletkeff ניהול מכשיר</string>
+    <style name="Theme.Tabletkeff" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:statusBarColor">#1E2B3E</item>
+        <item name="android:navigationBarColor">#1E2B3E</item>
+    </style>
+</resources>

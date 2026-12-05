@@ -1,0 +1,129 @@
+package il.co.robokeff.tabletkeff
+
+import android.Manifest
+import android.app.Activity
+import android.app.admin.DeviceAdminReceiver
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Bundle
+import android.os.PersistableBundle
+import android.os.UserManager
+import android.provider.Settings
+
+/** Device-owner policies: kiosk lock, restrictions, home screen. */
+object Policy {
+    fun admin(ctx: Context) = ComponentName(ctx, AdminReceiver::class.java)
+    fun dpm(ctx: Context): DevicePolicyManager = ctx.getSystemService(DevicePolicyManager::class.java)
+    fun isOwner(ctx: Context) = dpm(ctx).isDeviceOwnerApp(ctx.packageName)
+
+    private val restrictions = listOf(
+        UserManager.DISALLOW_FACTORY_RESET,
+        UserManager.DISALLOW_SAFE_BOOT,
+        UserManager.DISALLOW_ADD_USER,
+        UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA,
+        UserManager.DISALLOW_USB_FILE_TRANSFER,
+        UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+    )
+
+    fun applyBaseline(ctx: Context) {
+        if (!isOwner(ctx)) return
+        val d = dpm(ctx)
+        val a = admin(ctx)
+        restrictions.forEach { r -> runCatching { d.addUserRestriction(a, r) } }
+        runCatching { d.setPermissionPolicy(a, DevicePolicyManager.PERMISSION_POLICY_AUTO_GRANT) }
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).forEach {
+            runCatching {
+                d.setPermissionGrantState(a, ctx.packageName, it, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+            }
+        }
+        runCatching { d.setLocationEnabled(a, true) }
+        runCatching { d.setKeyguardDisabled(a, true) }
+        runCatching {
+            val f = IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addCategory(Intent.CATEGORY_DEFAULT)
+            }
+            d.addPersistentPreferredActivity(a, f, ComponentName(ctx, LauncherActivity::class.java))
+        }
+        runCatching {
+            d.setLockTaskFeatures(
+                a,
+                DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS
+            )
+        }
+        lockDown(ctx, !Prefs.adminMode)
+    }
+
+    /** Status bar on/off and which packages may run inside the kiosk. */
+    fun lockDown(ctx: Context, locked: Boolean) {
+        if (!isOwner(ctx)) return
+        runCatching { dpm(ctx).setStatusBarDisabled(admin(ctx), locked) }
+        setLockPackages(ctx)
+    }
+
+    fun setLockPackages(ctx: Context) {
+        if (!isOwner(ctx)) return
+        val apps = mutableListOf(ctx.packageName)
+        val list = Prefs.lastSync?.optJSONObject("profile")?.optJSONArray("apps")
+        if (list != null) for (i in 0 until list.length()) {
+            list.optJSONObject(i)?.optString("package")?.takeIf { it.isNotBlank() }?.let { apps += it }
+        }
+        if (Prefs.adminMode) apps += "com.android.settings"
+        runCatching { dpm(ctx).setLockTaskPackages(admin(ctx), apps.distinct().toTypedArray()) }
+    }
+
+    fun setScreenTimeout(ctx: Context, seconds: Int) {
+        if (!isOwner(ctx) || seconds <= 0) return
+        runCatching {
+            dpm(ctx).setSystemSetting(admin(ctx), Settings.System.SCREEN_OFF_TIMEOUT, (seconds * 1000).toString())
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun Intent.adminExtras(): PersistableBundle? =
+    if (isAtLeast33) getParcelableExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE, PersistableBundle::class.java)
+    else getParcelableExtra(DevicePolicyManager.EXTRA_PROVISIONING_ADMIN_EXTRAS_BUNDLE)
+
+class AdminReceiver : DeviceAdminReceiver() {
+    override fun onProfileProvisioningComplete(ctx: Context, intent: Intent) {
+        Prefs.init(ctx)
+        Prefs.saveExtras(intent.adminExtras())
+        Policy.applyBaseline(ctx)
+        Sync.now(ctx)
+        ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/** Android 12+: setup wizard asks which mode we want → fully managed. */
+class ProvisioningModeActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        Prefs.saveExtras(intent.adminExtras())
+        setResult(
+            RESULT_OK,
+            Intent().putExtra(
+                DevicePolicyManager.EXTRA_PROVISIONING_MODE,
+                DevicePolicyManager.PROVISIONING_MODE_FULLY_MANAGED_DEVICE
+            )
+        )
+        finish()
+    }
+}
+
+/** Android 12+: last provisioning step, apply our policies. */
+class PolicyComplianceActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        Prefs.saveExtras(intent.adminExtras())
+        runCatching { Policy.applyBaseline(this) }
+        Sync.now(this)
+        setResult(RESULT_OK)
+        finish()
+    }
+}

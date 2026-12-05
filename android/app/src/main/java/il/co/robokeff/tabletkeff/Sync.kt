@@ -1,0 +1,306 @@
+package il.co.robokeff.tabletkeff
+
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.app.WallpaperManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.location.LocationManager
+import android.net.wifi.WifiManager
+import android.os.BatteryManager
+import android.os.Build
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** Talks to the server every N seconds, applies the profile and runs commands. */
+object Sync {
+    private val exec = Executors.newSingleThreadScheduledExecutor()
+    private var started = false
+    @Volatile var intervalSec = 60L
+    /** The kiosk screen registers here to redraw after each sync */
+    @Volatile var onChange: (() -> Unit)? = null
+    /** The kiosk screen registers here to show messages from the panel */
+    @Volatile var onMessage: ((String) -> Unit)? = null
+
+    fun start(ctx: Context) {
+        if (started) return
+        started = true
+        loop(ctx.applicationContext, 3)
+    }
+
+    private fun loop(ctx: Context, delay: Long) {
+        exec.schedule({
+            runOnce(ctx)
+            loop(ctx, intervalSec)
+        }, delay, TimeUnit.SECONDS)
+    }
+
+    fun now(ctx: Context) {
+        val app = ctx.applicationContext
+        exec.execute { runOnce(app) }
+    }
+
+    private fun runOnce(ctx: Context) {
+        Prefs.init(ctx)
+        try {
+            if (Prefs.deviceId == null) {
+                val secret = Prefs.enrollSecret ?: return
+                val r = JSONObject(Api.rpc("device_enroll", JSONObject()
+                    .put("p_enroll_secret", secret)
+                    .put("p_info", Telemetry.basic(ctx))))
+                Prefs.deviceId = r.getString("device_id")
+                Prefs.deviceSecret = r.getString("device_secret")
+                log("enrolled ${Prefs.deviceId}")
+            }
+            val resp = JSONObject(Api.rpc("device_sync", JSONObject()
+                .put("p_device_id", Prefs.deviceId)
+                .put("p_secret", Prefs.deviceSecret)
+                .put("p_info", Telemetry.collect(ctx))))
+            Prefs.lastSync = resp
+            Prefs.lastError = null
+            intervalSec = resp.optLong("sync_interval_sec", 60).coerceIn(15, 900)
+            applyProfile(ctx, resp)
+            val cmds = resp.optJSONArray("commands")
+            if (cmds != null) for (i in 0 until cmds.length()) runCommand(ctx, cmds.getJSONObject(i))
+            selfUpdate(ctx, resp.optJSONObject("agent"))
+        } catch (e: Exception) {
+            log("sync failed", e)
+            Prefs.lastError = e.message
+            // device was deleted in the panel → enroll again as a new pending device
+            if (e.message?.contains("unauthorized") == true) {
+                Prefs.deviceId = null
+                Prefs.deviceSecret = null
+            }
+        }
+        mainHandler.post { onChange?.invoke() }
+    }
+
+    // ---------- profile ----------
+    private fun applyProfile(ctx: Context, resp: JSONObject) {
+        val profile = resp.optJSONObject("profile")
+        mainHandler.post { Policy.setLockPackages(ctx) }
+        if (profile == null) return
+        val settings = profile.optJSONObject("settings") ?: JSONObject()
+        Policy.setScreenTimeout(ctx, settings.optInt("screen_timeout_sec", 0))
+
+        // apps: install missing or outdated, remove ones that left the profile
+        val wanted = mutableSetOf<String>()
+        val apps = profile.optJSONArray("apps")
+        if (apps != null) for (i in 0 until apps.length()) {
+            val a = apps.optJSONObject(i) ?: continue
+            val pkg = a.optString("package").trim()
+            if (pkg.isEmpty()) continue
+            wanted += pkg
+            val url = a.optString("apk_url").trim()
+            val want = a.optLong("version_code", 0)
+            val have = Installer.installedVersion(ctx, pkg)
+            if (url.isNotEmpty() && (have == null || (want > 0 && have < want))) {
+                runCatching { Installer.installFromUrl(ctx, url) }.onFailure { log("install $pkg failed", it) }
+            }
+        }
+        val managed = Prefs.managedApps
+        (managed - wanted).forEach { pkg ->
+            if (Installer.installedVersion(ctx, pkg) != null) Installer.uninstall(ctx, pkg)
+        }
+        Prefs.managedApps = wanted
+
+        // wallpaper
+        val wp = settings.optString("wallpaper_url").trim()
+        if (wp.isNotEmpty() && wp != Prefs.wallpaperUrl) {
+            runCatching {
+                val f = File(ctx.filesDir, "wallpaper.img")
+                Installer.download(wp, f)
+                BitmapFactory.decodeFile(f.path)?.let { bmp ->
+                    runCatching { WallpaperManager.getInstance(ctx).setBitmap(bmp) }
+                }
+                Prefs.wallpaperUrl = wp
+            }.onFailure { log("wallpaper failed", it) }
+        } else if (wp.isEmpty() && Prefs.wallpaperUrl != null) {
+            File(ctx.filesDir, "wallpaper.img").delete()
+            Prefs.wallpaperUrl = null
+        }
+    }
+
+    // ---------- commands from the panel ----------
+    private fun runCommand(ctx: Context, cmd: JSONObject) {
+        val id = cmd.getLong("id")
+        val p = cmd.optJSONObject("payload") ?: JSONObject()
+        val d = Policy.dpm(ctx)
+        val a = Policy.admin(ctx)
+        var ok = true
+        var result = "בוצע"
+        try {
+            when (cmd.getString("type")) {
+                "refresh" -> {}
+                "message" -> mainHandler.post {
+                    ctx.startActivity(Intent(ctx, LauncherActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                    mainHandler.postDelayed({ onMessage?.invoke(p.optString("text")) }, 600)
+                }
+                "lock" -> d.lockNow()
+                "reboot" -> { ack(id, true, "מאתחל"); d.reboot(a); return }
+                "wipe" -> { ack(id, true, "מאפס"); d.wipeData(0); return }
+                "clear_app" -> {
+                    val pkg = p.optString("package")
+                    d.clearApplicationUserData(a, pkg, exec) { _, s -> log("cleared $pkg=$s") }
+                }
+                "install" -> Installer.installFromUrl(ctx, p.getString("apk_url"))
+                "uninstall" -> Installer.uninstall(ctx, p.getString("package"))
+                "update_agent" -> {
+                    val url = Prefs.lastSync?.optJSONObject("agent")?.optString("apk_url").orEmpty()
+                    if (url.isEmpty()) throw IllegalStateException("אין קובץ עדכון")
+                    Installer.installFromUrl(ctx, url)
+                }
+                else -> { ok = false; result = "פקודה לא מוכרת" }
+            }
+        } catch (e: Exception) {
+            ok = false
+            result = e.message ?: e.toString()
+        }
+        ack(id, ok, result)
+    }
+
+    private fun ack(id: Long, ok: Boolean, result: String) {
+        runCatching {
+            Api.rpc("device_ack", JSONObject()
+                .put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret)
+                .put("p_command_id", id).put("p_ok", ok).put("p_result", result))
+        }.onFailure { log("ack failed", it) }
+    }
+
+    private var lastUpdateTry = 0
+    private fun selfUpdate(ctx: Context, agent: JSONObject?) {
+        agent ?: return
+        val v = agent.optInt("version_code", 0)
+        val url = agent.optString("apk_url")
+        if (v > BuildConfig.VERSION_CODE && url.startsWith("https") && v != lastUpdateTry) {
+            lastUpdateTry = v
+            log("self update to $v")
+            runCatching { Installer.installFromUrl(ctx, url) }.onFailure { log("self update failed", it) }
+        }
+    }
+}
+
+/** Battery, location, Wi-Fi, versions. */
+object Telemetry {
+    fun basic(ctx: Context): JSONObject = JSONObject()
+        .put("manufacturer", Build.MANUFACTURER)
+        .put("model", Build.MODEL)
+        .put("android_version", Build.VERSION.RELEASE)
+        .put("app_version", BuildConfig.VERSION_CODE)
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun collect(ctx: Context): JSONObject {
+        val j = basic(ctx)
+        ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { b ->
+            val level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            if (level >= 0) j.put("battery", level * 100 / scale)
+            j.put("charging", b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0)
+        }
+        runCatching {
+            val lm = ctx.getSystemService(LocationManager::class.java)
+            val best = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+                .maxByOrNull { it.time }
+            if (best != null) j.put("lat", best.latitude).put("lng", best.longitude)
+            // ask for a fresh fix for next time
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.getCurrentLocation(LocationManager.NETWORK_PROVIDER, null, ctx.mainExecutor) { }
+            }
+        }
+        runCatching {
+            val wm = ctx.applicationContext.getSystemService(WifiManager::class.java)
+            val ssid = wm.connectionInfo?.ssid?.trim('"')
+            if (!ssid.isNullOrBlank() && ssid != "<unknown ssid>") j.put("ssid", ssid)
+        }
+        j.put("kiosk_state", when {
+            Prefs.adminMode -> "admin"
+            Schedule.isOpen(Prefs.lastSync) -> "open"
+            else -> "closed"
+        })
+        return j
+    }
+}
+
+/** Silent install / uninstall (allowed because we are device owner). */
+object Installer {
+    fun installedVersion(ctx: Context, pkg: String): Long? = try {
+        ctx.packageManager.getPackageInfo(pkg, 0).longVersionCode
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    }
+
+    fun download(url: String, to: File) {
+        var u = URL(url)
+        var redirects = 0
+        while (true) {
+            val c = u.openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = true
+            c.connectTimeout = 20000
+            c.readTimeout = 60000
+            val code = c.responseCode
+            if (code in 300..399 && redirects++ < 5) {
+                u = URL(u, c.getHeaderField("Location")); c.disconnect(); continue
+            }
+            if (code !in 200..299) { c.disconnect(); throw IllegalStateException("הורדה נכשלה ($code)") }
+            c.inputStream.use { input -> to.outputStream().use { input.copyTo(it) } }
+            c.disconnect()
+            return
+        }
+    }
+
+    fun installFromUrl(ctx: Context, url: String) {
+        val f = File(ctx.cacheDir, "dl-${System.currentTimeMillis()}.apk")
+        try {
+            download(url, f)
+            install(ctx, f)
+        } finally {
+            f.delete()
+        }
+    }
+
+    private fun install(ctx: Context, apk: File) {
+        val pi = ctx.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        val sid = pi.createSession(params)
+        pi.openSession(sid).use { s ->
+            s.openWrite("app.apk", 0, apk.length()).use { out ->
+                apk.inputStream().use { it.copyTo(out) }
+                s.fsync(out)
+            }
+            s.commit(statusIntent(ctx, sid).intentSender)
+        }
+    }
+
+    fun uninstall(ctx: Context, pkg: String) {
+        ctx.packageManager.packageInstaller.uninstall(pkg, statusIntent(ctx, pkg.hashCode()).intentSender)
+    }
+
+    private fun statusIntent(ctx: Context, code: Int) = PendingIntent.getBroadcast(
+        ctx, code, Intent(ctx, InstallResultReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+    )
+}
+
+class InstallResultReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
+        log("install status=$status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            @Suppress("DEPRECATION")
+            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+            confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { ctx.startActivity(it) }
+        }
+        mainHandler.post { Sync.onChange?.invoke() }
+    }
+}

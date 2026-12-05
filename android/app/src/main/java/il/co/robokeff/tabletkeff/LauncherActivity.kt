@@ -1,0 +1,380 @@
+package il.co.robokeff.tabletkeff
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+fun rounded(color: Int, radius: Float) = GradientDrawable().apply {
+    setColor(color); cornerRadius = radius
+}
+
+fun applyOrientation(a: Activity) {
+    val land = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("landscape", true) ?: true
+    a.requestedOrientation = if (land) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+}
+
+/** The kiosk home screen. */
+class LauncherActivity : Activity() {
+    private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null)
+
+    private lateinit var root: FrameLayout
+    private lateinit var grid: GridView
+    private lateinit var status: TextView
+    private lateinit var clock: TextView
+    private lateinit var info: LinearLayout
+    private lateinit var closed: LinearLayout
+    private lateinit var closedText: TextView
+    private lateinit var adminBar: LinearLayout
+    private var tiles = listOf<Tile>()
+    private var logoTaps = 0
+    private var firstTap = 0L
+    private val ticker = object : Runnable {
+        override fun run() { render(); mainHandler.postDelayed(this, 30_000) }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        buildUi()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyOrientation(this)
+        Sync.onChange = { render() }
+        Sync.onMessage = { showMessage(it) }
+        if (!Prefs.adminMode) enterKiosk()
+        render()
+        mainHandler.removeCallbacks(ticker)
+        mainHandler.postDelayed(ticker, 30_000)
+        Sync.now(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        mainHandler.removeCallbacks(ticker)
+    }
+
+    @Deprecated("kiosk: back does nothing on home")
+    override fun onBackPressed() { /* stay on home */ }
+
+    // ---------- kiosk ----------
+    private fun enterKiosk() {
+        if (!Policy.isOwner(this)) return
+        Policy.lockDown(this, true)
+        val am = getSystemService(ActivityManager::class.java)
+        if (am.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) runCatching { startLockTask() }
+    }
+
+    private fun exitKiosk() {
+        Prefs.adminUntil = System.currentTimeMillis() + 15 * 60_000
+        Policy.lockDown(this, false)
+        runCatching { stopLockTask() }
+        render()
+        startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun relock() {
+        Prefs.adminUntil = 0
+        enterKiosk()
+        render()
+    }
+
+    private fun onLogoTap() {
+        val now = System.currentTimeMillis()
+        if (now - firstTap > 3000) { firstTap = now; logoTaps = 0 }
+        if (++logoTaps < 5) return
+        logoTaps = 0
+        val code = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
+            ?.optString("exit_code")?.takeIf { it.isNotBlank() } ?: "1234"
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            gravity = Gravity.CENTER
+            textSize = 24f
+        }
+        AlertDialog.Builder(this)
+            .setTitle("קוד מנהל")
+            .setView(input)
+            .setPositiveButton("כניסה") { _, _ ->
+                if (input.text.toString() == code) exitKiosk()
+                else Toast.makeText(this, "קוד שגוי", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("ביטול", null)
+            .show()
+    }
+
+    fun showMessage(text: String) {
+        if (text.isBlank() || isFinishing) return
+        AlertDialog.Builder(this)
+            .setTitle("הודעה")
+            .setMessage(text)
+            .setPositiveButton("הבנתי", null)
+            .show()
+            .findViewById<TextView>(android.R.id.message)?.textSize = 26f
+    }
+
+    // ---------- UI ----------
+    private fun buildUi() {
+        root = FrameLayout(this)
+        root.setBackgroundColor(Color.WHITE)
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(col, FrameLayout.LayoutParams(-1, -1))
+
+        // header
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(10))
+            setBackgroundColor(0xF2FFFFFF.toInt())
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.logo)
+            adjustViewBounds = true
+            setOnClickListener { onLogoTap() }
+        }
+        header.addView(logo, LinearLayout.LayoutParams(-2, dp(72)))
+        header.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        status = TextView(this).apply { textSize = 15f; setTextColor(Brand.NAVY) }
+        header.addView(status)
+        clock = TextView(this).apply {
+            textSize = 26f; setTextColor(Brand.NAVY); typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(20), 0, dp(20), 0)
+        }
+        header.addView(clock)
+        val wifi = TextView(this).apply {
+            text = "וויי-פיי"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            background = rounded(Brand.BLUE, dp(20).toFloat())
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            setOnClickListener { startActivity(Intent(this@LauncherActivity, WifiActivity::class.java)) }
+        }
+        header.addView(wifi)
+        col.addView(header, LinearLayout.LayoutParams(-1, -2))
+
+        // admin bar
+        adminBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Brand.YELLOW)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            addView(TextView(context).apply { text = "מצב מנהל: הקיוסק פתוח  "; textSize = 16f; setTextColor(Brand.NAVY) })
+            addView(Button(context).apply { text = "נעל חזרה"; setOnClickListener { relock() } })
+            addView(Button(context).apply {
+                text = "הגדרות"
+                setOnClickListener { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+            })
+        }
+        col.addView(adminBar, LinearLayout.LayoutParams(-1, -2))
+
+        // tiles
+        grid = GridView(this).apply {
+            numColumns = GridView.AUTO_FIT
+            columnWidth = dp(170)
+            horizontalSpacing = dp(18)
+            verticalSpacing = dp(18)
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            clipToPadding = false
+            adapter = TileAdapter()
+            setOnItemClickListener { _, _, pos, _ -> open(tiles[pos]) }
+        }
+        col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        // waiting / info panel
+        info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        root.addView(info, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(100) })
+
+        // closed overlay
+        closed = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Brand.NAVY)
+            isClickable = true
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.logo); adjustViewBounds = true
+                background = rounded(Color.WHITE, dp(24).toFloat())
+                setPadding(dp(20), dp(20), dp(20), dp(20))
+                setOnClickListener { onLogoTap() }
+            }, LinearLayout.LayoutParams(-2, dp(200)))
+            closedText = TextView(context).apply {
+                textSize = 30f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                setPadding(0, dp(30), 0, 0)
+            }
+            addView(closedText)
+        }
+        root.addView(closed, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+    }
+
+    private fun render() {
+        val sync = Prefs.lastSync
+        val profile = sync?.optJSONObject("profile")
+        val dev = sync?.optJSONObject("device")
+        clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        status.text = dev?.optString("name").orEmpty()
+
+        // background
+        val wp = File(filesDir, "wallpaper.img")
+        if (wp.exists()) BitmapFactory.decodeFile(wp.path)?.let { root.background = BitmapDrawable(resources, it) }
+        else root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFFEAF6FD.toInt(), 0xFFFFFFFF.toInt()))
+
+        adminBar.visibility = if (Prefs.adminMode) View.VISIBLE else View.GONE
+        if (!Prefs.adminMode && Prefs.adminUntil != 0L) relock()
+
+        // tiles
+        val list = mutableListOf<Tile>()
+        var c = 0
+        profile?.optJSONArray("links")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val l = arr.optJSONObject(i) ?: continue
+                val url = l.optString("url").trim()
+                if (url.isEmpty()) continue
+                list += Tile(l.optString("title").ifBlank { url }, Brand.TILES[c++ % 4], link = url)
+            }
+        }
+        profile?.optJSONArray("apps")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val a = arr.optJSONObject(i) ?: continue
+                val pkg = a.optString("package").trim()
+                if (pkg.isEmpty() || Installer.installedVersion(this, pkg) == null) continue
+                list += Tile(a.optString("name").ifBlank { pkg }, Brand.TILES[c++ % 4], pkg = pkg)
+            }
+        }
+        tiles = list
+        (grid.adapter as BaseAdapter).notifyDataSetChanged()
+
+        // empty / waiting state
+        info.removeAllViews()
+        info.visibility = if (tiles.isEmpty()) View.VISIBLE else View.GONE
+        if (tiles.isEmpty()) buildInfo(sync, dev)
+
+        // schedule
+        val open = Prefs.adminMode || Schedule.isOpen(sync)
+        closed.visibility = if (open) View.GONE else View.VISIBLE
+        if (!open) closedText.text = "המכשיר סגור כרגע\n${nextOpenText(profile)}"
+    }
+
+    private fun buildInfo(sync: JSONObject?, dev: JSONObject?) {
+        fun line(t: String, size: Float = 22f) = info.addView(TextView(this).apply {
+            text = t; textSize = size; setTextColor(Brand.NAVY); gravity = Gravity.CENTER
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        })
+        when {
+            Prefs.deviceId == null && Prefs.enrollSecret == null -> {
+                line("המכשיר עוד לא רשום")
+                val input = EditText(this).apply { hint = "קוד רישום"; gravity = Gravity.CENTER; textSize = 20f }
+                info.addView(input, LinearLayout.LayoutParams(dp(320), -2))
+                info.addView(Button(this).apply {
+                    text = "רישום"
+                    setOnClickListener {
+                        Prefs.enrollSecret = input.text.toString().trim()
+                        Sync.now(this@LauncherActivity)
+                        Toast.makeText(context, "נרשם…", Toast.LENGTH_SHORT).show()
+                    }
+                })
+            }
+            Prefs.deviceId == null -> line("מתחבר לשרת…")
+            sync?.optJSONObject("profile") == null -> {
+                line("ממתין לשיוך בפאנל הניהול")
+                line(dev?.optString("name").orEmpty(), 30f)
+            }
+            else -> line("אין עדיין תכנים בפרופיל")
+        }
+        Prefs.lastError?.let { if (Prefs.deviceId == null || sync == null) line("שגיאה: $it", 14f) }
+    }
+
+    private fun nextOpenText(profile: JSONObject?): String {
+        val days = profile?.optJSONObject("schedule")?.optJSONObject("days") ?: return ""
+        val names = arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")
+        val cal = java.util.Calendar.getInstance()
+        val today = cal.get(java.util.Calendar.DAY_OF_WEEK) - 1
+        val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        for (k in 0..7) {
+            val d = (today + k) % 7
+            val o = days.optJSONObject(d.toString())?.optString("open") ?: continue
+            val p = o.split(":"); if (p.size != 2) continue
+            val m = (p[0].toIntOrNull() ?: continue) * 60 + (p[1].toIntOrNull() ?: 0)
+            if (k == 0 && m <= nowMin) continue
+            return if (k == 0) "ייפתח היום ב-$o" else "ייפתח ביום ${names[d]} ב-$o"
+        }
+        return ""
+    }
+
+    private fun open(t: Tile) {
+        if (!Prefs.adminMode && !Schedule.isOpen(Prefs.lastSync)) return
+        when {
+            t.link != null -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", t.link))
+            t.pkg != null -> packageManager.getLaunchIntentForPackage(t.pkg)?.let { startActivity(it) }
+                ?: Toast.makeText(this, "האפליקציה לא מותקנת", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private inner class TileAdapter : BaseAdapter() {
+        override fun getCount() = tiles.size
+        override fun getItem(p: Int) = tiles[p]
+        override fun getItemId(p: Int) = p.toLong()
+        override fun getView(p: Int, convert: View?, parent: ViewGroup?): View {
+            val t = tiles[p]
+            val box = LinearLayout(this@LauncherActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = rounded(t.color, dp(24).toFloat())
+                elevation = dp(4).toFloat()
+                minimumHeight = dp(150)
+                setPadding(dp(12), dp(16), dp(12), dp(16))
+            }
+            val icon = if (t.pkg != null) runCatching { packageManager.getApplicationIcon(t.pkg) }.getOrNull() else null
+            if (icon != null) box.addView(ImageView(context).apply { setImageDrawable(icon) },
+                LinearLayout.LayoutParams(dp(64), dp(64)))
+            else box.addView(TextView(context).apply {
+                text = t.title.take(1); textSize = 40f; setTextColor(Color.WHITE)
+                typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            })
+            box.addView(TextView(context).apply {
+                text = t.title; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD; maxLines = 2
+                setPadding(0, dp(8), 0, 0)
+            })
+            box.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(160))
+            return box
+        }
+    }
+}
