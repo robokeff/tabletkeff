@@ -249,7 +249,7 @@ function Devices({ devices, groups, load, toast }) {
             <b>{ids.length} נבחרו:</b>
             <select onChange={e => { if (e.target.value) update({ group_id: e.target.value === 'none' ? null : e.target.value, status: 'active' }, 'assign_group'); e.target.value = '' }} defaultValue="">
               <option value="">שיוך לקבוצה…</option>
-              {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              {groups.filter(g => g.active).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
               <option value="none">ללא קבוצה</option>
             </select>
             <button className="yellow" onClick={() => setModal({ type: 'message' })}>💬 הודעה</button>
@@ -339,6 +339,9 @@ function Prompt({ title, label, onOk, onCancel, multiline }) {
 // ======================= Groups =======================
 function Groups({ groups, profiles, devices, load, toast }) {
   const [name, setName] = useState('')
+  const [show, setShow] = useState('active')
+  const [q, setQ] = useState('')
+  const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
   async function add() {
     if (!name.trim()) return
     const { error } = await sb.from('groups').insert({ name: name.trim(), profile_id: profiles[0]?.id || null })
@@ -357,12 +360,18 @@ function Groups({ groups, profiles, devices, load, toast }) {
       <div className="row" style={{ marginBottom: 14 }}>
         <input placeholder="שם בית הספר / הקבוצה" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
         <button className="green" onClick={add}>+ קבוצה חדשה</button>
+        <div className="spacer" />
+        <input placeholder="חיפוש קבוצה…" value={q} onChange={e => setQ(e.target.value)} />
+        {[['active', `פעילות (${groups.filter(g => g.active).length})`], ['inactive', `לא פעילות (${groups.filter(g => !g.active).length})`], ['all', `הכול (${groups.length})`]].map(([k, t]) =>
+          <button key={k} className={show === k ? 'navy small' : 'ghost small'} onClick={() => setShow(k)}>{t}</button>)}
       </div>
       <table>
-        <thead><tr><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
-        <tbody>{groups.map(g => (
-          <tr key={g.id}>
-            <td><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} /></td>
+        <thead><tr><th>פעילה</th><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
+        <tbody>{list.map(g => (
+          <tr key={g.id} style={{ opacity: g.active ? 1 : .55 }}>
+            <td><button className={g.active ? 'green small' : 'ghost small'} onClick={() => patch(g, { active: !g.active })}>{g.active ? '✓ פעילה' : 'לא פעילה'}</button></td>
+            <td><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} />
+              {g.notes && <div className="muted" style={{ fontSize: 11 }}>{g.notes}</div>}</td>
             <td><select value={g.profile_id || ''} onChange={e => patch(g, { profile_id: e.target.value || null })}>
               <option value="">ללא פרופיל</option>
               {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -406,6 +415,8 @@ const emptyProfile = () => ({
 
 function Profiles({ profiles, groups, devices, library, load, toast }) {
   const [selId, setSelId] = useState(profiles[0]?.id || null)
+  const [wq, setWq] = useState('')
+  const [wf, setWf] = useState('all')
   const [draft, setDraft] = useState(null)
   const cur = profiles.find(p => p.id === selId)
   useEffect(() => { setDraft(cur ? JSON.parse(JSON.stringify(cur)) : null) }, [selId, cur?.updated_at])
@@ -460,7 +471,14 @@ function Profiles({ profiles, groups, devices, library, load, toast }) {
           {library.some(x => x.kind === 'link') && <>
             <h3>📋 מהרשימה הלבנה</h3>
             <p className="muted">לכל אתר מהרשימה הלבנה בוחרים אם הוא יופיע בפרופיל הזה במסך הבית, יהיה מאושר בלבד, או לא ייכלל בכלל.</p>
-            <table style={{ marginBottom: 10 }}><tbody>{library.filter(x => x.kind === 'link').map(x => {
+            <div className="row" style={{ marginBottom: 8 }}>
+              <input placeholder="חיפוש ברשימה הלבנה…" value={wq} onChange={e => setWq(e.target.value)} />
+              {[['all', 'הכול'], ['in', 'בפרופיל'], ['out', 'לא בפרופיל']].map(([k, t]) =>
+                <button key={k} className={wf === k ? 'navy small' : 'ghost small'} onClick={() => setWf(k)}>{t}</button>)}
+            </div>
+            <div style={{ maxHeight: 420, overflow: 'auto', marginBottom: 10 }}>
+            <table><tbody>{library.filter(x => x.kind === 'link' && (!wq || x.title.includes(wq) || (x.url || '').includes(wq)))
+              .filter(x => wf === 'all' || (wf === 'in') === draft.links.some(l => l.url === x.url)).map(x => {
               const i = draft.links.findIndex(l => l.url === x.url)
               const st = i < 0 ? 'none' : draft.links[i].show === false ? 'allow' : 'home'
               const change = v => {
@@ -474,7 +492,7 @@ function Profiles({ profiles, groups, devices, library, load, toast }) {
                   {[['home', '🏠 במסך הבית'], ['allow', '✅ מאושר בלבד'], ['none', '— לא כלול']].map(([k, t]) =>
                     <button key={k} className={st === k ? (k === 'none' ? 'navy small' : 'green small') : 'ghost small'} onClick={() => change(k)}>{t}</button>)}
                 </div></td></tr>
-            })}</tbody></table>
+            })}</tbody></table></div>
           </>}
 
           <h3>🔗 קישורים בפרופיל</h3>
@@ -496,6 +514,9 @@ function Profiles({ profiles, groups, devices, library, load, toast }) {
             <LibraryPicker items={library.filter(x => x.kind === 'link')} onPick={x => set(['links'], [...draft.links, { title: x.title, url: x.url }])} /></div>
 
           <h3>📱 אפליקציות</h3>
+          {draft.settings.sf_apps?.length > 0 && <div className="card" style={{ background: '#f9eeda', boxShadow: 'none' }}>
+            <b>אפליקציות שהיו בפרופיל בסקייל פיוז'ן:</b> {draft.settings.sf_apps.join(' · ')}
+            <div className="muted">כדי להתקין אותן, מוסיפים כל אחת עם קישור לקובץ APK.</div></div>}
           <p className="muted">האפליקציה מותקנת בשקט מקובץ APK בקישור ישיר. מספר גרסה גבוה יותר מעדכן אותה במכשירים.</p>
           {draft.apps.map((a, i) => (
             <div key={i} className="line-edit" style={{ gridTemplateColumns: '1fr 1.3fr 2fr 80px auto' }}>
@@ -604,7 +625,7 @@ function Enroll({ settings }) {
 function Log({ settings }) {
   const [rows, setRows] = useState([])
   useEffect(() => { sb.from('audit_log').select('*').order('at', { ascending: false }).limit(150).then(({ data }) => setRows(data || [])) }, [])
-  const names = { exit_code_failed: '⚠️ קוד יציאה שגוי', command: 'פקודה', assign_group: 'שיוך לקבוצה', force_open: 'פתיחה ידנית', force_close: 'סגירה ידנית',
+  const names = { sf_import: 'ייבוא מסקייל פיוז\'ן', exit_code_failed: '⚠️ קוד יציאה שגוי', command: 'פקודה', assign_group: 'שיוך לקבוצה', force_open: 'פתיחה ידנית', force_close: 'סגירה ידנית',
     schedule_auto: 'חזרה ללוח זמנים', profile_saved: 'שמירת פרופיל', agent_published: 'גרסה חדשה של Tabletkeff' }
   return (
     <div className="card">

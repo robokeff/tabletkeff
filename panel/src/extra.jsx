@@ -170,6 +170,7 @@ function LibRow({ x, profiles, load, toast }) {
 }
 
 export function Library({ library, profiles = [], load, toast }) {
+  const [q, setQ] = useState('')
   const [f, setF] = useState({ kind: 'link', title: '', url: '', package: '', apk_url: '', version_code: 0 })
   async function add() {
     if (!f.title.trim()) return toast('חסר שם')
@@ -193,8 +194,9 @@ export function Library({ library, profiles = [], load, toast }) {
         </>}
         <button className="green" onClick={add}>+ הוספה לרשימה</button>
       </div>
+      <div className="row" style={{ marginBottom: 8 }}><input placeholder={`חיפוש ב-${library.length} פריטים…`} value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 260 }} /></div>
       <table><thead><tr><th>סוג</th><th>שם</th><th>כתובת / חבילה</th><th>שימוש</th><th></th></tr></thead>
-        <tbody>{library.map(x => <LibRow key={x.id} x={x} profiles={profiles} load={load} toast={toast} />)}</tbody>
+        <tbody>{library.filter(x => !q || x.title.includes(q) || (x.url || x.package || '').includes(q)).map(x => <LibRow key={x.id} x={x} profiles={profiles} load={load} toast={toast} />)}</tbody>
       </table>
       {library.length === 0 && <p className="muted">הרשימה ריקה. הוסיפו את האתר הראשון למעלה.</p>}
     </div>
