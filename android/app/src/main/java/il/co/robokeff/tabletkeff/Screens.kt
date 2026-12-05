@@ -59,6 +59,12 @@ class WebActivity : Activity() {
         val settings = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
         restrict = settings?.optBoolean("restrict_sites", false) ?: false
         Uri.parse(url).host?.let { allowed += it.removePrefix("www.") }
+        // every link in the profile is allowed, also the ones hidden from the home screen
+        Prefs.lastSync?.optJSONObject("profile")?.optJSONArray("links")?.let { a ->
+            for (i in 0 until a.length()) a.optJSONObject(i)?.optString("url")?.let { u ->
+                Uri.parse(u.trim()).host?.removePrefix("www.")?.let { allowed += it }
+            }
+        }
         settings?.optJSONArray("allowed_domains")?.let { a ->
             for (i in 0 until a.length()) a.optString(i).trim().removePrefix("www.").takeIf { it.isNotEmpty() }?.let { allowed += it }
         }

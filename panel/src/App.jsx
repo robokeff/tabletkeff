@@ -88,7 +88,7 @@ export default function App() {
         <img src="/tabletkeff/logo.png" alt="Tabletkeff" />
         <div className="tabs">
           {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
-            ['map', 'מפה'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'ספרייה'],
+            ['map', 'מפה'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'],
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
@@ -440,7 +440,7 @@ function Profiles({ profiles, groups, devices, library, load, toast }) {
         {profiles.map(p => (
           <div key={p.id} className={`list-item ${p.id === selId ? 'on' : ''}`} onClick={() => setSelId(p.id)}>
             <b>{p.name}</b>
-            <div className="muted">{p.links.length} קישורים · {p.apps.length} אפליקציות · {groups.filter(g => g.profile_id === p.id).length} קבוצות</div>
+            <div className="muted">{p.links.filter(l => l.show !== false).length} קישורים במסך הבית{p.links.some(l => l.show === false) ? ` + ${p.links.filter(l => l.show === false).length} מאושרים` : ''} · {p.apps.length} אפליקציות · {groups.filter(g => g.profile_id === p.id).length} קבוצות</div>
           </div>))}
         <button className="green" style={{ width: '100%' }} onClick={() => create()}>+ פרופיל חדש</button>
       </div>
@@ -457,11 +457,39 @@ function Profiles({ profiles, groups, devices, library, load, toast }) {
             }}>מחיקה</button>
           </div>
 
-          <h3>🔗 קישורים לאתרים</h3>
+          {library.some(x => x.kind === 'link') && <>
+            <h3>📋 מהרשימה הלבנה</h3>
+            <p className="muted">לכל אתר מהרשימה הלבנה בוחרים אם הוא יופיע בפרופיל הזה במסך הבית, יהיה מאושר בלבד, או לא ייכלל בכלל.</p>
+            <table style={{ marginBottom: 10 }}><tbody>{library.filter(x => x.kind === 'link').map(x => {
+              const i = draft.links.findIndex(l => l.url === x.url)
+              const st = i < 0 ? 'none' : draft.links[i].show === false ? 'allow' : 'home'
+              const change = v => {
+                const links = draft.links.filter(l => l.url !== x.url)
+                if (v !== 'none') links.push({ title: x.title, url: x.url, show: v === 'home' })
+                set(['links'], links)
+                if (v === 'allow') set(['settings', 'restrict_sites'], true)
+              }
+              return <tr key={x.id}><td><b>{x.title}</b></td><td className="muted" dir="ltr" style={{ textAlign: 'right' }}>{x.url}</td>
+                <td><div className="row" style={{ gap: 4 }}>
+                  {[['home', '🏠 במסך הבית'], ['allow', '✅ מאושר בלבד'], ['none', '— לא כלול']].map(([k, t]) =>
+                    <button key={k} className={st === k ? (k === 'none' ? 'navy small' : 'green small') : 'ghost small'} onClick={() => change(k)}>{t}</button>)}
+                </div></td></tr>
+            })}</tbody></table>
+          </>}
+
+          <h3>🔗 קישורים בפרופיל</h3>
+          <p className="muted">לכל קישור בוחרים: <b>במסך הבית</b> (אריח שהתלמידים לוחצים עליו) או <b>מאושר בלבד</b> (לא מופיע, אבל מותר להגיע אליו מתוך קישור אחר).</p>
           {draft.links.map((l, i) => (
-            <div key={i} className="line-edit" style={{ gridTemplateColumns: '1fr 2fr auto' }}>
+            <div key={i} className="line-edit" style={{ gridTemplateColumns: '1fr 2fr 150px auto' }}>
               <input placeholder="כותרת" value={l.title || ''} onChange={e => set(['links', i, 'title'], e.target.value)} />
               <input placeholder="https://…" dir="ltr" value={l.url || ''} onChange={e => set(['links', i, 'url'], e.target.value)} />
+              <select value={l.show === false ? 'allow' : 'home'} onChange={e => {
+                set(['links', i, 'show'], e.target.value === 'home')
+                if (e.target.value === 'allow') set(['settings', 'restrict_sites'], true)
+              }}>
+                <option value="home">🏠 במסך הבית</option>
+                <option value="allow">✅ מאושר בלבד</option>
+              </select>
               <button className="ghost small" onClick={() => set(['links'], draft.links.filter((_, j) => j !== i))}>✕</button>
             </div>))}
           <div className="row"><button className="ghost small" onClick={() => set(['links'], [...draft.links, { title: '', url: '' }])}>+ קישור</button>
@@ -490,7 +518,7 @@ function Profiles({ profiles, groups, devices, library, load, toast }) {
           </div>
           <div className="field"><label>תמונת רקע (קישור לתמונה)</label>
             <input dir="ltr" value={draft.settings.wallpaper_url || ''} onChange={e => set(['settings', 'wallpaper_url'], e.target.value)} /></div>
-          <label><input type="checkbox" checked={!!draft.settings.restrict_sites} onChange={e => set(['settings', 'restrict_sites'], e.target.checked)} /> לחסום מעבר לאתרים אחרים מתוך הקישורים</label>
+          <label><input type="checkbox" checked={!!draft.settings.restrict_sites} onChange={e => set(['settings', 'restrict_sites'], e.target.checked)} /> לחסום כל אתר שלא ברשימת הקישורים (גם המוצגים וגם המאושרים בלבד)</label>
           {draft.settings.restrict_sites && <div className="field" style={{ marginTop: 8 }}><label>אתרים מותרים נוספים (מופרדים בפסיק)</label>
             <input dir="ltr" value={(draft.settings.allowed_domains || []).join(', ')}
               onChange={e => set(['settings', 'allowed_domains'], e.target.value.split(',').map(s => s.trim()).filter(Boolean))} /></div>}

@@ -270,7 +270,7 @@ class LauncherActivity : Activity() {
             for (i in 0 until arr.length()) {
                 val l = arr.optJSONObject(i) ?: continue
                 val url = l.optString("url").trim()
-                if (url.isEmpty()) continue
+                if (url.isEmpty() || !l.optBoolean("show", true)) continue  // hidden = allowed only
                 list += Tile(l.optString("title").ifBlank { url }, Brand.TILES[c++ % 4], link = url)
             }
         }

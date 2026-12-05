@@ -110,13 +110,66 @@ export function LibraryPicker({ items, onPick }) {
   if (!items.length) return null
   return (
     <select value="" onChange={e => { const x = items.find(i => i.id === e.target.value); if (x) onPick(x) }}>
-      <option value="">+ הוספה מהספרייה…</option>
+      <option value="">+ הוספה מהרשימה הלבנה…</option>
       {items.map(i => <option key={i.id} value={i.id}>{i.title}</option>)}
     </select>
   )
 }
 
-export function Library({ library, load, toast }) {
+function LibRow({ x, profiles, load, toast }) {
+  const [edit, setEdit] = useState(false)
+  const [f, setF] = useState(x)
+  useEffect(() => setF(x), [x])
+  async function save() {
+    const patch = x.kind === 'link' ? { title: f.title, url: f.url }
+      : { title: f.title, package: f.package, apk_url: f.apk_url, version_code: +f.version_code || 0 }
+    const { error } = await sb.from('library').update(patch).eq('id', x.id)
+    if (error) return toast(error.message)
+    // update every profile that uses this item
+    let n = 0
+    for (const p of profiles) {
+      if (x.kind === 'link' && p.links.some(l => l.url === x.url)) {
+        await sb.from('profiles').update({ links: p.links.map(l => l.url === x.url ? { ...l, title: f.title, url: f.url } : l) }).eq('id', p.id); n++
+      }
+      if (x.kind === 'app' && p.apps.some(a => a.package === x.package)) {
+        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === x.package ? { name: f.title, package: f.package, apk_url: f.apk_url, version_code: +f.version_code || 0 } : a) }).eq('id', p.id); n++
+      }
+    }
+    setEdit(false); toast(n ? `נשמר ועודכן ב-${n} פרופילים` : 'נשמר'); load()
+  }
+  async function del() {
+    const used = profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package))
+    if (!confirm(used.length ? `הפריט נמצא ב-${used.length} פרופילים ויוסר גם מהם. למחוק?` : 'למחוק?')) return
+    for (const p of used) {
+      if (x.kind === 'link') await sb.from('profiles').update({ links: p.links.filter(l => l.url !== x.url) }).eq('id', p.id)
+      else await sb.from('profiles').update({ apps: p.apps.filter(a => a.package !== x.package) }).eq('id', p.id)
+    }
+    await sb.from('library').delete().eq('id', x.id); load()
+  }
+  const usedIn = profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package)).length
+  if (edit) return (
+    <tr><td>{x.kind === 'link' ? '🔗 קישור' : '📱 אפליקציה'}</td>
+      <td><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></td>
+      <td>{x.kind === 'link' ? <input dir="ltr" value={f.url || ''} onChange={e => setF({ ...f, url: e.target.value })} style={{ width: '100%' }} /> :
+        <div className="row" style={{ gap: 6 }}>
+          <input dir="ltr" placeholder="package" value={f.package || ''} onChange={e => setF({ ...f, package: e.target.value })} />
+          <input dir="ltr" placeholder="APK" value={f.apk_url || ''} onChange={e => setF({ ...f, apk_url: e.target.value })} />
+          <input type="number" placeholder="גרסה" value={f.version_code || ''} onChange={e => setF({ ...f, version_code: e.target.value })} style={{ width: 70 }} />
+        </div>}</td>
+      <td></td>
+      <td><div className="row" style={{ gap: 6 }}><button className="green small" onClick={save}>שמירה</button>
+        <button className="ghost small" onClick={() => { setF(x); setEdit(false) }}>ביטול</button></div></td></tr>
+  )
+  return (
+    <tr><td>{x.kind === 'link' ? '🔗 קישור' : '📱 אפליקציה'}</td><td><b>{x.title}</b></td>
+      <td className="muted" dir="ltr" style={{ textAlign: 'right' }}>{x.url ? <a href={x.url} target="_blank">{x.url}</a> : x.package}</td>
+      <td className="muted">{usedIn ? `ב-${usedIn} פרופילים` : 'לא בשימוש'}</td>
+      <td><div className="row" style={{ gap: 6 }}><button className="ghost small" onClick={() => setEdit(true)}>✏️ עריכה</button>
+        <button className="ghost small" onClick={del}>מחיקה</button></div></td></tr>
+  )
+}
+
+export function Library({ library, profiles = [], load, toast }) {
   const [f, setF] = useState({ kind: 'link', title: '', url: '', package: '', apk_url: '', version_code: 0 })
   async function add() {
     if (!f.title.trim()) return toast('חסר שם')
@@ -124,12 +177,12 @@ export function Library({ library, load, toast }) {
       : { kind: 'app', title: f.title, package: f.package, apk_url: f.apk_url, version_code: +f.version_code || 0 }
     const { error } = await sb.from('library').insert(row)
     if (error) return toast(error.message)
-    setF({ ...f, title: '', url: '', package: '', apk_url: '', version_code: 0 }); toast('נוסף לספרייה'); load()
+    setF({ ...f, title: '', url: '', package: '', apk_url: '', version_code: 0 }); toast('נוסף לרשימה הלבנה'); load()
   }
   return (
     <div className="card">
-      <h2>ספריית קישורים ואפליקציות</h2>
-      <p className="muted">פריטים קבועים, למשל האתרים והאפליקציות של רובוכיף. בעריכת פרופיל מוסיפים אותם בבחירה אחת מתוך "הוספה מהספרייה".</p>
+      <h2>רשימה לבנה: אתרים ואפליקציות מאושרים</h2>
+      <p className="muted">כאן מנהלים את כל האתרים והאפליקציות שאישרת. בכל פרופיל בוחרים מהרשימה מה יופיע במסך הבית, מה יהיה מאושר בלבד, ומה לא ייכלל.</p>
       <div className="row" style={{ marginBottom: 14 }}>
         <select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}><option value="link">קישור</option><option value="app">אפליקציה</option></select>
         <input placeholder="שם" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
@@ -138,14 +191,12 @@ export function Library({ library, load, toast }) {
           <input placeholder="קישור ל-APK" dir="ltr" value={f.apk_url} onChange={e => setF({ ...f, apk_url: e.target.value })} style={{ flex: 1 }} />
           <input placeholder="גרסה" type="number" value={f.version_code || ''} onChange={e => setF({ ...f, version_code: e.target.value })} style={{ width: 80 }} />
         </>}
-        <button className="green" onClick={add}>+ הוספה</button>
+        <button className="green" onClick={add}>+ הוספה לרשימה</button>
       </div>
-      <table><thead><tr><th>סוג</th><th>שם</th><th>כתובת / חבילה</th><th></th></tr></thead>
-        <tbody>{library.map(x => (
-          <tr key={x.id}><td>{x.kind === 'link' ? '🔗 קישור' : '📱 אפליקציה'}</td><td><b>{x.title}</b></td>
-            <td className="muted" dir="ltr" style={{ textAlign: 'right' }}>{x.url || x.package}</td>
-            <td><button className="ghost small" onClick={async () => { await sb.from('library').delete().eq('id', x.id); load() }}>מחיקה</button></td></tr>))}</tbody>
+      <table><thead><tr><th>סוג</th><th>שם</th><th>כתובת / חבילה</th><th>שימוש</th><th></th></tr></thead>
+        <tbody>{library.map(x => <LibRow key={x.id} x={x} profiles={profiles} load={load} toast={toast} />)}</tbody>
       </table>
+      {library.length === 0 && <p className="muted">הרשימה ריקה. הוסיפו את האתר הראשון למעלה.</p>}
     </div>
   )
 }
