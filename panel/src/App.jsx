@@ -5,6 +5,7 @@ import { FloatingWidgets, InfoPage } from './widgets.jsx'
 import { Profiles } from './profiles.jsx'
 import Landing from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
+import { Reports } from './reports.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker, Brands } from './extra.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -101,7 +102,7 @@ export default function App() {
         <button className="burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
         <div className={`tabs ${menu ? 'open' : ''}`} onClick={() => setMenu(false)}>
           {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
-            ['map', 'מפה'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['brands', 'מיתוג'],
+            ['map', 'מפה'], ['reports', 'דוחות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['brands', 'מיתוג'],
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
@@ -117,6 +118,7 @@ export default function App() {
         {tab === 'enroll' && <Enroll {...ctx} />}
         {tab === 'log' && <Log {...ctx} />}
         {tab === 'alerts' && <Alerts {...ctx} />}
+        {tab === 'reports' && <Reports {...ctx} />}
         {tab === 'map' && <DeviceMap {...ctx} />}
         {tab === 'library' && <Library {...ctx} />}
         {tab === 'brands' && <Brands {...ctx} />}

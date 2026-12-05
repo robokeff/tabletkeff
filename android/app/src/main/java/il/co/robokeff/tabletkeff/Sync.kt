@@ -69,6 +69,13 @@ object Sync {
                 .put("p_secret", Prefs.deviceSecret)
                 .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails))))
             if (fails > 0) Prefs.exitFails = (Prefs.exitFails - fails).coerceAtLeast(0)
+            val usage = Prefs.usage
+            if (usage.length() > 0) runCatching {
+                Api.rpc("device_usage", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret).put("p_events", usage))
+                val now = Prefs.usage
+                val rest = org.json.JSONArray(); for (i in usage.length() until now.length()) rest.put(now.get(i))
+                Prefs.usage = rest
+            }.onFailure { log("usage upload failed", it) }
             Prefs.lastSync = resp
             Prefs.lastError = null
             intervalSec = resp.optLong("sync_interval_sec", 60).coerceIn(15, 900)

@@ -77,6 +77,7 @@ class LauncherActivity : Activity() {
     override fun onResume() {
         super.onResume()
         applyOrientation(this)
+        window.decorView.layoutDirection = if (Lang.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         Sync.onChange = { render() }
         Sync.onMessage = { showMessage(it) }
         Sync.onAdminMode = { open ->
@@ -136,26 +137,26 @@ class LauncherActivity : Activity() {
             textSize = 24f
         }
         AlertDialog.Builder(this)
-            .setTitle("קוד מנהל")
+            .setTitle(tr("קוד מנהל"))
             .setView(input)
-            .setPositiveButton("כניסה") { _, _ ->
+            .setPositiveButton(tr("כניסה")) { _, _ ->
                 if (input.text.toString() == code) exitKiosk()
                 else {
                     Prefs.exitFails = Prefs.exitFails + 1
                     Sync.now(this)
-                    Toast.makeText(this, "קוד שגוי", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, tr("קוד שגוי"), Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("ביטול", null)
+            .setNegativeButton(tr("ביטול"), null)
             .show()
     }
 
     fun showMessage(text: String) {
         if (text.isBlank() || isFinishing) return
         AlertDialog.Builder(this)
-            .setTitle("הודעה")
+            .setTitle(tr("הודעה"))
             .setMessage(text)
-            .setPositiveButton("הבנתי", null)
+            .setPositiveButton(tr("הבנתי"), null)
             .show()
             .findViewById<TextView>(android.R.id.message)?.textSize = 26f
     }
@@ -196,7 +197,7 @@ class LauncherActivity : Activity() {
         }
         header.addView(clock)
         wifiBtn = TextView(this).apply {
-            text = "וויי-פיי"
+            text = tr("וויי-פיי")
             textSize = 16f
             setTextColor(Color.WHITE)
             background = rounded(Brand.BLUE, dp(20).toFloat())
@@ -212,10 +213,10 @@ class LauncherActivity : Activity() {
             gravity = Gravity.CENTER
             setBackgroundColor(Brand.YELLOW)
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            addView(TextView(context).apply { text = "מצב מנהל: הקיוסק פתוח  "; textSize = 16f; setTextColor(Brand.NAVY) })
-            addView(Button(context).apply { text = "נעל חזרה"; setOnClickListener { relock() } })
+            addView(TextView(context).apply { text = tr("מצב מנהל: הקיוסק פתוח  "); textSize = 16f; setTextColor(Brand.NAVY) })
+            addView(Button(context).apply { text = tr("נעל חזרה"); setOnClickListener { relock() } })
             addView(Button(context).apply {
-                text = "הגדרות"
+                text = tr("הגדרות")
                 setOnClickListener { startActivity(Intent(Settings.ACTION_SETTINGS)) }
             })
         }
@@ -324,7 +325,7 @@ class LauncherActivity : Activity() {
         // schedule
         val open = Prefs.adminMode || Schedule.isOpen(sync)
         closed.visibility = if (open) View.GONE else View.VISIBLE
-        if (!open) closedText.text = "המכשיר סגור כרגע\n${nextOpenText(profile)}"
+        if (!open) closedText.text = tr("המכשיר סגור כרגע") + "\n" + nextOpenText(profile)
     }
 
     private fun buildInfo(sync: JSONObject?, dev: JSONObject?) {
@@ -334,26 +335,26 @@ class LauncherActivity : Activity() {
         })
         when {
             Prefs.deviceId == null && Prefs.enrollSecret == null -> {
-                line("המכשיר עוד לא רשום")
-                val input = EditText(this).apply { hint = "קוד רישום"; gravity = Gravity.CENTER; textSize = 20f }
+                line(tr("המכשיר עוד לא רשום"))
+                val input = EditText(this).apply { hint = tr("קוד רישום"); gravity = Gravity.CENTER; textSize = 20f }
                 info.addView(input, LinearLayout.LayoutParams(dp(320), -2))
                 info.addView(Button(this).apply {
-                    text = "רישום"
+                    text = tr("רישום")
                     setOnClickListener {
                         Prefs.enrollSecret = input.text.toString().trim()
                         Sync.now(this@LauncherActivity)
-                        Toast.makeText(context, "נרשם…", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr("נרשם…"), Toast.LENGTH_SHORT).show()
                     }
                 })
             }
-            Prefs.deviceId == null -> line("מתחבר לשרת…")
+            Prefs.deviceId == null -> line(tr("מתחבר לשרת…"))
             sync?.optJSONObject("profile") == null -> {
-                line("ממתין לשיוך בפאנל הניהול")
+                line(tr("ממתין לשיוך בפאנל הניהול"))
                 line(dev?.optString("name").orEmpty(), 30f)
             }
-            else -> line("אין עדיין תכנים בפרופיל")
+            else -> line(tr("אין עדיין תכנים בפרופיל"))
         }
-        Prefs.lastError?.let { if (Prefs.deviceId == null || sync == null) line("שגיאה: $it", 14f) }
+        Prefs.lastError?.let { if (Prefs.deviceId == null || sync == null) line(tr("שגיאה: ") + it, 14f) }
     }
 
     private fun nextOpenText(profile: JSONObject?): String {
@@ -368,17 +369,18 @@ class LauncherActivity : Activity() {
             val p = o.split(":"); if (p.size != 2) continue
             val m = (p[0].toIntOrNull() ?: continue) * 60 + (p[1].toIntOrNull() ?: 0)
             if (k == 0 && m <= nowMin) continue
-            return if (k == 0) "ייפתח היום ב-$o" else "ייפתח ביום ${names[d]} ב-$o"
+            return if (k == 0) tr("ייפתח היום ב-") + o else tr("ייפתח ביום ") + tr(names[d]) + tr(" ב-") + o
         }
         return ""
     }
 
     private fun open(t: Tile) {
         if (!Prefs.adminMode && !Schedule.isOpen(Prefs.lastSync)) return
+        Usage.add(if (t.link != null) "link" else "app", t.title, t.link ?: t.pkg ?: "")
         when {
             t.link != null -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", t.link))
             t.pkg != null -> packageManager.getLaunchIntentForPackage(t.pkg)?.let { startActivity(it) }
-                ?: Toast.makeText(this, "האפליקציה לא מותקנת", Toast.LENGTH_SHORT).show()
+                ?: Toast.makeText(this, tr("האפליקציה לא מותקנת"), Toast.LENGTH_SHORT).show()
         }
     }
 

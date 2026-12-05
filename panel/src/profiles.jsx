@@ -323,6 +323,10 @@ function SettingsTab({ draft, set }) {
   const Sw = ({ k }) => <label className="switch"><input type="checkbox" checked={!!s[k]} onChange={e => set(['settings', k], e.target.checked)} /><span /></label>
   return (
     <div className="setlist">
+      <Row title="שפת המסך בטאבלט" desc="השפה של מסך הבית, ההודעות וחלון הוויי-פיי">
+        <select value={s.language || 'he'} onChange={e => set(['settings', 'language'], e.target.value)}>
+          <option value="he">עברית</option><option value="ar">ערבית (العربية)</option><option value="en">אנגלית (English)</option>
+        </select></Row>
       <Row title="מצב שוכב" desc="המסך מוצג לרוחב"><Sw k="landscape" /></Row>
       <Row title="קוד יציאה למנהל" desc="לחיצה 5 פעמים על הלוגו בטאבלט ואז הקוד">
         <input value={s.exit_code || ''} onChange={e => set(['settings', 'exit_code'], e.target.value.replace(/\D/g, ''))} style={{ width: 110, textAlign: 'center', fontSize: 18, letterSpacing: 3 }} /></Row>

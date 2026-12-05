@@ -36,8 +36,8 @@ private fun Activity.topBar(title: String, onBack: (() -> Unit)? = null): Linear
             setPadding(dp(18), dp(8), dp(18), dp(8))
             setOnClickListener { click() }
         }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
-        btn("🏠 בית", Brand.PINK) { finish() }
-        if (onBack != null) btn("→ חזרה", Brand.BLUE, onBack)
+        btn(tr("🏠 בית"), Brand.PINK) { finish() }
+        if (onBack != null) btn(tr("→ חזרה"), Brand.BLUE, onBack)
         addView(TextView(context).apply {
             text = title; textSize = 16f; setTextColor(Color.WHITE); maxLines = 1
             setPadding(dp(12), 0, dp(12), 0)
@@ -83,14 +83,14 @@ class WebActivity : Activity() {
                 val host = req.url.host?.removePrefix("www.") ?: return true
                 if (req.url.scheme !in listOf("http", "https")) return true
                 if (restrict && allowed.none { host == it || host.endsWith(".$it") }) {
-                    Toast.makeText(this@WebActivity, "האתר הזה חסום", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@WebActivity, tr("האתר הזה חסום"), Toast.LENGTH_SHORT).show()
                     return true
                 }
                 return false
             }
         }
         web.setDownloadListener { _, _, _, _, _ ->
-            Toast.makeText(this, "הורדות חסומות", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr("הורדות חסומות"), Toast.LENGTH_SHORT).show()
         }
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -131,11 +131,11 @@ class WifiActivity : Activity() {
         Prefs.init(this)
         wm = applicationContext.getSystemService(WifiManager::class.java)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE) }
-        col.addView(topBar("חיבור לוויי-פיי"))
+        col.addView(topBar(tr("חיבור לוויי-פיי")))
         current = TextView(this).apply { textSize = 18f; setTextColor(Brand.NAVY); setPadding(dp(20), dp(16), dp(20), dp(8)) }
         col.addView(current)
         col.addView(TextView(this).apply {
-            text = "🔄 סריקה מחדש"; textSize = 18f; setTextColor(Color.WHITE)
+            text = tr("🔄 סריקה מחדש"); textSize = 18f; setTextColor(Color.WHITE)
             background = rounded(Brand.GREEN, dp(18).toFloat())
             setPadding(dp(18), dp(10), dp(18), dp(10))
             setOnClickListener { scan() }
@@ -165,7 +165,7 @@ class WifiActivity : Activity() {
     @SuppressLint("MissingPermission")
     private fun refresh() {
         val ssid = wm.connectionInfo?.ssid?.trim('"')
-        current.text = if (ssid.isNullOrBlank() || ssid == "<unknown ssid>") "לא מחובר" else "מחובר ל: $ssid"
+        current.text = if (ssid.isNullOrBlank() || ssid == "<unknown ssid>") tr("לא מחובר") else tr("מחובר ל: ") + ssid
         val res = runCatching { wm.scanResults }.getOrDefault(emptyList())
             .filter { it.SSID.isNotBlank() }
             .groupBy { it.SSID }.map { g -> g.value.maxBy { it.level } }
@@ -181,11 +181,11 @@ class WifiActivity : Activity() {
         if (!secured(r)) return connect(r.SSID, "")
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            hint = "סיסמה"
+            hint = tr("סיסמה")
         }
         AlertDialog.Builder(this).setTitle(r.SSID).setView(input)
-            .setPositiveButton("התחבר") { _, _ -> connect(r.SSID, input.text.toString()) }
-            .setNegativeButton("ביטול", null).show()
+            .setPositiveButton(tr("התחבר")) { _, _ -> connect(r.SSID, input.text.toString()) }
+            .setNegativeButton(tr("ביטול"), null).show()
     }
 
     private fun connect(ssid: String, pass: String) {
@@ -196,10 +196,10 @@ class WifiActivity : Activity() {
         }
         val id = wm.addNetwork(conf)
         if (id == -1) {
-            Toast.makeText(this, "החיבור נכשל", Toast.LENGTH_LONG).show(); return
+            Toast.makeText(this, tr("החיבור נכשל"), Toast.LENGTH_LONG).show(); return
         }
         wm.disconnect(); wm.enableNetwork(id, true); wm.reconnect()
-        Toast.makeText(this, "מתחבר ל-$ssid…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("מתחבר ל-") + ssid + "…", Toast.LENGTH_SHORT).show()
         mainHandler.postDelayed({ refresh(); Sync.now(this) }, 5000)
     }
 }

@@ -74,6 +74,9 @@ object Prefs {
     var logoUrl: String?
         get() = sp.getString("logo_url", null)
         set(v) = sp.edit().putString("logo_url", v).apply()
+    var usage: org.json.JSONArray
+        get() = sp.getString("usage", null)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() } ?: org.json.JSONArray()
+        set(v) = sp.edit().putString("usage", v.toString()).apply()
     var lastError: String?
         get() = sp.getString("last_error", null)
         set(v) = sp.edit().putString("last_error", v).apply()
