@@ -362,13 +362,13 @@ class LauncherActivity : Activity() {
                 setPadding(dp(12), dp(16), dp(12), dp(16))
             }
             val icon = if (t.pkg != null) runCatching { packageManager.getApplicationIcon(t.pkg) }.getOrNull() else null
-            if (icon != null) box.addView(ImageView(context).apply { setImageDrawable(icon) },
+            if (icon != null) box.addView(ImageView(this@LauncherActivity).apply { setImageDrawable(icon) },
                 LinearLayout.LayoutParams(dp(64), dp(64)))
-            else box.addView(TextView(context).apply {
+            else box.addView(TextView(this@LauncherActivity).apply {
                 text = t.title.take(1); textSize = 40f; setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
             })
-            box.addView(TextView(context).apply {
+            box.addView(TextView(this@LauncherActivity).apply {
                 text = t.title; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD; maxLines = 2
                 setPadding(0, dp(8), 0, 0)
