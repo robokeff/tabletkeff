@@ -250,3 +250,73 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after 
 .l-foot a { margin: 0 6px; }
 .remember { display: flex; align-items: center; gap: 8px; justify-content: center; margin: 6px 0 12px; color: var(--muted); font-size: 14px; }
 .remember input { width: auto !important; margin: 0 !important; }
+
+/* ================= mobile ================= */
+.burger { display: none; background: var(--navy); font-size: 22px; padding: 6px 14px; }
+@media (max-width: 900px) {
+  .top { padding: 6px 12px; gap: 10px; position: sticky; }
+  .top img { height: 56px; }
+  .burger { display: block; margin-inline-start: auto; order: 3; }
+  .top .spacer { display: none; }
+  .hide-m { display: none; }
+  .tabs { display: none; position: absolute; top: 100%; right: 0; left: 0; background: #fff; flex-direction: column; padding: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.15); z-index: 30; }
+  .tabs.open { display: flex; }
+  .tabs button { text-align: right; font-size: 17px; padding: 12px 14px; }
+  main { padding: 14px 10px 90px; }
+  .card { padding: 14px; border-radius: 16px; }
+  .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { padding: 12px 14px; font-size: 13px; }
+  .stat b { font-size: 26px; }
+  .row { gap: 8px; }
+  .row > input, .row > select { flex: 1 1 140px; }
+  .actions { position: sticky; bottom: 8px; padding: 10px; }
+  .actions button, .actions select { flex: 1 1 45%; font-size: 13px; padding: 8px 6px; }
+  .modal { padding: 16px; border-radius: 16px; }
+  .split { grid-template-columns: 1fr; }
+  .side { position: static; max-height: none; }
+  .side-list { max-height: 220px; }
+  .editor > * { padding-left: 12px; padding-right: 12px; }
+  .title-input { font-size: 20px; }
+  .tabs2 button { padding: 10px; font-size: 14px; }
+  .toolbar .search { min-width: 100%; }
+  .bulk button { flex: 1 1 45%; }
+  .lrow { flex-wrap: wrap; padding: 8px; }
+  .lrow .lmain { flex-basis: calc(100% - 60px); }
+  .lrow .seg { width: 100%; justify-content: space-between; }
+  .lrow .seg button { flex: 1; }
+  .setrow { flex-wrap: wrap; }
+  .setrow > div:last-child { width: 100%; }
+  .setrow input[type=text], .setrow input:not([type]), .setrow select { width: 100% !important; }
+  .days { grid-template-columns: 60px 50px 1fr 1fr; }
+  .appgrid, .brandpick { grid-template-columns: 1fr; }
+  .grid2 { grid-template-columns: 1fr !important; }
+  .qr img { width: 100%; height: auto; }
+  /* tables become cards */
+  table.resp thead { display: none; }
+  table.resp, table.resp tbody, table.resp tr, table.resp td { display: block; width: 100%; }
+  table.resp tr { border: 1.5px solid var(--line); border-radius: 14px; margin-bottom: 10px; padding: 6px 10px; background: #fff; }
+  table.resp tbody tr:nth-child(even) td, table.resp tbody tr:hover td { background: transparent; }
+  table.resp td { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 0; border-bottom: 1px dashed var(--line); padding: 7px 0; text-align: left; }
+  table.resp td:last-child { border-bottom: 0; }
+  table.resp td::before { content: attr(data-label); color: var(--muted); font-size: 12px; text-align: right; flex-shrink: 0; }
+  table.resp td[data-label=""]::before { content: none; }
+  table.resp td input:not([type=checkbox]) { max-width: 60%; }
+  /* floating */
+  .fab { width: 46px; height: 46px; font-size: 20px; }
+  .float-left { left: 10px; bottom: 16px; top: auto; transform: none; }
+  .float-right { right: 10px; bottom: 16px; }
+  .a11y-panel { left: 10px; right: 10px; width: auto; top: auto; bottom: 74px; transform: none; }
+  .banner { bottom: 74px; flex-direction: column; text-align: center; font-size: 14px; }
+  .toast { bottom: 80px; width: 90%; text-align: center; }
+  /* landing */
+  .l-top { padding: 8px 14px; }
+  .hero { padding: 40px 18px; }
+  .hero p { font-size: 16px; }
+  .btn { font-size: 15px; padding: 11px 18px; }
+  .btn.big { font-size: 18px; }
+  .hero-stats { gap: 22px; }
+  .hero-stats b { font-size: 26px; }
+  .l-sec { padding: 44px 16px; }
+  .l-sec h2 { font-size: 26px; }
+  .login { margin: 4vh auto; }
+}

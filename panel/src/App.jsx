@@ -33,6 +33,8 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(null)
   const [tab, setTab] = useState('devices')
   const [info, setInfo] = useState(null)
+  const [menu, setMenu] = useState(false)
+  useMobileTables()
   const [toast, showToast] = useToast()
   const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null, library: [], brands: [] })
 
@@ -94,14 +96,15 @@ export default function App() {
     <>
       <div className="top">
         <img src="/tabletkeff/logo.png" alt="Tabletkeff" />
-        <div className="tabs">
+        <button className="burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
+        <div className={`tabs ${menu ? 'open' : ''}`} onClick={() => setMenu(false)}>
           {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
             ['map', 'מפה'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['brands', 'מיתוג'],
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
         <div className="spacer" />
-        <span className="muted">{session.user.email}</span>
+        <span className="muted hide-m">{session.user.email}</span>
         <button className="ghost small" onClick={() => sb.auth.signOut()}>יציאה</button>
       </div>
       <main>
@@ -567,4 +570,19 @@ function Banners() {
   if (cookie) return <div className="banner"><span>🍪 האתר משתמש בעוגיות ובאחסון מקומי חיוניים בלבד, לצורך התחברות ושמירת העדפות. אין עוגיות פרסום או מעקב.</span>
     <button className="yellow" onClick={() => { try { localStorage.setItem('tk_cookie_ok', '1') } catch {} setCookie(false) }}>הבנתי</button></div>
   return null
+}
+
+// on phones every table turns into cards; each cell gets its column title as a label
+function useMobileTables() {
+  useEffect(() => {
+    const label = () => document.querySelectorAll('table').forEach(t => {
+      const hs = [...t.querySelectorAll('thead th')].map(h => h.innerText.replace(/[▲▼]/g, '').trim())
+      t.classList.add('resp')
+      t.querySelectorAll('tbody tr').forEach(r => [...r.children].forEach((td, i) => { if (hs[i] !== undefined && td.dataset.label !== hs[i]) td.dataset.label = hs[i] }))
+    })
+    label()
+    const mo = new MutationObserver(() => label())
+    mo.observe(document.body, { childList: true, subtree: true })
+    return () => mo.disconnect()
+  }, [])
 }
