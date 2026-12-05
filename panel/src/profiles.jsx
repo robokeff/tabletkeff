@@ -31,13 +31,14 @@ const Seg = ({ value, options, onChange }) => (
   <div className="seg">{options.map(([k, t]) => <button key={k} className={value === k ? 'on ' + k : ''} onClick={() => onChange(k)}>{t}</button>)}</div>
 )
 
-export function Profiles({ profiles, groups, devices, library, brands = [], load, toast }) {
+export function Profiles({ profiles, groups, devices, library, brands = [], load, toast, focus }) {
   const [selId, setSelId] = useState(null)
   const [draft, setDraft] = useState(null)
   const [tab, setTab] = useState('sites')
   const [pq, setPq] = useState('')
   const cur = profiles.find(p => p.id === selId)
   useEffect(() => { if (!selId && profiles.length) setSelId(profiles[0].id) }, [profiles.length])
+  useEffect(() => { if (focus?.type === 'profile') { setSelId(focus.id); setTab('sites') } }, [focus?.at])
   useEffect(() => { setDraft(cur ? JSON.parse(JSON.stringify(cur)) : null) }, [selId, cur?.updated_at])
   const dirty = draft && cur && JSON.stringify(draft) !== JSON.stringify(cur)
   const set = (path, v) => setDraft(d => {

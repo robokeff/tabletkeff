@@ -4,6 +4,7 @@ import { sb, APK_URL, ADMIN_COMPONENT, setRemember, loginExpired } from './supab
 import { FloatingWidgets, InfoPage } from './widgets.jsx'
 import { Profiles } from './profiles.jsx'
 import Landing from './landing.jsx'
+import { GlobalSearch } from './search.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker, Brands } from './extra.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -34,6 +35,7 @@ export default function App() {
   const [tab, setTab] = useState('devices')
   const [info, setInfo] = useState(null)
   const [menu, setMenu] = useState(false)
+  const [focus, setFocus] = useState(null)
   useMobileTables()
   const [toast, showToast] = useToast()
   const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null, library: [], brands: [] })
@@ -89,7 +91,7 @@ export default function App() {
   )
   if (isAdmin === null) return null
 
-  const ctx = { ...data, load, toast: showToast }
+  const ctx = { ...data, load, toast: showToast, focus }
   const pending = data.devices.filter(d => !d.group_id).length
   const alertCount = computeAlerts(data.devices, data.groups, data.settings).length
   return (
@@ -103,6 +105,7 @@ export default function App() {
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
+        <GlobalSearch {...data} onPick={r => { setFocus({ ...r, at: Date.now() }); setTab({ device: 'devices', group: 'groups', profile: 'profiles', library: 'library' }[r.type]); window.scrollTo(0, 0) }} />
         <div className="spacer" />
         <span className="muted hide-m">{session.user.email}</span>
         <button className="ghost small" onClick={() => sb.auth.signOut()}>יציאה</button>
@@ -180,7 +183,7 @@ function StatePill({ d }) {
   return <span className="pill p-open">פתוח{d.manual_state ? ' (ידני)' : ''}</span>
 }
 
-function Devices({ devices, groups, profiles = [], load, toast }) {
+function Devices({ devices, groups, profiles = [], load, toast, focus }) {
   const [q, setQ] = useState('')
   const [fg, setFg] = useState('all')
   const [fs, setFs] = useState('all')
@@ -197,6 +200,7 @@ function Devices({ devices, groups, profiles = [], load, toast }) {
   const versions = [...new Set(devices.map(d => d.android_version).filter(Boolean))].sort()
   const [sel, setSel] = useState(new Set())
   const [detail, setDetail] = useState(null)
+  useEffect(() => { if (focus?.type === 'device') { const d = devices.find(x => x.id === focus.id); if (d) setDetail(d) } }, [focus?.at])
   const [modal, setModal] = useState(null)
   const gName = id => groups.find(g => g.id === id)?.name
 
@@ -413,10 +417,11 @@ function Prompt({ title, label, onOk, onCancel, multiline }) {
 }
 
 // ======================= Groups =======================
-function Groups({ groups, profiles, devices, load, toast }) {
+function Groups({ groups, profiles, devices, load, toast, focus }) {
   const [name, setName] = useState('')
   const [show, setShow] = useState('active')
   const [q, setQ] = useState('')
+  useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all') } } }, [focus?.at])
   const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
   async function add() {
     if (!name.trim()) return

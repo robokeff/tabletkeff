@@ -165,8 +165,9 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
   )
 }
 
-export function Library({ library, profiles = [], load, toast }) {
+export function Library({ library, profiles = [], load, toast, focus }) {
   const [q, setQ] = useState('')
+  useEffect(() => { if (focus?.type === 'library') { const x = library.find(i => i.id === focus.id); if (x) { setQ(x.title); setKind('all'); setUse('all'); setProf('all'); setDom('all') } } }, [focus?.at])
   const [kind, setKind] = useState('all')
   const [vis, setVis] = useState('all')
   const [use, setUse] = useState('all')

@@ -320,3 +320,17 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after 
   .l-sec h2 { font-size: 26px; }
   .login { margin: 4vh auto; }
 }
+
+/* global search */
+.gsearch { position: relative; flex: 1; max-width: 300px; min-width: 180px; }
+.gsearch input { width: 100%; padding: 10px 14px; border-radius: 14px; background: #f3f8fc; border-color: transparent; }
+.gsearch input:focus { background: #fff; border-color: var(--blue); }
+.gresults { position: absolute; top: calc(100% + 6px); right: 0; left: 0; min-width: 320px; background: #fff; border-radius: 16px; box-shadow: 0 14px 40px rgba(30,43,62,.22); max-height: 70vh; overflow: auto; z-index: 50; padding: 6px; }
+.ghead { font-size: 12px; color: var(--muted); padding: 8px 10px 4px; font-weight: 500; }
+.gitem { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.gitem.on { background: #eef7fd; }
+.gicon { font-size: 20px; width: 28px; text-align: center; }
+.flash { animation: flash 1.6s ease; }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 4px var(--yellow); } 100% { box-shadow: none; } }
+@media (max-width: 900px) { .gsearch { order: 4; flex-basis: 100%; max-width: none; } }
+@media (max-width: 1600px) { .top .hide-m { display: none; } }
