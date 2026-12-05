@@ -7,6 +7,7 @@ import Landing from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
 import { Reports } from './reports.jsx'
 import { DevicePage } from './devicepage.jsx'
+import { Automations } from './automations.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
 import { Brands } from './brands.jsx'
 
@@ -104,7 +105,7 @@ export default function App() {
         <button className="burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
         <div className={`tabs ${menu ? 'open' : ''}`} onClick={() => setMenu(false)}>
           {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
-            ['map', 'מפה'], ['reports', 'דוחות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['brands', 'מיתוג'],
+            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['brands', 'מיתוג'],
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
@@ -121,6 +122,7 @@ export default function App() {
         {tab === 'log' && <Log {...ctx} />}
         {tab === 'alerts' && <Alerts {...ctx} />}
         {tab === 'reports' && <Reports {...ctx} />}
+        {tab === 'auto' && <Automations {...ctx} />}
         {tab === 'map' && <DeviceMap {...ctx} />}
         {tab === 'library' && <Library {...ctx} />}
         {tab === 'brands' && <Brands {...ctx} />}
@@ -340,15 +342,16 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
             <button className="ghost" onClick={() => update({ manual_state: null }, 'schedule_auto')}>לפי לוח זמנים</button>
             <button className="ghost" onClick={() => cmd('lock', {}, 'נעילת מסך')}>🔒 כיבוי מסך</button>
             <button className="ghost" onClick={() => cmd('buzz', { seconds: 15 }, 'צלצול')}>🔔 צלצול לאיתור</button>
-            <button className="ghost" onClick={() => cmd('unlock_kiosk', { minutes: 15 }, 'פתיחת קיוסק למנהל')}>🔓 פתיחת קיוסק (15 דק׳)</button>
+            <button className="ghost" onClick={() => cmd('unlock_kiosk', { minutes: 15 }, 'פתיחת קיוסק למנהל')}>🔓 יציאה מקיוסק (15 דק׳)</button>
+            <button className="ghost" onClick={() => cmd('restart_app', {}, 'הפעלה מחדש')}>♻️ הפעלה מחדש</button>
             <button className="ghost" onClick={() => cmd('relock', {}, 'נעילת קיוסק')}>🔐 נעילת קיוסק</button>
             <button className="ghost" onClick={() => cmd('refresh', {}, 'רענון')}>🔄 רענון</button>
-            <button className="ghost" onClick={() => confirm(`לאתחל ${ids.length} מכשירים?`) && cmd('reboot', {}, 'אתחול')}>אתחול</button>
+            <button className="ghost" onClick={() => confirm(`לאתחל ${ids.length} מכשירים?`) && cmd('reboot', {}, 'אתחול')}>🔁 אתחול</button>
             <button className="ghost" onClick={() => setModal({ type: 'install' })}>📦 התקנת אפליקציה</button>
             <button className="ghost" onClick={() => setModal({ type: 'clear' })}>ניקוי נתוני אפליקציה</button>
             <button className="ghost" onClick={() => cmd('update_agent', {}, 'עדכון Tabletkeff')}>⬆ עדכון</button>
-            <button className="danger" onClick={() => setModal({ type: 'wipe' })}>איפוס</button>
-            <button className="danger" onClick={() => setModal({ type: 'delete' })}>מחיקה מהרשימה</button>
+            <button className="danger" onClick={() => setModal({ type: 'wipe' })}>🧨 פרמוט (איפוס יצרן)</button>
+            <button className="danger" onClick={() => setModal({ type: 'delete' })}>🗑️ מחיקת מכשיר</button>
           </div>
         )}
       </div>
@@ -562,7 +565,7 @@ function Enroll({ settings }) {
 function Log({ settings }) {
   const [rows, setRows] = useState([])
   useEffect(() => { sb.from('audit_log').select('*').order('at', { ascending: false }).limit(150).then(({ data }) => setRows(data || [])) }, [])
-  const names = { sf_import: 'ייבוא מסקייל פיוז\'ן', exit_code_failed: '⚠️ קוד יציאה שגוי', command: 'פקודה', assign_group: 'שיוך לקבוצה', force_open: 'פתיחה ידנית', force_close: 'סגירה ידנית',
+  const names = { automation: '⚙️ אוטומציה', tkl_import: 'ייבוא קישורים מהאתר המשלים', sf_import: 'ייבוא מסקייל פיוז\'ן', exit_code_failed: '⚠️ קוד יציאה שגוי', command: 'פקודה', assign_group: 'שיוך לקבוצה', force_open: 'פתיחה ידנית', force_close: 'סגירה ידנית',
     schedule_auto: 'חזרה ללוח זמנים', profile_saved: 'שמירת פרופיל', agent_published: 'גרסה חדשה של Tabletkeff' }
   return (
     <div className="card">

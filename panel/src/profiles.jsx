@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { sb, SUPABASE_URL } from './supabase.js'
-import { BrandEditor } from './brands.jsx'
+import { BrandEditor, uploadImage } from './brands.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 export const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
@@ -116,7 +116,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
           </div>
           {tab === 'sites' && <SitesTab draft={draft} set={set} library={library} load={load} toast={toast} />}
           {tab === 'apps' && <AppsTab draft={draft} set={set} library={library} load={load} toast={toast} />}
-          {tab === 'kiosk' && <KioskTab draft={draft} set={set} />}
+          {tab === 'kiosk' && <KioskTab draft={draft} set={set} toast={toast} />}
           {tab === 'brand' && <BrandTab draft={draft} set={set} brands={brands} load={load} toast={toast} />}
           {tab === 'settings' && <SettingsTab draft={draft} set={set} />}
           {tab === 'schedule' && <ScheduleTab draft={draft} set={set} />}
@@ -390,6 +390,18 @@ function SettingsTab({ draft, set }) {
         <select value={s.os_updates || 'night'} onChange={e => set(['settings', 'os_updates'], e.target.value)}>
           <option value="night">בלילה בלבד (00:00–05:00)</option><option value="auto">אוטומטי</option><option value="postpone">לדחות (30 יום)</option>
         </select></Row>
+      <Row title="עוצמת קול" desc="-1 = ללא שינוי">
+        <input type="range" min="-1" max="100" value={s.volume_level ?? -1} onChange={e => set(['settings', 'volume_level'], +e.target.value)} /> <span className="muted">{(s.volume_level ?? -1) < 0 ? 'ללא שינוי' : s.volume_level + '%'}</span></Row>
+      <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>
+      <Row title="חסימת הסרת אפליקציות" desc="אי אפשר להסיר אפליקציות מהטאבלט">
+        <Switch on={s.block_uninstall !== false} onChange={v => set(['settings', 'block_uninstall'], v)} /></Row>
+      <Row title="אזור זמן">
+        <select value={s.timezone || ''} onChange={e => set(['settings', 'timezone'], e.target.value)}>
+          <option value="">ללא שינוי</option><option value="Asia/Jerusalem">ישראל (Asia/Jerusalem)</option><option value="Europe/London">לונדון</option><option value="America/New_York">ניו יורק</option>
+        </select></Row>
+      <Row title="הודעה במסך הנעילה" desc="למשל: הטאבלט שייך לבית הספר. נמצא? 054-9985605">
+        <input value={s.lockscreen_message || ''} onChange={e => set(['settings', 'lockscreen_message'], e.target.value)} style={{ width: 280 }} /></Row>
+      <WifiList s={s} set={set} />
       <Row title="תמונת רקע משלכם" desc="דורסת את הרקע של המיתוג">
         <input dir="ltr" placeholder="https://…" value={s.wallpaper_url || ''} onChange={e => set(['settings', 'wallpaper_url'], e.target.value)} style={{ width: 280 }} /></Row>
     </div>
@@ -448,7 +460,7 @@ function GroupsTab({ draft, groups, devices, load, toast }) {
 }
 
 // ---------------- Kiosk ----------------
-function KioskTab({ draft, set }) {
+function KioskTab({ draft, set, toast }) {
   const s = draft.settings
   const single = !!s.single_target
   const Row = SetRow
@@ -474,10 +486,53 @@ function KioskTab({ draft, set }) {
       <Row title="ניקוי פרטיות ביציאה מאתר" desc="מוחק התחברויות, עוגיות והיסטוריה, כדי שהתלמיד הבא יתחיל נקי">
         <label className="switch"><input type="checkbox" checked={s.clear_web_on_exit !== false} onChange={e => set(['settings', 'clear_web_on_exit'], e.target.checked)} /><span /></label></Row>
       <Row title="הסתרת כתובת האתר" desc="בפס העליון לא תוצג הכתובת"><label className="switch"><input type="checkbox" checked={!!s.hide_url_bar} onChange={e => set(['settings', 'hide_url_bar'], e.target.checked)} /><span /></label></Row>
+      <Screensaver s={s} set={set} toast={toast} />
       <Row title="גודל האריחים במסך הבית">
         <div className="seg">{[['small', 'קטן'], ['medium', 'בינוני'], ['large', 'גדול']].map(([k, t]) =>
           <button key={k} className={(s.tile_size || 'medium') === k ? 'on' : ''} onClick={() => set(['settings', 'tile_size'], k)}>{t}</button>)}</div></Row>
       <Row title="נעילה אחרי קוד שגוי" desc="אחרי 5 ניסיונות שגויים חלון הקוד ננעל ל-5 דקות, ונשלחת התראה לפאנל"><span className="pill p-open">פעיל תמיד</span></Row>
+    </div>
+  )
+}
+
+function WifiList({ s, set }) {
+  const list = s.wifi_networks || []
+  const upd = l => set(['settings', 'wifi_networks'], l)
+  return (
+    <div className="setrow" style={{ alignItems: 'flex-start' }}>
+      <div><b>רשתות וויי-פיי מוגדרות מראש</b><div className="muted">הטאבלטים מתחברים אליהן לבד. שימושי כשבית ספר מחליף רשת.</div></div>
+      <div className="col" style={{ minWidth: 300 }}>
+        {list.map((n, i) => <div key={i} className="row" style={{ gap: 6 }}>
+          <input placeholder="שם הרשת" value={n.ssid} onChange={e => upd(list.map((x, j) => j === i ? { ...x, ssid: e.target.value } : x))} />
+          <input placeholder="סיסמה" type="password" value={n.password} onChange={e => upd(list.map((x, j) => j === i ? { ...x, password: e.target.value } : x))} />
+          <button className="icon" onClick={() => upd(list.filter((_, j) => j !== i))}>✕</button></div>)}
+        <button className="ghost small" onClick={() => upd([...list, { ssid: '', password: '' }])}>+ רשת</button>
+      </div>
+    </div>
+  )
+}
+
+function Screensaver({ s, set, toast }) {
+  const ss = s.screensaver || { enabled: false, images: [], idle_min: 3, seconds: 8 }
+  const upd = (k, v) => set(['settings', 'screensaver'], { ...ss, [k]: v })
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="setrow" style={{ alignItems: 'flex-start' }}>
+      <div><b>🖼️ שומר מסך / מצגת</b><div className="muted">כשאין פעילות במסך הבית מוצגות התמונות אחת אחרי השנייה. נגיעה חוזרת למסך הבית.</div></div>
+      <div className="col" style={{ minWidth: 300 }}>
+        <Switch on={ss.enabled} onChange={v => upd('enabled', v)} />
+        {ss.enabled && <>
+          <div className="row"><span className="muted">אחרי</span><input type="number" min="1" value={ss.idle_min} onChange={e => upd('idle_min', +e.target.value)} style={{ width: 70 }} /><span className="muted">דקות, כל תמונה</span>
+            <input type="number" min="2" value={ss.seconds} onChange={e => upd('seconds', +e.target.value)} style={{ width: 70 }} /><span className="muted">שניות</span></div>
+          <div className="ssgrid">{(ss.images || []).map((u, i) => <div key={i} style={{ backgroundImage: `url("${u}")` }}><button className="icon" onClick={() => upd('images', ss.images.filter((_, j) => j !== i))}>✕</button></div>)}
+            <label className="ssadd">{busy ? '…' : '+ תמונות'}<input type="file" accept="image/*" multiple hidden onChange={async e => {
+              const files = [...e.target.files]; if (!files.length) return
+              setBusy(true)
+              try { const urls = []; for (const f of files) urls.push(await uploadImage(f, 'screensaver')); upd('images', [...(ss.images || []), ...urls]) } catch (err) { toast('ההעלאה נכשלה: ' + err.message) }
+              setBusy(false); e.target.value = ''
+            }} /></label></div>
+        </>}
+      </div>
     </div>
   )
 }

@@ -51,7 +51,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
   }
   const dist = g?.lat && d.lat ? distM(g.lat, g.lng, d.lat, d.lng) : null
   const st = { pending: '⏳ ממתין', sent: '📤 נשלח', done: '✓ בוצע', failed: '✗ נכשל' }
-  const names = { message: 'הודעה', lock: 'כיבוי מסך', reboot: 'אתחול', wipe: 'איפוס', refresh: 'רענון', buzz: 'צלצול', unlock_kiosk: 'פתיחת קיוסק', relock: 'נעילת קיוסק', clear_app: 'ניקוי נתוני אפליקציה', install: 'התקנה', uninstall: 'הסרה', update_agent: 'עדכון Tabletkeff', sync_apps: 'סנכרון אפליקציות' }
+  const names = { message: 'הודעה', lock: 'כיבוי מסך', reboot: 'אתחול', wipe: 'איפוס', refresh: 'רענון', buzz: 'צלצול', unlock_kiosk: 'פתיחת קיוסק', relock: 'נעילת קיוסק', clear_app: 'ניקוי נתוני אפליקציה', install: 'התקנה', uninstall: 'הסרה', update_agent: 'עדכון Tabletkeff', sync_apps: 'סנכרון אפליקציות', restart_app: 'הפעלה מחדש של Tabletkeff' }
   const homeLinks = (p?.links || []).filter(l => l.show !== false)
   const apps = (d.installed_apps || []).filter(a => !aq || `${a.name} ${a.package}`.toLowerCase().includes(aq.toLowerCase()))
 
@@ -138,14 +138,21 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
                 ['open', '✅', 'פתיחה ידנית', () => patch({ manual_state: 'open' }, 'force_open')],
                 ['close', '⛔', 'סגירה ידנית', () => patch({ manual_state: 'closed' }, 'force_close')],
                 ['auto', '🕒', 'חזרה ללוח הזמנים', () => patch({ manual_state: null }, 'schedule_auto')],
-                ['unlock', '🔓', 'פתיחת קיוסק למנהל (15 דק׳)', () => cmd('unlock_kiosk', { minutes: 15 }, 'פתיחת קיוסק')],
+                ['unlock', '🔓', 'יציאה מקיוסק ל-15 דק׳', () => cmd('unlock_kiosk', { minutes: 15 }, 'פתיחת קיוסק')],
+                ['unlock60', '🔓', 'יציאה מקיוסק לשעה', () => cmd('unlock_kiosk', { minutes: 60 }, 'פתיחת קיוסק')],
+                ['unlockall', '🚪', 'יציאה מקיוסק עד נעילה ידנית', () => confirm('הקיוסק יישאר פתוח עד שתלחצו "נעילת קיוסק". להמשיך?') && cmd('unlock_kiosk', { minutes: 0 }, 'יציאה מקיוסק')],
+                ['restart', '♻️', 'הפעלה מחדש של Tabletkeff', () => cmd('restart_app', {}, 'הפעלה מחדש')],
                 ['relock', '🔐', 'נעילת קיוסק', () => cmd('relock', {}, 'נעילת קיוסק')],
                 ['apps', '📦', 'סנכרון רשימת אפליקציות', () => cmd('sync_apps', {}, 'סנכרון')],
                 ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
                 ['clear', '🧹', 'ניקוי נתוני אפליקציה', () => { const t = prompt('שם החבילה (package)'); t && cmd('clear_app', { package: t.trim() }, 'ניקוי') }],
                 ['reboot', '🔁', 'אתחול', () => confirm('לאתחל את המכשיר?') && cmd('reboot', {}, 'אתחול')],
-                ['wipe', '🗑️', 'איפוס להגדרות יצרן', () => prompt('זה מוחק הכול במכשיר. כדי לאשר הקלידו: איפוס') === 'איפוס' && cmd('wipe', {}, 'איפוס')],
-              ].map(([k, i, t, f]) => <button key={k} className={`actbtn ${k === 'wipe' || k === 'reboot' ? 'danger' : ''}`} onClick={f}><span>{i}</span>{t}</button>)}
+                ['wipe', '🧨', 'פרמוט: איפוס להגדרות יצרן', () => prompt('זה מוחק הכול במכשיר ומוציא אותו מהניהול. כדי לאשר הקלידו: איפוס') === 'איפוס' && cmd('wipe', {}, 'איפוס')],
+                ['delete', '🗑️', 'מחיקת המכשיר מהמערכת', async () => {
+                  if (prompt('המכשיר יימחק מהפאנל. אם הוא עדיין מחובר, הוא יירשם מחדש כממתין לשיוך. כדי לאשר הקלידו: מחק') !== 'מחק') return
+                  await sb.from('devices').delete().eq('id', d.id); await sb.from('audit_log').insert({ action: 'device_deleted', details: { name: d.name } }); toast('המכשיר נמחק'); load(); close()
+                }],
+              ].map(([k, i, t, f]) => <button key={k} className={`actbtn ${['wipe', 'reboot', 'delete', 'unlockall'].includes(k) ? 'danger' : ''}`} onClick={f}><span>{i}</span>{t}</button>)}
             </div>)}
           {tab === 'apps' && (!d.installed_apps ? <p className="muted">הרשימה עוד לא התקבלה. לחצו "סנכרון רשימת אפליקציות" בלשונית הפעולות.</p> : <>
             <div className="toolbar"><input className="search" placeholder="חיפוש אפליקציה…" value={aq} onChange={e => setAq(e.target.value)} />

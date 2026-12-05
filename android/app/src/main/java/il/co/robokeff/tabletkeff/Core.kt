@@ -78,6 +78,9 @@ object Prefs {
     var usage: org.json.JSONArray
         get() = sp.getString("usage", null)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() } ?: org.json.JSONArray()
         set(v) = sp.edit().putString("usage", v.toString()).apply()
+    var ssUrls: String
+        get() = sp.getString("ss_urls", "") ?: ""
+        set(v) = sp.edit().putString("ss_urls", v).apply()
     var lastError: String?
         get() = sp.getString("last_error", null)
         set(v) = sp.edit().putString("last_error", v).apply()

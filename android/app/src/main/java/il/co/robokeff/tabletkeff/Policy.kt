@@ -96,6 +96,17 @@ object Policy {
             val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
             @Suppress("DEPRECATION") if (!wm.isWifiEnabled) wm.isWifiEnabled = true
         }
+        restrict(UserManager.DISALLOW_UNINSTALL_APPS, s.optBoolean("block_uninstall", true))
+        runCatching { d.setDeviceOwnerLockScreenInfo(a, s.optString("lockscreen_message").takeIf { it.isNotBlank() && it != "null" }) }
+        runCatching { d.setGlobalSetting(a, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, if (s.optBoolean("stay_on_charging", false)) "7" else "0") }
+        s.optString("timezone").takeIf { it.isNotBlank() && it != "null" }?.let { tz -> runCatching { d.setTimeZone(a, tz) } }
+        val vol = s.optInt("volume_level", -1)
+        if (vol >= 0) runCatching {
+            val am = ctx.getSystemService(android.media.AudioManager::class.java)
+            val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (max * vol / 100f).toInt(), 0)
+        }
+        addWifiNetworks(ctx, s.optJSONArray("wifi_networks"))
         val b = s.optInt("brightness", 0)
         if (b > 0) runCatching {
             d.setSystemSetting(a, Settings.System.SCREEN_BRIGHTNESS_MODE, "0")
@@ -108,6 +119,24 @@ object Policy {
                 else -> android.app.admin.SystemUpdatePolicy.createWindowedInstallPolicy(0, 300)
             }
             d.setSystemUpdatePolicy(a, pol)
+        }
+    }
+
+    /** Wi-Fi networks from the profile are added to the tablet once (device owner may do this). */
+    @Suppress("DEPRECATION")
+    private fun addWifiNetworks(ctx: Context, arr: org.json.JSONArray?) {
+        arr ?: return
+        val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+        val existing = runCatching { wm.configuredNetworks?.map { it.SSID.trim('"') } }.getOrNull() ?: emptyList()
+        for (i in 0 until arr.length()) {
+            val n = arr.optJSONObject(i) ?: continue
+            val ssid = n.optString("ssid").trim(); if (ssid.isEmpty() || ssid in existing) continue
+            val pass = n.optString("password")
+            val conf = android.net.wifi.WifiConfiguration().apply {
+                SSID = "\"$ssid\""
+                if (pass.isEmpty()) allowedKeyManagement.set(android.net.wifi.WifiConfiguration.KeyMgmt.NONE) else preSharedKey = "\"$pass\""
+            }
+            runCatching { val id = wm.addNetwork(conf); if (id != -1) wm.enableNetwork(id, false) }
         }
     }
 

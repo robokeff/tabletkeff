@@ -60,6 +60,11 @@ class LauncherActivity : Activity() {
     private lateinit var logoView: ImageView
     private lateinit var brandTitle: TextView
     private lateinit var wifiBtn: TextView
+    private lateinit var saver: ImageView
+    private var saverIdx = 0
+    private val saverTick = object : Runnable {
+        override fun run() { checkSaver(); mainHandler.postDelayed(this, 5_000) }
+    }
     private var tileText = 18f
     private var iconSize = 64
     private var tileRadius = 24
@@ -97,13 +102,35 @@ class LauncherActivity : Activity() {
         maybeSingleApp()
         mainHandler.removeCallbacks(ticker)
         mainHandler.postDelayed(ticker, 30_000)
+        mainHandler.removeCallbacks(saverTick)
+        mainHandler.postDelayed(saverTick, 5_000)
         Sync.now(this)
     }
 
     override fun onUserInteraction() { super.onUserInteraction(); Kiosk.touched() }
 
+    /** Screen saver: after N idle minutes on the home screen show the profile's pictures one after another. */
+    private var saverShownAt = 0L
+    private fun checkSaver() {
+        val ss = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optJSONObject("screensaver")
+        val files = File(filesDir, "ss").listFiles()?.sortedBy { it.name } ?: emptyList()
+        if (ss?.optBoolean("enabled") != true || files.isEmpty() || Prefs.adminMode) { saver.visibility = View.GONE; return }
+        val idle = System.currentTimeMillis() - Kiosk.lastTouch
+        if (saver.visibility != View.VISIBLE) {
+            if (idle > ss.optInt("idle_min", 3) * 60_000L) { saver.visibility = View.VISIBLE; saverShownAt = 0 } else return
+        }
+        val per = ss.optInt("seconds", 8) * 1000L
+        if (System.currentTimeMillis() - saverShownAt >= per) {
+            saverShownAt = System.currentTimeMillis()
+            saverIdx = (saverIdx + 1) % files.size
+            BitmapFactory.decodeFile(files[saverIdx].path)?.let { saver.setImageBitmap(it) }
+        }
+    }
+
     override fun onPause() {
         super.onPause()
+        mainHandler.removeCallbacks(saverTick)
+        if (::saver.isInitialized) saver.visibility = View.GONE
         Kiosk.onHome = false
         Kiosk.touched()
         mainHandler.removeCallbacks(ticker)
@@ -293,6 +320,13 @@ class LauncherActivity : Activity() {
             addView(closedText)
         }
         root.addView(closed, FrameLayout.LayoutParams(-1, -1))
+        saver = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+            setOnClickListener { visibility = View.GONE; Kiosk.touched() }
+        }
+        root.addView(saver, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
 

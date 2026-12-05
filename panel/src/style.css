@@ -429,3 +429,8 @@ img, iframe, video { max-width: 100%; }
 @media (max-width: 700px) { .bgrid { grid-template-columns: 1fr; } }
 .bitem { cursor: pointer; margin: 0; }
 .bitem:hover { box-shadow: 0 10px 28px rgba(30,43,62,.14); }
+.ssgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+.ssgrid > div { height: 70px; border-radius: 10px; background: center/cover; position: relative; }
+.ssgrid > div button { position: absolute; top: 2px; left: 2px; background: #fff; }
+.ssadd { height: 70px; border-radius: 10px; border: 1.5px dashed var(--line); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow: auto; }

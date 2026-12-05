@@ -134,6 +134,16 @@ object Sync {
         }
         Prefs.managedApps = wanted
 
+        // screen-saver images
+        val ss = settings.optJSONObject("screensaver")
+        val imgs = ss?.optJSONArray("images")
+        val want = mutableListOf<String>(); if (imgs != null) for (i in 0 until imgs.length()) imgs.optString(i).takeIf { it.startsWith("http") }?.let { want += it }
+        if (want.joinToString("|") != Prefs.ssUrls) {
+            val dir = File(ctx.filesDir, "ss"); dir.deleteRecursively(); dir.mkdirs()
+            want.forEachIndexed { i, u -> runCatching { Installer.download(u, File(dir, "$i.img")) } }
+            Prefs.ssUrls = want.joinToString("|")
+        }
+
         // brand logo
         val brand = profile.optJSONObject("brand")
         val logo = brand?.optString("logo_url")?.trim().orEmpty().let { if (it == "null") "" else it }
@@ -174,6 +184,13 @@ object Sync {
         try {
             when (cmd.getString("type")) {
                 "refresh" -> {}
+                "restart_app" -> {
+                    ack(id, true, "מפעיל מחדש")
+                    val am = ctx.getSystemService(android.app.AlarmManager::class.java)
+                    val pi = PendingIntent.getActivity(ctx, 7, Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+                    am.set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 1500, pi)
+                    android.os.Process.killProcess(android.os.Process.myPid()); return
+                }
                 "sync_apps" -> { forceApps = true; lastAppsAt = 0 }
                 "message" -> mainHandler.post {
                     ctx.startActivity(Intent(ctx, LauncherActivity::class.java)
@@ -183,7 +200,8 @@ object Sync {
                 "lock" -> d.lockNow()
                 "buzz" -> mainHandler.post { Buzzer.buzz(ctx, p.optInt("seconds", 15)) }
                 "unlock_kiosk" -> {
-                    Prefs.adminUntil = System.currentTimeMillis() + p.optInt("minutes", 15) * 60_000L
+                    val m = p.optInt("minutes", 15)
+                    Prefs.adminUntil = if (m <= 0) Long.MAX_VALUE else System.currentTimeMillis() + m * 60_000L
                     mainHandler.post {
                         ctx.startActivity(Intent(ctx, LauncherActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
