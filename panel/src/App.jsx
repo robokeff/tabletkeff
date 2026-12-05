@@ -7,7 +7,8 @@ import Landing from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
 import { Reports } from './reports.jsx'
 import { DevicePage } from './devicepage.jsx'
-import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker, Brands } from './extra.jsx'
+import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
+import { Brands } from './brands.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000

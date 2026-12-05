@@ -60,6 +60,10 @@ class LauncherActivity : Activity() {
     private lateinit var logoView: ImageView
     private lateinit var brandTitle: TextView
     private lateinit var wifiBtn: TextView
+    private var tileText = 18f
+    private var iconSize = 64
+    private var tileRadius = 24
+    private var tileColors = Brand.TILES
     private var tiles = listOf<Tile>()
     private var logoTaps = 0
     private var firstTap = 0L
@@ -309,6 +313,14 @@ class LauncherActivity : Activity() {
         val fg = if (hc != null) tc else Brand.NAVY
         brandTitle.text = brand?.optString("title")?.takeIf { it.isNotBlank() && it != "null" }.orEmpty()
         brandTitle.setTextColor(fg); status.setTextColor(fg); clock.setTextColor(fg)
+        // brand sizes
+        fun bi(k: String, def: Int) = brand?.optInt(k, def)?.takeIf { it > 0 } ?: def
+        brandTitle.textSize = bi("title_size", 24).toFloat()
+        logoView.layoutParams = logoView.layoutParams.apply { height = dp(bi("logo_height", 72)) }
+        header.minimumHeight = dp(bi("header_height", 88))
+        tileText = bi("tile_text_size", 18).toFloat(); iconSize = bi("icon_size", 64); tileRadius = bi("tile_radius", 24)
+        tileColors = brand?.optJSONArray("tile_colors")?.let { a -> IntArray(a.length()) { i -> runCatching { Color.parseColor(a.getString(i)) }.getOrDefault(Brand.TILES[i % 4]) } }
+            ?.takeIf { it.isNotEmpty() } ?: Brand.TILES
         val lf = File(filesDir, "brand_logo.img")
         val bmp = if (lf.exists()) BitmapFactory.decodeFile(lf.path) else null
         if (bmp != null) logoView.setImageBitmap(bmp) else logoView.setImageResource(R.drawable.logo)
@@ -422,20 +434,20 @@ class LauncherActivity : Activity() {
             val box = LinearLayout(this@LauncherActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = rounded(t.color, dp(24).toFloat())
+                background = rounded(tileColors[p % tileColors.size], dp(tileRadius).toFloat())
                 elevation = dp(4).toFloat()
                 minimumHeight = dp(150)
                 setPadding(dp(12), dp(16), dp(12), dp(16))
             }
             val icon = if (t.pkg != null) runCatching { packageManager.getApplicationIcon(t.pkg) }.getOrNull() else null
             if (icon != null) box.addView(ImageView(this@LauncherActivity).apply { setImageDrawable(icon) },
-                LinearLayout.LayoutParams(dp(64), dp(64)))
+                LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
             else box.addView(TextView(this@LauncherActivity).apply {
-                text = t.title.take(1); textSize = 40f; setTextColor(Color.WHITE)
+                text = t.title.take(1); textSize = iconSize * 0.6f; setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
             })
             box.addView(TextView(this@LauncherActivity).apply {
-                text = t.title; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                text = t.title; textSize = tileText; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD; maxLines = 2
                 setPadding(0, dp(8), 0, 0)
             })

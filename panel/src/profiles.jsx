@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { sb, SUPABASE_URL } from './supabase.js'
+import { BrandEditor } from './brands.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 export const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
@@ -116,7 +117,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
           {tab === 'sites' && <SitesTab draft={draft} set={set} library={library} load={load} toast={toast} />}
           {tab === 'apps' && <AppsTab draft={draft} set={set} library={library} load={load} toast={toast} />}
           {tab === 'kiosk' && <KioskTab draft={draft} set={set} />}
-          {tab === 'brand' && <BrandTab draft={draft} set={set} brands={brands} />}
+          {tab === 'brand' && <BrandTab draft={draft} set={set} brands={brands} load={load} toast={toast} />}
           {tab === 'settings' && <SettingsTab draft={draft} set={set} />}
           {tab === 'schedule' && <ScheduleTab draft={draft} set={set} />}
           {tab === 'groups' && <GroupsTab draft={draft} groups={groups} devices={devices} load={load} toast={toast} />}
@@ -328,8 +329,17 @@ function AppsTab({ draft, set, library, load, toast }) {
 }
 
 // ---------------- Brand ----------------
-function BrandTab({ draft, set, brands }) {
+function BrandTab({ draft, set, brands, load, toast }) {
+  const [edit, setEdit] = useState(null)
+  const cur = brands.find(b => b.id === draft.settings.brand_id)
   return (
+    <>
+    <div className="row" style={{ marginBottom: 12 }}>
+      <span className="muted">בחרו מיתוג לפרופיל, או ערכו אותו כאן.</span><div className="spacer" />
+      {cur && <button className="small" onClick={() => setEdit(cur)}>✏️ עריכת "{cur.name}"</button>}
+      <button className="green small" onClick={() => setEdit({})}>+ מיתוג חדש</button>
+    </div>
+    {edit && <BrandEditor brand={edit.id ? edit : null} onClose={() => setEdit(null)} load={load} toast={toast} />}
     <div className="brandpick">
       {[{ id: null, name: 'ברירת מחדל', title: 'Tabletkeff', header_color: '#ffffff', text_color: '#1e2b3e' }, ...brands].map(b => {
         const on = (draft.settings.brand_id || null) === b.id
@@ -342,6 +352,7 @@ function BrandTab({ draft, set, brands }) {
           </div>)
       })}
     </div>
+    </>
   )
 }
 
