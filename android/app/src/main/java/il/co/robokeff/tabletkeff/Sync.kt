@@ -53,6 +53,12 @@ object Sync {
         exec.execute { runOnce(app) }
     }
 
+    /** Runs one sync and waits for it (used by the wake-up alarm while the screen is off). */
+    fun nowBlocking(ctx: Context, timeoutSec: Long = 25) {
+        val app = ctx.applicationContext
+        runCatching { exec.submit { runOnce(app) }.get(timeoutSec, TimeUnit.SECONDS) }
+    }
+
     private fun runOnce(ctx: Context) {
         Prefs.init(ctx)
         try {
@@ -162,8 +168,11 @@ object Sync {
         runCatching {
             val dir = File(ctx.filesDir, "icons").apply { mkdirs() }
             val keep = mutableSetOf<String>()
-            val links = profile.optJSONArray("links")
-            if (links != null) for (i in 0 until links.length()) {
+            val links = org.json.JSONArray()
+            profile.optJSONArray("links")?.let { a -> for (i in 0 until a.length()) links.put(a.get(i)) }
+            // app icons too (shown for apps that still need to be installed)
+            profile.optJSONArray("apps")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("icon_url")?.let { u -> links.put(JSONObject().put("icon", u)) } }
+            for (i in 0 until links.length()) {
                 val u = links.optJSONObject(i)?.optString("icon")?.trim().orEmpty()
                 if (!u.startsWith("http")) continue
                 val f = File(dir, Icons.name(u)); keep += f.name
@@ -554,5 +563,27 @@ object Wifi {
         val one = org.json.JSONArray().put(JSONObject().put("ssid", ssid).put("password", password))
         Prefs.wifiSaved = merge(Prefs.wifiSaved, one)
         Prefs.wifiPending = merge(Prefs.wifiPending, one)
+    }
+}
+
+
+/**
+ * Keeps the tablet reachable while the screen is off: Android "Doze" freezes normal timers,
+ * but an allow-while-idle alarm wakes us every few minutes (and briefly allows network), so
+ * commands from the panel still arrive.
+ */
+class WakeSyncReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val pending = goAsync()
+        Thread {
+            try { Prefs.init(ctx); Sync.nowBlocking(ctx) } finally { schedule(ctx); pending.finish() }
+        }.start()
+    }
+    companion object {
+        fun schedule(ctx: Context, minutes: Long = 5) {
+            val am = ctx.getSystemService(android.app.AlarmManager::class.java) ?: return
+            val pi = PendingIntent.getBroadcast(ctx, 41, Intent(ctx, WakeSyncReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            runCatching { am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, android.os.SystemClock.elapsedRealtime() + minutes * 60_000, pi) }
+        }
     }
 }

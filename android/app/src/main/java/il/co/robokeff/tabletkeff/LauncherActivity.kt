@@ -46,7 +46,7 @@ fun applyOrientation(a: Activity) {
 
 /** The kiosk home screen. */
 class LauncherActivity : Activity() {
-    private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null, val icon: String? = null)
+    private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null, val icon: String? = null, val missing: Boolean = false)
 
     private lateinit var root: FrameLayout
     private lateinit var grid: GridView
@@ -223,6 +223,7 @@ class LauncherActivity : Activity() {
             "⚙️ " + tr("הגדרות אנדרואיד"),
             "📶 " + tr("וויי-פיי"),
             "🔄 " + tr("רענון עכשיו"),
+            "📲 " + tr("התקנת אפליקציות מהפרופיל") + " (${missingApps().size})",
             "⬆️ " + tr("עדכון גרסה") + " (v" + BuildConfig.VERSION_CODE + ")",
             "🛡️ " + tr("הרשאות"),
             "🔐 " + tr("נעילה חזרה למצב קיוסק"),
@@ -235,13 +236,29 @@ class LauncherActivity : Activity() {
                     1 -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     2 -> startActivity(Intent(this, WifiActivity::class.java))
                     3 -> { Sync.now(this); Toast.makeText(this, tr("מתעדכן…"), Toast.LENGTH_SHORT).show() }
-                    4 -> updateVersion()
-                    5 -> startActivity(Intent(this, PermissionsActivity::class.java))
-                    6 -> relock()
+                    4 -> missingApps().firstOrNull()?.let { installFromPlay(it) } ?: Toast.makeText(this, tr("כל האפליקציות מותקנות ✓"), Toast.LENGTH_SHORT).show()
+                    5 -> updateVersion()
+                    6 -> startActivity(Intent(this, PermissionsActivity::class.java))
+                    7 -> relock()
                 }
             }
             .setNegativeButton(tr("סגירה"), null)
             .show()
+    }
+
+    private fun missingApps(): List<String> {
+        val arr = Prefs.lastSync?.optJSONObject("profile")?.optJSONArray("apps") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("package")?.trim()?.takeIf { p -> p.isNotEmpty() && Installer.installedVersion(this, p) == null } }
+    }
+
+    /** Admin: open the app's Play Store page with installs allowed (blocked again on the next sync after relock). */
+    private fun installFromPlay(pkg: String) {
+        Policy.allowInstalls(this, true)
+        Toast.makeText(this, tr("נפתחת חנות Play – לחצו התקנה"), Toast.LENGTH_LONG).show()
+        val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$pkg")).setPackage("com.android.vending").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(i) }.onFailure {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
     }
 
     private fun updateVersion() {
@@ -672,8 +689,11 @@ class LauncherActivity : Activity() {
             for (i in 0 until arr.length()) {
                 val a = arr.optJSONObject(i) ?: continue
                 val pkg = a.optString("package").trim()
-                if (pkg.isEmpty() || Installer.installedVersion(this, pkg) == null) continue
-                list += Tile(a.optString("name").ifBlank { pkg }, Brand.TILES[c++ % 4], pkg = pkg)
+                if (pkg.isEmpty()) continue
+                val installed = Installer.installedVersion(this, pkg) != null
+                // Play-store apps that are not on the tablet yet: the admin sees them (to install from Play), students don't
+                if (!installed && !Prefs.adminMode) continue
+                list += Tile(a.optString("name").ifBlank { pkg }, Brand.TILES[c++ % 4], pkg = pkg, icon = a.optString("icon_url").takeIf { it.startsWith("http") }, missing = !installed)
             }
         }
         tiles = list
@@ -752,6 +772,7 @@ class LauncherActivity : Activity() {
         Usage.add(if (t.link != null) "link" else "app", t.title, t.link ?: t.pkg ?: "")
         when {
             t.link != null -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", t.link).putExtra("title", t.title))
+            t.missing && t.pkg != null -> installFromPlay(t.pkg)
             t.pkg != null -> packageManager.getLaunchIntentForPackage(t.pkg)?.let { startActivity(it) }
                 ?: Toast.makeText(this, tr("האפליקציה לא מותקנת"), Toast.LENGTH_SHORT).show()
         }
@@ -800,12 +821,13 @@ class LauncherActivity : Activity() {
                 if (circle) { background = rounded(tileColors[p % tileColors.size], dp(iconSize).toFloat()); elevation = dp(4).toFloat() }
             }, if (circle) LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)) else LinearLayout.LayoutParams(-2, -2))
             box.addView(TextView(this@LauncherActivity).apply {
-                text = t.title; textSize = tileText; setTextColor(if (tileStyle == "white") Brand.NAVY else Color.WHITE); gravity = Gravity.CENTER
+                text = if (t.missing) "⬇ " + t.title + "\n" + tr("(להתקנה)") else t.title; textSize = tileText; setTextColor(if (tileStyle == "white") Brand.NAVY else Color.WHITE); gravity = Gravity.CENTER
                 if (tileStyle == "icon") setShadowLayer(8f, 0f, 2f, 0xCC000000.toInt())
                 typeface = Typeface.DEFAULT_BOLD; maxLines = 2
                 setPadding(0, dp(8), 0, 0)
             })
             val sz = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("tile_size", "medium")
+            if (t.missing) box.alpha = 0.7f
             box.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(when (sz) { "small" -> 120; "large" -> 210; else -> 160 }))
             return box
         }
