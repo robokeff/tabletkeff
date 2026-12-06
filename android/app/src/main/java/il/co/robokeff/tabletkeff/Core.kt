@@ -96,6 +96,12 @@ object Prefs {
     var updatingTo: Int
         get() = sp.getInt("updating_to", 0)
         set(v) = sp.edit().putInt("updating_to", v).apply()
+    var accountPending: Boolean
+        get() = sp.getBoolean("account_pending", false)
+        set(v) = sp.edit().putBoolean("account_pending", v).apply()
+    var accountAsked: Boolean
+        get() = sp.getBoolean("account_asked", false)
+        set(v) = sp.edit().putBoolean("account_asked", v).apply()
     var a11yPending: Boolean
         get() = sp.getBoolean("a11y_pending", false)
         set(v) = sp.edit().putBoolean("a11y_pending", v).apply()

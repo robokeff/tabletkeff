@@ -463,6 +463,8 @@ function SettingsTab({ draft, set }) {
       <Row title="עוצמת קול" desc="-1 = ללא שינוי">
         <input type="range" min="-1" max="100" value={s.volume_level ?? -1} onChange={e => set(['settings', 'volume_level'], +e.target.value)} /> <span className="muted">{(s.volume_level ?? -1) < 0 ? 'ללא שינוי' : s.volume_level + '%'}</span></Row>
       <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>
+      <Row title="חשבון Google אחרי ההתקנה" desc="מיד אחרי סריקת ה-QR נפתח מסך הוספת חשבון Google (נדרש להתקנת אפליקציות מהחנות). אחרי שמוסיפים – הקיוסק ננעל לבד">
+        <Switch on={s.google_account_setup !== false} onChange={v => set(['settings', 'google_account_setup'], v)} /></Row>
       <Row title="כיבוי מסך מחוץ לשעות הפעילות" desc="כשהטאבלט נסגר לפי לוח הזמנים, המסך נכבה וחוסך סוללה">
         <Switch on={s.sleep_when_closed !== false} onChange={v => set(['settings', 'sleep_when_closed'], v)} /></Row>
       <Row title="חסימת התקנות" desc="אי אפשר להתקין אפליקציות בטאבלט, גם לא מחנות Play. Tabletkeff עדיין מתקין את מה שבפרופיל.">

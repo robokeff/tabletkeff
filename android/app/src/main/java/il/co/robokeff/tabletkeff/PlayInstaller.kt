@@ -1,0 +1,171 @@
+package il.co.robokeff.tabletkeff
+
+import android.accounts.AccountManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.net.Uri
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import org.json.JSONObject
+
+/**
+ * Installs the profile's Google Play apps by itself:
+ * opens the app's Play Store page and presses "Install" through the accessibility service,
+ * while a full-screen "installing…" cover keeps students' fingers off the store.
+ * Needs: a Google account on the tablet + the accessibility service on.
+ */
+object PlayInstaller {
+    @Volatile private var running = false
+    /** pkg -> status (installing / installed / failed: reason) – reported to the panel */
+    val status = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private var cover: android.view.View? = null
+
+    fun googleAccount(ctx: Context): String? = runCatching {
+        AccountManager.get(ctx).getAccountsByType("com.google").firstOrNull()?.name
+    }.getOrNull()
+
+    fun ready(ctx: Context) = googleAccount(ctx) != null && KioskAccessibilityService.instance != null
+
+    /** called after every sync: start installing what is missing */
+    fun check(ctx: Context, profile: JSONObject) {
+        if (running) return
+        val apps = profile.optJSONArray("apps") ?: return
+        val missing = (0 until apps.length()).mapNotNull { apps.optJSONObject(it) }
+            .filter { it.optString("apk_url").isBlank() }
+            .map { it.optString("package").trim() }
+            .filter { it.isNotEmpty() && Installer.installedVersion(ctx, it) == null && !(status[it] ?: "").startsWith("failed") }
+        if (missing.isEmpty()) return
+        if (googleAccount(ctx) == null) { missing.forEach { status[it] = "waiting: no google account" }; return }
+        if (KioskAccessibilityService.instance == null) { missing.forEach { status[it] = "waiting: accessibility off" }; return }
+        // not while a student is in the middle of something, and not in admin mode
+        if (Prefs.adminMode || !Kiosk.onHome || Kiosk.idleSec() < 20) return
+        running = true
+        Thread { try { installAll(ctx.applicationContext, missing) } finally { running = false } }.start()
+    }
+
+    fun retryFailed() { status.keys.toList().forEach { if (status[it]?.startsWith("failed") == true) status.remove(it) } }
+
+    private fun installAll(ctx: Context, pkgs: List<String>) {
+        log("play install: $pkgs")
+        Policy.allowInstalls(ctx, true)
+        allowStore(ctx, true)
+        mainHandler.post { showCover(ctx) }
+        try {
+            for (pkg in pkgs) {
+                status[pkg] = "installing"
+                setCoverText(tr("מתקין אפליקציות…") + "\n" + (pkgs.indexOf(pkg) + 1) + " / " + pkgs.size)
+                val ok = installOne(ctx, pkg)
+                status[pkg] = if (ok) "installed" else status[pkg]?.takeIf { it.startsWith("failed") } ?: "failed: timeout"
+            }
+        } finally {
+            mainHandler.post {
+                hideCover(ctx)
+                ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }
+            allowStore(ctx, false)
+            Sync.now(ctx)   // re-applies "block installs" and shows the new tiles
+        }
+    }
+
+    private fun installOne(ctx: Context, pkg: String): Boolean {
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).setPackage("com.android.vending")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        mainHandler.post { runCatching { ctx.startActivity(open) } }
+        val start = System.currentTimeMillis()
+        var clicked = false
+        while (System.currentTimeMillis() - start < 4 * 60_000) {
+            Thread.sleep(1500)
+            if (Installer.installedVersion(ctx, pkg) != null) return true
+            val root = KioskAccessibilityService.instance?.rootInActiveWindow ?: continue
+            if (root.packageName?.toString() != "com.android.vending") { if (!clicked) mainHandler.post { runCatching { ctx.startActivity(open) } }; continue }
+            // paid app → stop, an admin has to buy it first
+            if (find(root, Regex("^[₪$€]\\s?\\d|^\\d+[.,]\\d+\\s?[₪$€]")) != null && find(root, INSTALL) == null) { status[pkg] = "failed: paid app"; return false }
+            if (find(root, Regex("^(לא זמין|not available|غير متوفر)", RegexOption.IGNORE_CASE)) != null) { status[pkg] = "failed: not available"; return false }
+            val btn = find(root, INSTALL) ?: find(root, ACCEPT)
+            if (btn != null && !clicked) { click(btn); clicked = true; setCoverText(tr("מוריד ומתקין…")) }
+            else if (btn != null && clicked && System.currentTimeMillis() - start > 60_000) { click(btn) }   // pressed but nothing happened
+        }
+        return Installer.installedVersion(ctx, pkg) != null
+    }
+
+    private val INSTALL = Regex("^(התקנה|התקן|install|تثبيت)$", RegexOption.IGNORE_CASE)
+    private val ACCEPT = Regex("^(אישור|קבל|accept|continue|המשך|قبول)$", RegexOption.IGNORE_CASE)
+
+    private fun find(n: AccessibilityNodeInfo?, rx: Regex): AccessibilityNodeInfo? {
+        if (n == null) return null
+        val t = (n.text ?: n.contentDescription)?.toString()?.trim().orEmpty()
+        if (t.isNotEmpty() && rx.containsMatchIn(t) && n.isVisibleToUser) return n
+        for (i in 0 until n.childCount) find(n.getChild(i), rx)?.let { return it }
+        return null
+    }
+    private fun click(n: AccessibilityNodeInfo) {
+        var x: AccessibilityNodeInfo? = n
+        while (x != null && !x.isClickable) x = x.parent
+        (x ?: n).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private fun allowStore(ctx: Context, on: Boolean) = runCatching {
+        if (!Policy.isOwner(ctx)) return@runCatching
+        val d = Policy.dpm(ctx); val a = Policy.admin(ctx)
+        val cur = d.getLockTaskPackages(a).toMutableSet()
+        if (on) cur += listOf("com.android.vending", "com.google.android.gms") else cur -= setOf("com.android.vending", "com.google.android.gms")
+        d.setLockTaskPackages(a, cur.toTypedArray())
+        if (!on) Policy.setLockPackages(ctx)
+    }
+
+    // ---- full-screen cover so students can't use the store meanwhile ----
+    private var coverText: TextView? = null
+    private fun showCover(ctx: Context) {
+        if (cover != null || !Settings.canDrawOverlays(ctx)) return
+        val wm = ctx.getSystemService(WindowManager::class.java)
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(0xF21E2B3E.toInt())
+            addView(ProgressBar(ctx))
+            coverText = TextView(ctx).apply { text = tr("מתקין אפליקציות…"); textSize = 26f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
+            addView(coverText)
+            addView(TextView(ctx).apply { text = tr("זה ייקח דקה-שתיים. אל תכבו את המכשיר."); textSize = 18f; setTextColor(0xCCFFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(0, 16, 0, 0) })
+        }
+        val lp = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
+        runCatching { wm.addView(box, lp); cover = box }
+    }
+    private fun setCoverText(t: String) = mainHandler.post { coverText?.text = t }
+    private fun hideCover(ctx: Context) {
+        cover?.let { runCatching { ctx.getSystemService(WindowManager::class.java).removeView(it) } }
+        cover = null; coverText = null
+    }
+
+    // ---- Google account: right after setup the "add account" screen opens by itself ----
+    fun openAddAccount(ctx: Context) {
+        if (googleAccount(ctx) != null) return
+        Prefs.accountPending = true
+        Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
+        runCatching { if (Policy.isOwner(ctx)) Policy.dpm(ctx).clearUserRestriction(Policy.admin(ctx), android.os.UserManager.DISALLOW_MODIFY_ACCOUNTS) }
+        mainHandler.post {
+            Sync.onAdminMode?.invoke(true)
+            mainHandler.postDelayed({
+                runCatching {
+                    ctx.startActivity(Intent(Settings.ACTION_ADD_ACCOUNT).putExtra(Settings.EXTRA_ACCOUNT_TYPES, arrayOf("com.google"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }, 700)
+        }
+    }
+    /** once the account exists: lock the kiosk again */
+    fun checkAccountDone(ctx: Context) {
+        if (!Prefs.accountPending || googleAccount(ctx) == null) return
+        Prefs.accountPending = false
+        Prefs.adminUntil = 0
+        mainHandler.post {
+            ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            mainHandler.postDelayed({ Sync.onAdminMode?.invoke(false) }, 600)
+        }
+    }
+}

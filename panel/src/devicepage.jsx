@@ -54,7 +54,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
   }
   const dist = g?.lat && d.lat ? distM(g.lat, g.lng, d.lat, d.lng) : null
   const st = { pending: '⏳ ממתין', sent: '📤 נשלח', done: '✓ בוצע', failed: '✗ נכשל' }
-  const names = { message: 'הודעה', lock: 'כיבוי מסך', reboot: 'אתחול', wipe: 'איפוס', refresh: 'רענון', buzz: 'צלצול', unlock_kiosk: 'פתיחת קיוסק', relock: 'נעילת קיוסק', clear_app: 'ניקוי נתוני אפליקציה', install: 'התקנה', uninstall: 'הסרה', update_agent: 'עדכון Tabletkeff', sync_apps: 'סנכרון אפליקציות', restart_app: 'הפעלה מחדש של Tabletkeff' }
+  const names = { message: 'הודעה', lock: 'כיבוי מסך', reboot: 'אתחול', wipe: 'איפוס', refresh: 'רענון', buzz: 'צלצול', unlock_kiosk: 'פתיחת קיוסק', relock: 'נעילת קיוסק', clear_app: 'ניקוי נתוני אפליקציה', install: 'התקנה', uninstall: 'הסרה', update_agent: 'עדכון Tabletkeff', sync_apps: 'סנכרון אפליקציות', add_google_account: 'חיבור חשבון Google', install_play: 'התקנה מחנות Play', restart_app: 'הפעלה מחדש של Tabletkeff' }
   const homeLinks = (p?.links || []).filter(l => l.show !== false)
   const apps = (d.installed_apps || []).filter(a => !aq || `${a.name} ${a.package}`.toLowerCase().includes(aq.toLowerCase()))
 
@@ -88,6 +88,9 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
                 <GroupOptions groups={groups} profiles={profiles} />
               </select></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
+            <Info icon="👤" label="חשבון Google">{d.info?.google_account || 'לא מחובר – צריך להתקנות מהחנות'}</Info>
+            {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">
+              {Object.entries(d.info.play_status).map(([k, v]) => <div key={k} style={{ fontSize: 12 }} dir="ltr">{k.split('.').slice(-1)[0]}: {({ installing: '⏳ מותקנת', installed: '✓ הותקנה' })[v] || (v.startsWith('failed: paid') ? '💳 בתשלום – צריך לקנות' : v.startsWith('failed') ? '✕ נכשלה' : v.includes('google') ? 'מחכה לחשבון Google' : v.includes('accessibility') ? 'מחכה לנגישות' : v)}</div>)}</Info>}
             <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>
             {p && <Info icon="🔑" label="קוד יציאה">{p.settings?.exit_code || "1234"}</Info>}
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
@@ -152,6 +155,8 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
                 ['restart', '♻️', 'הפעלה מחדש של Tabletkeff', () => cmd('restart_app', {}, 'הפעלה מחדש')],
                 ['relock', '🔐', 'נעילת קיוסק', () => cmd('relock', {}, 'נעילת קיוסק')],
                 ['apps', '📦', 'סנכרון רשימת אפליקציות', () => cmd('sync_apps', {}, 'סנכרון')],
+                ['gacc', '👤', 'חיבור חשבון Google', () => cmd('add_google_account', {}, 'חשבון Google')],
+                ['play', '📲', 'התקנת אפליקציות מהחנות', () => cmd('install_play', {}, 'התקנה מהחנות')],
                 ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
                 ['clear', '🧹', 'ניקוי נתוני אפליקציה', () => { const t = prompt('שם החבילה (package)'); t && cmd('clear_app', { package: t.trim() }, 'ניקוי') }],
                 ['reboot', '🔁', 'אתחול', () => confirm('לאתחל את המכשיר?') && cmd('reboot', {}, 'אתחול')],

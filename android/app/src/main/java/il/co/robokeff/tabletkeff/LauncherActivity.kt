@@ -105,6 +105,12 @@ class LauncherActivity : Activity() {
         Sync.onChange = { render(); if (Kiosk.onHome && singlePending == null) maybeSingleApp() }
         Sync.onMessage = { showMessage(it) }
         Sync.onUpdating = { v -> showUpdating(v) }
+        // Google account for Play installs: ask once right after setup, relock when it's added
+        PlayInstaller.checkAccountDone(this)
+        if (!Prefs.accountAsked && Prefs.deviceId != null && PlayInstaller.googleAccount(this) == null && Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("google_account_setup", true) != false) {
+            Prefs.accountAsked = true
+            mainHandler.postDelayed({ PlayInstaller.openAddAccount(this) }, 2500)
+        }
         checkUpdated()
         Sync.onAdminMode = { open ->
             if (open) {
@@ -230,6 +236,7 @@ class LauncherActivity : Activity() {
             "📶 " + tr("וויי-פיי"),
             "🔄 " + tr("רענון עכשיו"),
             "📲 " + tr("התקנת אפליקציות מהפרופיל") + " (${missingApps().size})",
+            "👤 " + tr("חשבון Google") + " (" + (PlayInstaller.googleAccount(this) ?: "—") + ")",
             "⬆️ " + tr("עדכון גרסה") + " (v" + BuildConfig.VERSION_CODE + ")",
             "🛡️ " + tr("הרשאות"),
             "🔐 " + tr("נעילה חזרה למצב קיוסק"),
@@ -242,10 +249,12 @@ class LauncherActivity : Activity() {
                     1 -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     2 -> startActivity(Intent(this, WifiActivity::class.java))
                     3 -> { Sync.now(this); Toast.makeText(this, tr("מתעדכן…"), Toast.LENGTH_SHORT).show() }
-                    4 -> missingApps().firstOrNull()?.let { installFromPlay(it) } ?: Toast.makeText(this, tr("כל האפליקציות מותקנות ✓"), Toast.LENGTH_SHORT).show()
-                    5 -> updateVersion()
-                    6 -> startActivity(Intent(this, PermissionsActivity::class.java))
-                    7 -> relock()
+                    4 -> if (PlayInstaller.ready(this) && missingApps().isNotEmpty()) { relock(); PlayInstaller.retryFailed(); mainHandler.postDelayed({ Prefs.lastSync?.optJSONObject("profile")?.let { PlayInstaller.check(this, it) } }, 25_000); Toast.makeText(this, tr("מתקין אפליקציות…"), Toast.LENGTH_LONG).show() }
+                    else missingApps().firstOrNull()?.let { installFromPlay(it) } ?: Toast.makeText(this, tr("כל האפליקציות מותקנות ✓"), Toast.LENGTH_SHORT).show()
+                    5 -> PlayInstaller.openAddAccount(this).also { if (PlayInstaller.googleAccount(this) != null) startActivity(Intent(Settings.ACTION_SYNC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    6 -> updateVersion()
+                    7 -> startActivity(Intent(this, PermissionsActivity::class.java))
+                    8 -> relock()
                 }
             }
             .setNegativeButton(tr("סגירה"), null)
