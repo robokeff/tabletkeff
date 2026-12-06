@@ -131,6 +131,7 @@ object Weather {
 /** Keeps the tablet on the school Wi-Fi: adds the group's networks and reconnects when the connection drops. */
 object WifiKeeper {
     @Volatile private var last = 0L
+    @Volatile private var lastSwitch = 0L
     @Suppress("DEPRECATION")
     fun ensure(ctx: android.content.Context, sync: org.json.JSONObject?) {
         if (System.currentTimeMillis() - last < 45_000) return
@@ -147,10 +148,21 @@ object WifiKeeper {
             if (!wm.isWifiEnabled) wm.isWifiEnabled = true
             val info = wm.connectionInfo
             val connected = info != null && info.networkId != -1 && info.supplicantState == android.net.wifi.SupplicantState.COMPLETED
-            if (connected) return
-            val wanted = (0 until nets.length()).mapNotNull { nets.optJSONObject(it)?.optString("ssid")?.trim() }.filter { it.isNotEmpty() }
-            val inRange = runCatching { wm.scanResults.map { it.SSID } }.getOrDefault(emptyList())
-            val conf = wm.configuredNetworks?.firstOrNull { c -> val s = c.SSID.trim('"'); s in wanted && (inRange.isEmpty() || s in inRange) } ?: return
+            // preferred networks in order: the school's (group) first, then the profile's, then ones this tablet joined before
+            val wanted = (0 until nets.length()).mapNotNull { nets.optJSONObject(it)?.optString("ssid")?.trim() }.filter { it.isNotEmpty() }.distinct()
+            val current = info?.ssid?.trim('"')
+            val schoolNets = sync?.optJSONObject("device")?.optJSONArray("group_wifi")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("ssid")?.trim() } } ?: emptyList()
+            if (connected) {
+                // already on a school network → fine. On another network (e.g. a phone hotspot) → move to the school one when it is in range, at most every 5 minutes
+                if (current in schoolNets || schoolNets.isEmpty() || System.currentTimeMillis() - lastSwitch < 5 * 60_000) return
+            }
+            runCatching { wm.startScan() }
+            val inRange = runCatching { wm.scanResults.sortedByDescending { it.level }.map { it.SSID } }.getOrDefault(emptyList())
+            val order = if (connected) schoolNets else wanted
+            val target = order.firstOrNull { it in inRange } ?: (if (!connected && inRange.isEmpty()) order.firstOrNull() else null) ?: return
+            if (connected && target == current) return
+            val conf = wm.configuredNetworks?.firstOrNull { c -> c.SSID.trim('"') == target } ?: return
+            if (connected) lastSwitch = System.currentTimeMillis()
             log("wifi: reconnecting to ${conf.SSID}")
             wm.enableNetwork(conf.networkId, true); wm.reconnect()
             runCatching { wm.startScan() }

@@ -18,8 +18,9 @@ export function RemoteScreen({ d, close, toast }) {
   // open the session + heartbeat (the tablet stops by itself 30 s after the last heartbeat)
   useEffect(() => {
     let alive = true
-    sb.from('remote_sessions').upsert({ device_id: d.id, active: true, heartbeat: new Date().toISOString(), status: 'waiting', quality, frame: null, frame_at: null })
-    const hb = setInterval(() => sb.from('remote_sessions').update({ heartbeat: new Date().toISOString(), active: true }).eq('device_id', d.id), 5000)
+    // supabase queries only run when awaited / then'd
+    sb.from('remote_sessions').upsert({ device_id: d.id, active: true, heartbeat: new Date().toISOString(), status: 'waiting', quality, frame: null, frame_at: null }).then(({ error }) => error && toast('שגיאה בפתיחת החיבור: ' + error.message))
+    const hb = setInterval(() => sb.from('remote_sessions').update({ heartbeat: new Date().toISOString(), active: true }).eq('device_id', d.id).then(), 5000)
     // pull new frames
     const poll = async () => {
       while (alive) {
@@ -41,11 +42,11 @@ export function RemoteScreen({ d, close, toast }) {
     poll()
     const onKey = e => { if (e.key === 'Escape' && !big) end() }
     addEventListener('keydown', onKey)
-    return () => { alive = false; clearInterval(hb); removeEventListener('keydown', onKey); sb.from('remote_sessions').update({ active: false, status: 'ended' }).eq('device_id', d.id) }
+    return () => { alive = false; clearInterval(hb); removeEventListener('keydown', onKey); sb.from('remote_sessions').update({ active: false, status: 'ended' }).eq('device_id', d.id).then() }
   }, [])
-  useEffect(() => { sb.from('remote_sessions').update({ quality }).eq('device_id', d.id) }, [quality])
+  useEffect(() => { sb.from('remote_sessions').update({ quality }).eq('device_id', d.id).then() }, [quality])
 
-  const send = ev => sb.from('remote_events').insert({ device_id: d.id, ev })
+  const send = ev => sb.from('remote_events').insert({ device_id: d.id, ev }).then(({ error }) => error && toast('לא נשלח: ' + error.message))
   function end() { close() }
 
   // map a pointer to 0..1 of the tablet screen (the picture keeps its aspect ratio)
