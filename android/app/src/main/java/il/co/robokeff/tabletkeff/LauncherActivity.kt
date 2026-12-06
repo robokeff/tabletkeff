@@ -67,6 +67,7 @@ class LauncherActivity : Activity() {
     }
     private lateinit var dateView: TextView
     private lateinit var tickerView: TextView
+    private lateinit var updBtn: TextView
     private lateinit var weatherView: TextView
     private lateinit var batteryView: TextView
     private lateinit var greetView: TextView
@@ -334,6 +335,20 @@ class LauncherActivity : Activity() {
             .show()
     }
 
+    /** ⟳ turns into a yellow "update" pill when the panel published a newer version. */
+    private fun updateUpdBtn() {
+        if (!::updBtn.isInitialized) return
+        val latest = Prefs.lastSync?.optJSONObject("agent")?.optInt("version_code", 0) ?: 0
+        if (latest > BuildConfig.VERSION_CODE) {
+            updBtn.text = "⬆ " + tr("עדכון")
+            updBtn.textSize = 16f
+            updBtn.setTextColor(Brand.NAVY)
+            updBtn.background = rounded(Brand.YELLOW, dp(20).toFloat())
+        } else {
+            updBtn.text = "⟳"; updBtn.textSize = 22f; updBtn.background = null
+        }
+    }
+
     // ---- bottom ticker ----
     private var tickerText = ""
     private fun renderTicker(profile: JSONObject?, w: JSONObject?) {
@@ -455,6 +470,19 @@ class LauncherActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@LauncherActivity, WifiActivity::class.java)) }
         }
         header.addView(wifiBtn)
+        // update button: refresh content now, and install a newer Tabletkeff if there is one
+        updBtn = TextView(this).apply {
+            text = "⟳"; textSize = 22f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+            contentDescription = tr("עדכון")
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            setOnClickListener {
+                Toast.makeText(this@LauncherActivity, tr("בודק עדכונים…"), Toast.LENGTH_SHORT).show()
+                animate().rotationBy(-360f).setDuration(700).start()
+                Sync.now(this@LauncherActivity)
+                Sync.updateNow(this@LauncherActivity) { msg -> if (!isFinishing) { Toast.makeText(this@LauncherActivity, msg, Toast.LENGTH_LONG).show(); updateUpdBtn() } }
+            }
+        }
+        header.addView(updBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         // admin entry: a small gear (protected by the admin code)
         header.addView(TextView(this).apply {
             text = "⚙"; textSize = 22f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER
@@ -585,6 +613,8 @@ class LauncherActivity : Activity() {
         // home-screen widgets from the brand
         val w = brand?.optJSONObject("widgets")
         renderTicker(profile, w)
+        updateUpdBtn()
+        updBtn.setTextColor(if (updBtn.background == null) fg else Brand.NAVY)
         val cal = java.util.Calendar.getInstance()
         clock.visibility = if (w?.optBoolean("clock", true) != false) View.VISIBLE else View.GONE
         clock.textSize = (w?.optInt("clock_size", 26) ?: 26).toFloat()
