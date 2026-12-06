@@ -6,6 +6,7 @@ import { Profiles } from './profiles.jsx'
 import Landing from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
 import { Reports } from './reports.jsx'
+import { Videos } from './videos.jsx'
 import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
@@ -105,7 +106,7 @@ export default function App() {
         <button className="burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
         <div className={`tabs ${menu ? 'open' : ''}`} onClick={() => setMenu(false)}>
           {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
-            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['brands', 'מיתוג'],
+            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['videos', 'סרטונים'], ['brands', 'מיתוג'],
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
@@ -125,6 +126,7 @@ export default function App() {
         {tab === 'auto' && <Automations {...ctx} />}
         {tab === 'map' && <DeviceMap {...ctx} />}
         {tab === 'library' && <Library {...ctx} />}
+        {tab === 'videos' && <Videos {...ctx} />}
         {tab === 'brands' && <Brands {...ctx} />}
         {tab === 'settings' && <SettingsTab {...ctx} session={session} />}
       </main>

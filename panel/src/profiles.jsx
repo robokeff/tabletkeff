@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { sb, SUPABASE_URL } from './supabase.js'
 import { BrandEditor, uploadImage } from './brands.jsx'
+import { ProfileVideos } from './videos.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 export const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
@@ -188,6 +189,7 @@ function SitesTab({ draft, set, library, load, toast }) {
 
   return (
     <div>
+      <ProfileVideos draft={draft} set={set} />
       <div className="toolbar">
         <input className="search" placeholder={`🔍 חיפוש ב-${links.length} אתרים מהרשימה הלבנה…`} value={q} onChange={e => setQ(e.target.value)} />
         <select value={subj} onChange={e => setSubj(e.target.value)}><option value="all">כל תחומי הדעת</option>{subjects.map(s => <option key={s}>{s}</option>)}</select>

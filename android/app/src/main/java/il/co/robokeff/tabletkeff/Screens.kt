@@ -83,6 +83,11 @@ class WebActivity : Activity() {
                 val host = req.url.host?.removePrefix("www.") ?: return true
                 if (req.url.scheme !in listOf("http", "https")) return true
                 val profile = Prefs.lastSync?.optJSONObject("profile")
+                // video channel: students stay in the curated player, never jump to youtube.com
+                if ((view.url ?: "").contains("/tabletkeff/videos") && Regex("(^|\\.)(youtube\\.com|youtu\\.be|youtube-nocookie\\.com)$").containsMatchIn(host)) {
+                    Toast.makeText(this@WebActivity, tr("נשארים בערוץ הסרטונים"), Toast.LENGTH_SHORT).show()
+                    return true
+                }
                 Filter.blockReason(req.url, profile)?.let { why ->
                     Toast.makeText(this@WebActivity, why, Toast.LENGTH_SHORT).show()
                     if (!view.canGoBack() || settings?.optBoolean("blocked_go_home", true) != false) finish()
