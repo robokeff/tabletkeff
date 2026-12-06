@@ -497,6 +497,8 @@ class LauncherActivity : Activity() {
         clock = TextView(this).apply { textSize = 26f; setTextColor(Brand.NAVY); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
         dateView = TextView(this).apply { textSize = 13f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER }
         clockBox.addView(clock); clockBox.addView(dateView)
+        // tap the date: full-screen Hebrew / Gregorian calendar with the school holidays
+        clockBox.setOnClickListener { if (Prefs.adminMode || Schedule.isOpen(Prefs.lastSync)) startActivity(Intent(this, WebActivity::class.java).putExtra("url", "https://robokeff.github.io/tabletkeff/calendar.html?app=1").putExtra("title", tr("לוח שנה"))) }
         header.addView(clockBox)
         wifiBtn = TextView(this).apply {
             text = tr("וויי-פיי")
@@ -673,7 +675,8 @@ class LauncherActivity : Activity() {
         clock.visibility = if (w?.optBoolean("clock", true) != false) View.VISIBLE else View.GONE
         clock.textSize = (w?.optInt("clock_size", 26) ?: 26).toFloat()
         dateView.visibility = if (w?.optBoolean("date", true) != false) View.VISIBLE else View.GONE
-        dateView.text = tr(arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]) + " · " + SimpleDateFormat("d.M.yyyy", Locale.getDefault()).format(Date())
+        dateView.text = tr(arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]) + " · " + SimpleDateFormat("d.M.yyyy", Locale.getDefault()).format(Date()) +
+            (if (w?.optBoolean("hebrew_date", true) != false) " · " + hebrewDate() else "")
         batteryView.visibility = if (w?.optBoolean("battery", true) != false) View.VISIBLE else View.GONE
         registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { b ->
             val lv = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100)
@@ -827,6 +830,24 @@ class LauncherActivity : Activity() {
             else -> line(tr("אין עדיין תכנים בפרופיל"))
         }
         Prefs.lastError?.let { if (Prefs.deviceId == null || sync == null) line(tr("שגיאה: ") + it, 14f) }
+    }
+
+    /** e.g. "כ״ו בכסלו תשפ״ז" (ICU Hebrew calendar, Hebrew numerals) */
+    private fun hebrewDate(): String = runCatching {
+        val c = android.icu.util.HebrewCalendar()
+        val y = c.get(android.icu.util.Calendar.EXTENDED_YEAR)
+        val leap = ((7 * y + 1) % 19) < 7
+        val names = arrayOf("תשרי", "חשוון", "כסלו", "טבת", "שבט", if (leap) "אדר א׳" else "אדר", if (leap) "אדר ב׳" else "אדר", "ניסן", "אייר", "סיוון", "תמוז", "אב", "אלול")
+        "${gematria(c.get(android.icu.util.Calendar.DATE))} ב${names[c.get(android.icu.util.Calendar.MONTH)]} ${gematria(y % 1000)}"
+    }.getOrDefault("")
+
+    /** 26 → כ״ו, 787 → תשפ״ז (15/16 as ט״ו / ט״ז) */
+    private fun gematria(n0: Int): String {
+        var n = n0; val sb = StringBuilder()
+        for ((v, ch) in listOf(400 to "ת", 300 to "ש", 200 to "ר", 100 to "ק")) while (n >= v) { sb.append(ch); n -= v }
+        if (n == 15) { sb.append("טו"); n = 0 } else if (n == 16) { sb.append("טז"); n = 0 }
+        for ((v, ch) in listOf(90 to "צ", 80 to "פ", 70 to "ע", 60 to "ס", 50 to "נ", 40 to "מ", 30 to "ל", 20 to "כ", 10 to "י", 9 to "ט", 8 to "ח", 7 to "ז", 6 to "ו", 5 to "ה", 4 to "ד", 3 to "ג", 2 to "ב", 1 to "א")) while (n >= v) { sb.append(ch); n -= v }
+        return if (sb.length == 1) "$sb׳" else sb.insert(sb.length - 1, "״").toString()
     }
 
     private fun nextOpenText(profile: JSONObject?): String {

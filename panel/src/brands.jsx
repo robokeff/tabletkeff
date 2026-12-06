@@ -125,7 +125,7 @@ export function BrandEditor({ brand, onClose, load, toast }) {
             <div className="tstyles">{[['solid', 'צבעוני', 'אריח בצבע מלא'], ['glass', 'שקוף', 'צבע שקוף על הרקע'], ['white', 'לבן', 'כרטיס לבן ואייקון בעיגול'], ['icon', 'אייקונים', 'רק אייקון עגול על הרקע']].map(([k, t, d]) =>
               <div key={k} className={`tstyle ${(f.tile_style || 'solid') === k ? 'on' : ''}`} onClick={() => set('tile_style', k)}><b>{t}</b><span className="muted">{d}</span></div>)}</div>
             <h3>תוספים במסך הבית</h3>
-            <div className="wchecks">{[['clock', '🕒 שעון'], ['date', '📅 תאריך ויום'], ['weather', '☀️ מזג אוויר'], ['greeting', '👋 ברכה (בוקר טוב…)'], ['battery', '🔋 סוללה'], ['wifi', '📶 כפתור וויי-פיי'], ['ticker', '📰 פס משפטים רץ למטה']].map(([k, t]) => {
+            <div className="wchecks">{[['clock', '🕒 שעון'], ['date', '📅 תאריך ויום'], ['hebrew_date', '✡️ תאריך עברי + לוח שנה'], ['weather', '☀️ מזג אוויר'], ['greeting', '👋 ברכה (בוקר טוב…)'], ['battery', '🔋 סוללה'], ['wifi', '📶 כפתור וויי-פיי'], ['ticker', '📰 פס משפטים רץ למטה']].map(([k, t]) => {
               const on = k === 'weather' || k === 'greeting' ? !!f.widgets?.[k] : f.widgets?.[k] !== false
               return <label key={k} className={`wcheck ${on ? 'on' : ''}`}><input type="checkbox" checked={on} onChange={e => set('widgets', { ...(f.widgets || {}), [k]: e.target.checked })} />{t}</label> })}</div>
             {f.widgets?.greeting && <div className="field"><label>טקסט הברכה (ריק = לפי שעה ביום)</label><input value={f.widgets?.greeting_text || ''} onChange={e => set('widgets', { ...f.widgets, greeting_text: e.target.value })} placeholder="למשל: ברוכים הבאים לפינת הטאבלטים!" /></div>}

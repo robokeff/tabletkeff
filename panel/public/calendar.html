@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>לוח שנה עברי-לועזי וחופשות משרד החינוך – Tabletkeff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#1e2b3e;--blue:#5ab9e9;--green:#8eb946;--pink:#d85984;--yellow:#f2b945;--line:#e3eaf2}
+*{box-sizing:border-box}body{margin:0;font-family:Rubik,Arial,sans-serif;color:var(--navy);background:linear-gradient(#eaf6fd,#fff 260px);-webkit-user-select:none;user-select:none}
+.wrap{max-width:1200px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 340px;gap:16px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.today{grid-column:1/-1;display:flex;align-items:center;gap:18px;background:#fff;border-radius:22px;padding:16px 20px;box-shadow:0 8px 24px rgba(30,43,62,.07);flex-wrap:wrap}
+.big{font-size:56px;font-weight:800;line-height:1;color:var(--blue);min-width:80px;text-align:center}
+.today h1{margin:0;font-size:26px}.today .heb{font-size:22px;color:var(--pink);font-weight:600}
+.today .st{margin-inline-start:auto;padding:10px 16px;border-radius:14px;font-weight:600;background:#eef5fb}
+.today .st.vac{background:#fff3d6;color:#8a5a00}
+.card{background:#fff;border-radius:22px;padding:14px;box-shadow:0 8px 24px rgba(30,43,62,.07)}
+.mhead{display:flex;align-items:center;gap:8px;margin-bottom:10px}.mhead h2{margin:0;flex:1;text-align:center;font-size:22px}
+.mhead small{display:block;font-size:15px;color:var(--pink);font-weight:600}
+.nav{border:0;background:#eef5fb;color:var(--navy);font-size:22px;width:46px;height:46px;border-radius:14px;cursor:pointer}
+.nav.t{width:auto;padding:0 14px;font-size:15px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dow{text-align:center;font-weight:600;color:#6b7a90;font-size:14px;padding:4px 0}
+.d{min-height:84px;border-radius:12px;background:#f7fafd;padding:6px;display:flex;flex-direction:column;gap:2px;border:2px solid transparent;position:relative}
+.d.out{opacity:.35}.d.sat{background:#f1f4f8}
+.d .g{font-size:20px;font-weight:800}.d .h{font-size:13px;color:var(--pink);font-weight:600}
+.d .ev{font-size:11.5px;line-height:1.2;color:#8a5a00;font-weight:600;margin-top:auto}
+.d.vac{background:#fff3d6}.d.edge{background:#eaf6dd}.d.edge .ev{color:#3d6b12}
+.d.now{border-color:var(--blue);box-shadow:0 0 0 3px #5ab9e933}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:#6b7a90}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-inline-end:4px}
+.side h3{margin:4px 0 10px}.vl{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 220px);overflow:auto}
+.vi{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:#f7fafd;cursor:pointer}
+.vi.past{opacity:.45}.vi.cur{background:#fff3d6}
+.vi span{font-size:24px}.vi b{display:block}.vi small{color:#6b7a90}
+.vi em{margin-inline-start:auto;font-style:normal;font-size:12px;background:#eef5fb;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.src{font-size:11px;color:#9aa7b8;margin-top:10px}
+@media(max-width:600px){.d{min-height:62px;padding:4px}.d .g{font-size:16px}.d .h{font-size:11px}.d .ev{font-size:9.5px}.big{font-size:40px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="today" id="today"></div>
+  <div class="card">
+    <div class="mhead">
+      <button class="nav" id="prev" aria-label="החודש הקודם">›</button>
+      <h2 id="title"></h2>
+      <button class="nav t" id="tod">היום</button>
+      <button class="nav" id="next" aria-label="החודש הבא">‹</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="legend"><span><i style="background:#fff3d6"></i>חופשה – אין לימודים</span><span><i style="background:#eaf6dd"></i>פתיחה / סיום שנה</span><span><i style="border:2px solid var(--blue)"></i>היום</span></div>
+  </div>
+  <div class="card side">
+    <h3>📅 חופשות שנת הלימודים תשפ״ז</h3>
+    <div class="vl" id="list"></div>
+    <div class="src">לפי לוח החופשות שפרסם משרד החינוך לשנת תשפ״ז. ייתכנו שינויים – יש לבדוק מול בית הספר.</div>
+  </div>
+</div>
+<script>
+// Ministry of Education vacations, school year תשפ"ז (2026–2027). "to" = last day off (inclusive).
+const VAC = [
+  { from: '2026-09-01', to: '2026-09-01', icon: '🎒', name: 'פתיחת שנת הלימודים', edge: true },
+  { from: '2026-09-11', to: '2026-09-13', icon: '🍎', name: 'ראש השנה' },
+  { from: '2026-09-20', to: '2026-09-21', icon: '🕊️', name: 'יום כיפור' },
+  { from: '2026-09-25', to: '2026-10-03', icon: '🌿', name: 'סוכות ושמחת תורה' },
+  { from: '2026-12-05', to: '2026-12-12', icon: '🕎', name: 'חנוכה' },
+  { from: '2027-03-23', to: '2027-03-24', icon: '🎭', name: 'פורים' },
+  { from: '2027-04-13', to: '2027-04-28', icon: '🍷', name: 'פסח' },
+  { from: '2027-05-12', to: '2027-05-12', icon: '🇮🇱', name: 'יום העצמאות' },
+  { from: '2027-05-25', to: '2027-05-25', icon: '🔥', name: 'ל״ג בעומר' },
+  { from: '2027-06-10', to: '2027-06-12', icon: '🌾', name: 'שבועות' },
+  { from: '2027-06-21', to: '2027-06-21', icon: '🏫', name: 'סיום הלימודים בחטיבות ובתיכונים', edge: true },
+  { from: '2027-07-01', to: '2027-07-01', icon: '☀️', name: 'סיום הלימודים ביסודי ובגנים', edge: true },
+]
+const DOW = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
+const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
+function gem(n) {
+  let s = ''
+  for (const [v, c] of [[400, 'ת'], [300, 'ש'], [200, 'ר'], [100, 'ק']]) while (n >= v) { s += c; n -= v }
+  if (n === 15) { s += 'טו'; n = 0 } else if (n === 16) { s += 'טז'; n = 0 }
+  for (const [v, c] of [[90, 'צ'], [80, 'פ'], [70, 'ע'], [60, 'ס'], [50, 'נ'], [40, 'מ'], [30, 'ל'], [20, 'כ'], [10, 'י'], [9, 'ט'], [8, 'ח'], [7, 'ז'], [6, 'ו'], [5, 'ה'], [4, 'ד'], [3, 'ג'], [2, 'ב'], [1, 'א']]) while (n >= v) { s += c; n -= v }
+  return s.length === 1 ? s + '׳' : s.slice(0, -1) + '״' + s.slice(-1)
+}
+const hf = new Intl.DateTimeFormat('he-u-ca-hebrew', { day: 'numeric', month: 'long', year: 'numeric' })
+function heb(d) {
+  const p = Object.fromEntries(hf.formatToParts(d).map(x => [x.type, x.value]))
+  return { day: gem(+p.day), month: p.month, year: gem(+p.year % 1000), full: `${gem(+p.day)} ב${p.month} ${gem(+p.year % 1000)}` }
+}
+const vacOf = s => VAC.find(v => s >= v.from && s <= v.to)
+const today = new Date(); today.setHours(0, 0, 0, 0)
+let cur = new Date(today.getFullYear(), today.getMonth(), 1)
+
+function renderToday() {
+  const h = heb(today), s = iso(today), v = vacOf(s)
+  const nxt = VAC.filter(x => !x.edge && x.from > s)[0]
+  const days = nxt ? Math.round((parse(nxt.from) - today) / 864e5) : null
+  document.getElementById('today').innerHTML = `<div class="big">${today.getDate()}</div>
+    <div><h1>יום ${['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][today.getDay()]}, ${today.getDate()} ב${MONTHS[today.getMonth()]} ${today.getFullYear()}</h1><div class="heb">${h.full}</div></div>
+    <div class="st ${v && !v.edge ? 'vac' : ''}">${v && !v.edge ? `${v.icon} חופשת ${v.name} – אין לימודים` : v ? `${v.icon} ${v.name}` : nxt ? `${nxt.icon} עוד ${days} ימים: ${nxt.name}` : '📚 יום לימודים'}</div>`
+}
+function renderMonth() {
+  const y = cur.getFullYear(), m = cur.getMonth()
+  const first = new Date(y, m, 1), last = new Date(y, m + 1, 0)
+  const h1 = heb(first), h2 = heb(last)
+  document.getElementById('title').innerHTML = `${MONTHS[m]} ${y}<small>${h1.month === h2.month ? h1.month : h1.month + ' – ' + h2.month} ${h2.year}</small>`
+  let html = DOW.map(d => `<div class="dow">${d}</div>`).join('')
+  const start = new Date(first); start.setDate(1 - first.getDay())
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i)
+    if (i >= 35 && d.getMonth() !== m) break
+    const s = iso(d), v = vacOf(s), h = heb(d)
+    const showName = v && (s === v.from || d.getDay() === 0 || d.getDate() === 1)
+    html += `<div class="d ${d.getMonth() !== m ? 'out' : ''} ${d.getDay() === 6 ? 'sat' : ''} ${v ? (v.edge ? 'edge' : 'vac') : ''} ${s === iso(today) ? 'now' : ''}">
+      <span class="g">${d.getDate()}</span><span class="h">${h.day} ${h.day === 'א׳' || d.getDate() === 1 ? h.month : ''}</span>${showName ? `<span class="ev">${v.icon} ${v.name}</span>` : ''}</div>`
+  }
+  document.getElementById('grid').innerHTML = html
+}
+function renderList() {
+  const s = iso(today)
+  document.getElementById('list').innerHTML = VAC.map((v, i) => {
+    const a = parse(v.from), b = parse(v.to), n = Math.round((b - a) / 864e5) + 1
+    const when = v.from === v.to ? `${a.getDate()}.${a.getMonth() + 1}` : `${a.getDate()}.${a.getMonth() + 1} – ${b.getDate()}.${b.getMonth() + 1}`
+    return `<div class="vi ${v.to < s ? 'past' : ''} ${s >= v.from && s <= v.to ? 'cur' : ''}" data-i="${i}"><span>${v.icon}</span><div><b>${v.name}</b><small>${when} · ${heb(a).day} ב${heb(a).month}</small></div>${v.edge ? '' : `<em>${n} ${n === 1 ? 'יום' : 'ימים'}</em>`}</div>`
+  }).join('')
+  document.querySelectorAll('.vi').forEach(el => el.onclick = () => { const a = parse(VAC[+el.dataset.i].from); cur = new Date(a.getFullYear(), a.getMonth(), 1); renderMonth() })
+}
+document.getElementById('prev').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() - 1, 1); renderMonth() }
+document.getElementById('next').onclick = () => { cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1); renderMonth() }
+document.getElementById('tod').onclick = () => { cur = new Date(today.getFullYear(), today.getMonth(), 1); renderMonth() }
+let sx = null
+document.addEventListener('touchstart', e => { sx = e.touches[0].clientX }, { passive: true })
+document.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 70) { cur = new Date(cur.getFullYear(), cur.getMonth() + (dx > 0 ? 1 : -1), 1); renderMonth() } sx = null })
+document.addEventListener('contextmenu', e => e.preventDefault())
+renderToday(); renderMonth(); renderList()
+setInterval(() => { const t = new Date(); t.setHours(0, 0, 0, 0); if (t.getTime() !== today.getTime()) location.reload() }, 60000)
+</script>
+</body>
+</html>
