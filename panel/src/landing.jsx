@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { FloatingWidgets, InfoPage, WA_URL } from './widgets.jsx'
+import { sb } from './supabase.js'
 
 const WA = WA_URL
 const PHONE = '054-9985605'
@@ -102,6 +103,25 @@ function Check({ v }) {
   return <span className="ck part">{v}</span>
 }
 
+// number that counts up when it scrolls into view
+function Count({ to, plus = true }) {
+  const [n, setN] = useState(0)
+  const ref = React.useRef(null)
+  useEffect(() => {
+    if (!to) return
+    let raf, start
+    const run = () => {
+      const step = t => { start ??= t; const p = Math.min(1, (t - start) / 1200); setN(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) raf = requestAnimationFrame(step) }
+      raf = requestAnimationFrame(step)
+    }
+    if (!('IntersectionObserver' in window) || document.documentElement.classList.contains('a11y-nomotion')) { setN(to); return }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); run() } })
+    ref.current && io.observe(ref.current)
+    return () => { io.disconnect(); cancelAnimationFrame(raf) }
+  }, [to])
+  return <b ref={ref}>{n.toLocaleString('en-US')}{plus ? '+' : ''}</b>
+}
+
 function TabletMock({ style = 'solid' }) {
   const tiles = [['🔢', 'מתמטיקה', '#5ab9e9'], ['📖', 'קריאה', '#d85984'], ['🤖', 'תכנות', '#8eb946'], ['🌍', 'גאוגרפיה', '#f2b945'], ['🔬', 'מדעים', '#7a6ee0'], ['🎨', 'יצירה', '#ef8a5b'], ['🧩', 'חשיבה', '#3fb59a'], ['🔤', 'אנגלית', '#5ab9e9']]
   return (
@@ -126,6 +146,9 @@ export default function Landing({ loginForm }) {
   const [f, setF] = useState({ name: '', org: '', count: '', note: '' })
   const cur = CATS.find(c => c.id === cat)
   const total = CATS.reduce((n, c) => n + c.items.length, 0)
+  // live numbers from the system (fallback until loaded)
+  const [st, setSt] = useState({ links: 1000, apps: 6, schools: 45 })
+  useEffect(() => { sb.rpc('public_stats').then(({ data }) => data && setSt(data)) }, [])
 
   useEffect(() => {
     const els = document.querySelectorAll('.reveal')
@@ -170,10 +193,10 @@ export default function Landing({ loginForm }) {
       </section>
 
       <section className="l-stats">
-        <div><b>1,000+</b>קישורים לימודיים</div>
-        <div><b>120+</b>בתי ספר וקבוצות</div>
-        <div><b>{total}+</b>יכולות ניהול</div>
-        <div><b>24/7</b>שליטה מרחוק</div>
+        <div><Count to={st.links} />קישורים לימודיים</div>
+        <div><Count to={st.apps} />אפליקציות לימודיות</div>
+        <div><Count to={st.schools} />בתי ספר פעילים</div>
+        <div><Count to={total} />יכולות ניהול</div>
       </section>
 
       <section id="features" className="l-sec reveal">

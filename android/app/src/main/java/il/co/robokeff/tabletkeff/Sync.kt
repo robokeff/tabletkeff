@@ -120,6 +120,7 @@ object Sync {
         val settings = profile.optJSONObject("settings") ?: JSONObject()
         Policy.setScreenTimeout(ctx, settings.optInt("screen_timeout_sec", 0))
         Policy.applyDeviceSettings(ctx, settings)
+        runCatching { Filter.apply(ctx, profile) }
 
         // apps: install missing or outdated, remove ones that left the profile
         val wanted = mutableSetOf<String>()

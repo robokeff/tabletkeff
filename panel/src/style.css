@@ -563,3 +563,11 @@ html.a11y-nomotion .reveal { opacity: 1; transform: none; }
   .cmp th, .cmp td { padding: 10px; font-size: 14px; }
 }
 @media (max-width: 900px) { .fcard { padding: 16px 18px; } .fcard .ficon { font-size: 26px; } .fcard h3 { margin: 6px 0 4px; } }
+.cf-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.cf-opt { display: flex; flex-direction: column; gap: 3px; border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.cf-opt input { display: none; }
+.cf-opt.on { border-color: var(--green); background: #f6fbf1; }
+.cf-opt .muted { font-size: 13px; }
+.cf-field { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+.cf-field textarea { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 10px; padding: 8px; font: inherit; font-size: 15px; }
+@media (max-width: 900px) { .cf-opts { grid-template-columns: 1fr; } }

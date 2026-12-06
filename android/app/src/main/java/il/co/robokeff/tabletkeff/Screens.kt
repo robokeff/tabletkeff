@@ -82,6 +82,13 @@ class WebActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val host = req.url.host?.removePrefix("www.") ?: return true
                 if (req.url.scheme !in listOf("http", "https")) return true
+                val profile = Prefs.lastSync?.optJSONObject("profile")
+                Filter.blockReason(req.url, profile)?.let { why ->
+                    Toast.makeText(this@WebActivity, why, Toast.LENGTH_SHORT).show()
+                    if (!view.canGoBack() || settings?.optBoolean("blocked_go_home", true) != false) finish()
+                    return true
+                }
+                Filter.safeUrl(req.url, profile)?.let { view.loadUrl(it.toString()); return true }
                 if (restrict && allowed.none { host == it || host.endsWith(".$it") }) {
                     Toast.makeText(this@WebActivity, tr("האתר הזה חסום"), Toast.LENGTH_SHORT).show()
                     // unapproved site: back to the home screen (unless the profile says only block)
@@ -111,7 +118,10 @@ class WebActivity : Activity() {
         col.addView(bar)
         col.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(col)
-        web.loadUrl(url)
+        val first = Uri.parse(url)
+        val prof = Prefs.lastSync?.optJSONObject("profile")
+        Filter.blockReason(first, prof)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show(); finish(); return }
+        web.loadUrl((Filter.safeUrl(first, prof) ?: first).toString())
     }
 
     override fun onResume() {

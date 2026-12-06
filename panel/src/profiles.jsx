@@ -415,6 +415,7 @@ function SettingsTab({ draft, set }) {
         <Switch on={s.block_installs !== false} onChange={v => set(['settings', 'block_installs'], v)} /></Row>
       <Row title="אתר לא מאושר מחזיר למסך הבית" desc="כשמנסים להיכנס לאתר שלא ברשימה, הדפדפן נסגר וחוזרים למסך הבית">
         <Switch on={s.blocked_go_home !== false} onChange={v => set(['settings', 'blocked_go_home'], v)} /></Row>
+      <ContentFilter s={s} set={set} />
       <Restrictions s={s} set={set} />
       <Row title="חסימת הסרת אפליקציות" desc="אי אפשר להסיר אפליקציות מהטאבלט">
         <Switch on={s.block_uninstall !== false} onChange={v => set(['settings', 'block_uninstall'], v)} /></Row>
@@ -555,6 +556,36 @@ function Screensaver({ s, set, toast }) {
             }} /></label></div>
         </>}
       </div>
+    </div>
+  )
+}
+
+const SOCIAL = [['f', 'פייסבוק ומסנג׳ר'], ['i', 'אינסטגרם ו-Threads'], ['t', 'טיקטוק'], ['s', 'סנאפצ׳אט'], ['x', 'X (טוויטר)'], ['w', 'וואטסאפ'], ['tg', 'טלגרם'], ['d', 'דיסקורד'], ['r', 'רדיט'], ['p', 'פינטרסט'], ['l', 'לינקדאין'], ['tw', 'Twitch ו-Kick'], ['rb', 'רובלוקס'], ['o', 'צ׳אטים אקראיים (Omegle וכו׳)']]
+const listStr = a => (a || []).join(', ')
+const strList = v => v.split(/[,\n]/).map(x => x.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')).filter(Boolean)
+function ContentFilter({ s, set }) {
+  const lvl = s.content_filter || 'family'
+  const social = s.block_social !== false
+  return (
+    <div className="setrow cfilter" style={{ alignItems: 'stretch', flexDirection: 'column', gap: 10 }}>
+      <div><b>🧒 סינון תוכן לילדים</b><div className="muted">חוסם תוכן למבוגרים בכל הטאבלט – בדפדפן ובכל האפליקציות – גם אם הילדים מחפשים בגוגל או ביוטיוב.</div></div>
+      <div className="cf-opts">
+        {[['family', '👨‍👩‍👧 משפחתי (מומלץ)', 'חוסם תוכן למבוגרים, הימורים, אתרי עקיפה ו-VPN. גוגל ובינג בחיפוש בטוח, יוטיוב במצב מוגבל.'],
+          ['adult', '🔞 תוכן למבוגרים בלבד', 'חוסם רק תוכן למבוגרים. חיפוש בטוח בגוגל.'],
+          ['off', '⚪ כבוי', 'בלי סינון (לא מומלץ לילדים).']].map(([v, t, d]) => (
+          <label key={v} className={`cf-opt ${lvl === v ? 'on' : ''}`}><input type="radio" name="cf" checked={lvl === v} onChange={() => set(['settings', 'content_filter'], v)} />
+            <b>{t}</b><span className="muted">{d}</span></label>))}
+      </div>
+      <div className="row" style={{ width: '100%' }}><div style={{ flex: 1, minWidth: 0 }}><b>🚫 חסימת רשתות חברתיות</b>
+        <div className="muted">האתרים נחסמים בדפדפן והאפליקציות מוסתרות מהטאבלט. אתר או אפליקציה שהוספתם בעצמכם לפרופיל לא ייחסמו.</div></div>
+        <Switch on={social} onChange={v => set(['settings', 'block_social'], v)} /></div>
+      {social && <div className="tags" style={{ gap: 6 }}>{SOCIAL.map(([k, t]) => <span key={k}>🚫 {t}</span>)}</div>}
+      <label className="cf-field"><b>אתרים נוספים לחסימה</b><span className="muted">מופרדים בפסיק, למשל: youtube.com, games.com</span>
+        <textarea dir="ltr" rows="2" defaultValue={listStr(s.blocked_domains)} onBlur={e => set(['settings', 'blocked_domains'], strList(e.target.value))} /></label>
+      <label className="cf-field"><b>מילים חסומות בכתובת או בחיפוש</b><span className="muted">אם המילה מופיעה בכתובת, הדף נחסם</span>
+        <textarea rows="2" defaultValue={listStr(s.blocked_words)} onBlur={e => set(['settings', 'blocked_words'], e.target.value.split(/[,\n]/).map(x => x.trim().toLowerCase()).filter(Boolean))} /></label>
+      <label className="cf-field"><b>אפליקציות נוספות להסתרה</b><span className="muted">שם חבילה, למשל com.google.android.youtube</span>
+        <textarea dir="ltr" rows="2" defaultValue={listStr(s.blocked_apps)} onBlur={e => set(['settings', 'blocked_apps'], e.target.value.split(/[,\n\s]/).map(x => x.trim()).filter(Boolean))} /></label>
     </div>
   )
 }

@@ -81,6 +81,9 @@ object Prefs {
     var ssUrls: String
         get() = sp.getString("ss_urls", "") ?: ""
         set(v) = sp.edit().putString("ss_urls", v).apply()
+    var dnsHost: String
+        get() = sp.getString("dns_host", "") ?: ""
+        set(v) = sp.edit().putString("dns_host", v).apply()
     var permsDone: Boolean
         get() = sp.getBoolean("perms_done", false)
         set(v) = sp.edit().putBoolean("perms_done", v).apply()
