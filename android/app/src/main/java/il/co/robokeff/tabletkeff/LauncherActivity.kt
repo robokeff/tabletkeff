@@ -197,7 +197,61 @@ class LauncherActivity : Activity() {
         Policy.lockDown(this, false)
         runCatching { stopLockTask() }
         render()
-        startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        adminMenu()
+    }
+
+    /** Admin menu (after the right code): exit options, all apps, Wi-Fi, settings. */
+    private fun adminMenu() {
+        val items = arrayOf(
+            "📱 " + tr("כל האפליקציות במכשיר"),
+            "⚙️ " + tr("הגדרות אנדרואיד"),
+            "📶 " + tr("וויי-פיי"),
+            "🔄 " + tr("רענון עכשיו"),
+            "🛡️ " + tr("הרשאות"),
+            "🔐 " + tr("נעילה חזרה למצב קיוסק"),
+        )
+        AlertDialog.Builder(this)
+            .setTitle("🔓 " + tr("תפריט מנהל – הקיוסק פתוח ל-15 דקות"))
+            .setItems(items) { _, i ->
+                when (i) {
+                    0 -> allApps()
+                    1 -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    2 -> startActivity(Intent(this, WifiActivity::class.java))
+                    3 -> { Sync.now(this); Toast.makeText(this, tr("מתעדכן…"), Toast.LENGTH_SHORT).show() }
+                    4 -> startActivity(Intent(this, PermissionsActivity::class.java))
+                    5 -> relock()
+                }
+            }
+            .setNegativeButton(tr("סגירה"), null)
+            .show()
+    }
+
+    /** Every launchable app on the tablet (admin only). */
+    private fun allApps() {
+        val pm = packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .sortedBy { it.loadLabel(pm).toString().lowercase() }
+        val grid = GridView(this).apply {
+            numColumns = GridView.AUTO_FIT; columnWidth = dp(110); verticalSpacing = dp(10); horizontalSpacing = dp(6)
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH; setPadding(dp(10), dp(10), dp(10), dp(10))
+            adapter = object : BaseAdapter() {
+                override fun getCount() = apps.size
+                override fun getItem(p: Int) = apps[p]
+                override fun getItemId(p: Int) = p.toLong()
+                override fun getView(p: Int, c: View?, parent: ViewGroup?): View = LinearLayout(this@LauncherActivity).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(4), dp(6), dp(4), dp(6))
+                    addView(ImageView(context).apply { setImageDrawable(apps[p].loadIcon(pm)) }, LinearLayout.LayoutParams(dp(52), dp(52)))
+                    addView(TextView(context).apply { text = apps[p].loadLabel(pm); textSize = 13f; gravity = Gravity.CENTER; maxLines = 2; setTextColor(Brand.NAVY) })
+                }
+            }
+        }
+        val dlg = AlertDialog.Builder(this).setTitle("📱 " + tr("כל האפליקציות במכשיר") + " (${apps.size})").setView(grid).setNegativeButton(tr("סגירה"), null).create()
+        grid.setOnItemClickListener { _, _, p, _ ->
+            dlg.dismiss()
+            runCatching { startActivity(pm.getLaunchIntentForPackage(apps[p].activityInfo.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        dlg.show()
     }
 
     private fun relock() {
@@ -224,9 +278,15 @@ class LauncherActivity : Activity() {
 
     private fun onLogoTap() {
         singlePending?.let { mainHandler.removeCallbacks(it) }
+        if (Prefs.adminMode) { adminMenu(); return }
         val now = System.currentTimeMillis()
         if (now - firstTap > 3000) { firstTap = now; logoTaps = 0 }
         if (++logoTaps < 5) return
+        askCode()
+    }
+
+    /** Admin code dialog (5 taps on the logo, or the ⚙ button). */
+    private fun askCode() {
         logoTaps = 0
         val code = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
             ?.optString("exit_code")?.takeIf { it.isNotBlank() } ?: "1234"
@@ -310,6 +370,14 @@ class LauncherActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@LauncherActivity, WifiActivity::class.java)) }
         }
         header.addView(wifiBtn)
+        // admin entry: a small gear (protected by the admin code)
+        header.addView(TextView(this).apply {
+            text = "⚙"; textSize = 22f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER
+            alpha = 0.55f
+            contentDescription = tr("תפריט מנהל")
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            setOnClickListener { if (Prefs.adminMode) adminMenu() else askCode() }
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         col.addView(header, LinearLayout.LayoutParams(-1, -2))
 
         // admin bar
@@ -320,6 +388,8 @@ class LauncherActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             addView(TextView(context).apply { text = tr("מצב מנהל: הקיוסק פתוח  "); textSize = 16f; setTextColor(Brand.NAVY) })
             addView(Button(context).apply { text = tr("נעל חזרה"); setOnClickListener { relock() } })
+            addView(Button(context).apply { text = tr("כל האפליקציות"); setOnClickListener { allApps() } })
+            addView(Button(context).apply { text = tr("תפריט"); setOnClickListener { adminMenu() } })
             addView(Button(context).apply {
                 text = "הרשאות"
                 setOnClickListener { startActivity(Intent(this@LauncherActivity, PermissionsActivity::class.java)) }
