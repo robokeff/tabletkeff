@@ -469,8 +469,12 @@ function SettingsTab({ draft, set }) {
         <div className="row" style={{ gap: 6 }}>
           {(s.nav_bar !== false) && <select value={s.nav_bar_pos || 'left'} onChange={e => set(['settings', 'nav_bar_pos'], e.target.value)}><option value="left">שמאל</option><option value="center">מרכז</option><option value="right">ימין</option></select>}
           <Switch on={s.nav_bar !== false} onChange={v => set(['settings', 'nav_bar'], v)} /></div></Row>
-      <Row title="אפליקציות פתוחות (החלפה וסגירה)" desc="החלקה מלמטה או ▦ מציגה את האפליקציות הפתוחות – אפשר לעבור ביניהן ולסגור אחת-אחת או את כולן">
+      <Row title="אפליקציות פתוחות (החלפה וסגירה)" desc="הכפתור ▦ מציג את האפליקציות הפתוחות – אפשר לעבור ביניהן ולסגור אחת-אחת או את כולן">
         <Switch on={s.allow_recents !== false} onChange={v => set(['settings', 'allow_recents'], v)} /></Row>
+      <Row title="הסתרת אפליקציות מובנות" desc="כרום, יוטיוב, מצלמה, קבצים, אנשי קשר, תמונות, ג'ימייל ועוד – מוסתרות מהטאבלט, אלא אם הוספתם אותן לפרופיל">
+        <Switch on={s.hide_system_apps !== false} onChange={v => set(['settings', 'hide_system_apps'], v)} /></Row>
+      <Row title="סרגל המשימות של אנדרואיד" desc="הסרגל התחתון של אנדרואיד (אפליקציות, הגדרות, כל האפליקציות). מומלץ כבוי – התלמידים משתמשים בכפתורים הצפים">
+        <Switch on={s.system_recents === true} onChange={v => set(['settings', 'system_recents'], v)} /></Row>
       <Row title="כיבוי מסך מחוץ לשעות הפעילות" desc="כשהטאבלט נסגר לפי לוח הזמנים, המסך נכבה וחוסך סוללה">
         <Switch on={s.sleep_when_closed !== false} onChange={v => set(['settings', 'sleep_when_closed'], v)} /></Row>
       <Row title="חסימת התקנות" desc="אי אפשר להתקין אפליקציות בטאבלט, גם לא מחנות Play. Tabletkeff עדיין מתקין את מה שבפרופיל.">

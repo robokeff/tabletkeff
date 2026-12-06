@@ -57,8 +57,9 @@ object Policy {
             d.addPersistentPreferredActivity(a, f, ComponentName(ctx, LauncherActivity::class.java))
         }
         runCatching {
-            // "open apps" (recents) lets students switch and swipe apps closed; can be turned off in the profile
-            val recents = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("allow_recents", true) != false
+            // the system overview also brings up Android's taskbar (Chrome, Settings, all apps…), so it is off
+            // unless the profile asks for it; our own ▦ list in the floating buttons replaces it
+            val recents = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("system_recents", false) == true
             d.setLockTaskFeatures(
                 a,
                 DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
@@ -90,7 +91,7 @@ object Policy {
     fun applyDeviceSettings(ctx: Context, s: org.json.JSONObject) {
         runCatching {
             if (isOwner(ctx)) dpm(ctx).setLockTaskFeatures(admin(ctx), DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
-                (if (s.optBoolean("allow_recents", true)) DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW else 0))
+                (if (s.optBoolean("system_recents", false)) DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW else 0))
         }
         if (!isOwner(ctx)) return
         val d = dpm(ctx); val a = admin(ctx)

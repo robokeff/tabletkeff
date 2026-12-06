@@ -21,10 +21,14 @@ import android.widget.Toast
 object NavBar {
     private var view: View? = null
     private var lastPkg: String? = null
+    private var list: View? = null
+    /** apps opened from the kiosk since boot, newest first (our own list: the system one also shows Android's taskbar) */
+    private val opened = LinkedHashSet<String>()
 
     fun onWindow(svc: AccessibilityService, pkg: String?, cls: String?) {
         if (pkg == null || pkg.contains("inputmethod") || pkg.contains("keyboard") || pkg == "com.android.systemui") return
         lastPkg = pkg
+        if (pkg != svc.packageName && pkg != "android" && !pkg.contains("launcher") && svc.packageManager.getLaunchIntentForPackage(pkg) != null) { opened.remove(pkg); opened.add(pkg) }
         val settings = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
         val enabled = settings?.optBoolean("nav_bar", true) != false
         // not on our home screen; yes on other apps and on our browser screen
@@ -50,7 +54,8 @@ object NavBar {
             addView(btn(svc, "◀", tr("חזרה")) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) })
             addView(btn(svc, "⌂", tr("דף הבית")) { goHome(svc) })
             addView(btn(svc, "▦", tr("אפליקציות פתוחות")) {
-                if (!svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)) Toast.makeText(svc, tr("לא זמין בפרופיל הזה"), Toast.LENGTH_SHORT).show()
+                val allow = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("allow_recents", true) != false
+                if (!allow) Toast.makeText(svc, tr("לא זמין בפרופיל הזה"), Toast.LENGTH_SHORT).show() else toggleList(svc)
             })
             addView(btn(svc, "✕", tr("סגירת כל האפליקציות")) { closeAll(svc) })
         }
@@ -65,7 +70,62 @@ object NavBar {
 
     fun hide(svc: AccessibilityService) {
         view?.let { runCatching { svc.getSystemService(WindowManager::class.java).removeView(it) } }
-        view = null
+        view = null; closeList(svc)
+    }
+
+    private fun closeList(svc: android.content.Context) {
+        list?.let { runCatching { svc.getSystemService(WindowManager::class.java).removeView(it) } }
+        list = null
+    }
+
+    /** Card with the open apps: tap to switch, ✕ to close one, or close all. */
+    private fun toggleList(svc: AccessibilityService) {
+        if (list != null) { closeList(svc); return }
+        val pm = svc.packageManager
+        val apps = opened.reversed().filter { runCatching { pm.getApplicationInfo(it, 0) }.isSuccess }
+        val card = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(0xF21E2B3E.toInt()); cornerRadius = dp(svc, 18).toFloat() }
+            setPadding(dp(svc, 12), dp(svc, 10), dp(svc, 12), dp(svc, 10))
+            addView(TextView(svc).apply { text = tr("אפליקציות פתוחות"); textSize = 17f; setTextColor(Color.WHITE); setPadding(0, 0, 0, dp(svc, 6)) })
+            if (apps.isEmpty()) addView(TextView(svc).apply { text = tr("אין אפליקציות פתוחות"); setTextColor(0xFFB8C4D6.toInt()); textSize = 15f })
+            for (pkg in apps.take(8)) addView(LinearLayout(svc).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(svc, 4), 0, dp(svc, 4))
+                val icon = android.widget.ImageView(svc).apply { runCatching { setImageDrawable(pm.getApplicationIcon(pkg)) } }
+                addView(icon, LinearLayout.LayoutParams(dp(svc, 36), dp(svc, 36)))
+                addView(TextView(svc).apply {
+                    text = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)) }.getOrDefault(pkg)
+                    textSize = 16f; setTextColor(Color.WHITE); setPadding(dp(svc, 10), 0, dp(svc, 10), 0); maxLines = 1
+                    setOnClickListener { closeList(svc); runCatching { svc.startActivity(pm.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                }, LinearLayout.LayoutParams(dp(svc, 190), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(btn(svc, "✕", tr("סגירה")) { closeList(svc); closeOne(svc, pkg) })
+            })
+            addView(LinearLayout(svc).apply {
+                orientation = LinearLayout.HORIZONTAL
+                if (apps.isNotEmpty()) addView(btn(svc, "✕ " + tr("סגירת הכול"), tr("סגירת כל האפליקציות")) { closeList(svc); closeAll(svc) }.apply { textSize = 15f })
+                addView(btn(svc, tr("ביטול"), tr("ביטול")) { closeList(svc) }.apply { textSize = 15f })
+            })
+        }
+        val pos = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("nav_bar_pos", "left") ?: "left"
+        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.BOTTOM or (if (pos == "right") Gravity.RIGHT else if (pos == "center") Gravity.CENTER_HORIZONTAL else Gravity.LEFT)
+            x = dp(svc, 12); y = dp(svc, 120)
+        }
+        runCatching { svc.getSystemService(WindowManager::class.java).addView(card, lp); list = card }
+    }
+
+    /** Close one app: if it is on screen go home first, then free its memory. */
+    private fun closeOne(svc: AccessibilityService, pkg: String) {
+        val front = lastPkg == pkg
+        if (front) goHome(svc)
+        mainHandler.postDelayed({
+            runCatching { svc.getSystemService(ActivityManager::class.java).killBackgroundProcesses(pkg) }
+            opened.remove(pkg)
+            Toast.makeText(svc, tr("האפליקציה נסגרה"), Toast.LENGTH_SHORT).show()
+        }, if (front) 700 else 0)
     }
 
     fun goHome(svc: android.content.Context) {
@@ -79,7 +139,8 @@ object NavBar {
             val am = ctx.getSystemService(ActivityManager::class.java)
             val pk = mutableListOf("com.android.chrome", "com.google.android.youtube")
             Prefs.lastSync?.optJSONObject("profile")?.optJSONArray("apps")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("package")?.let { pk += it } }
-            pk.distinct().forEach { runCatching { am.killBackgroundProcesses(it) } }
+            (pk + opened).distinct().forEach { runCatching { am.killBackgroundProcesses(it) } }
+            opened.clear()
             // our own browser screens
             runCatching { am.appTasks.forEach { t -> if (t.taskInfo.baseActivity?.className?.endsWith("LauncherActivity") != true) t.finishAndRemoveTask() } }
             Toast.makeText(ctx, tr("כל האפליקציות נסגרו"), Toast.LENGTH_SHORT).show()

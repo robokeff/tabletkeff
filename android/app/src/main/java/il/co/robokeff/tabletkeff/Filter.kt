@@ -23,6 +23,17 @@ object Filter {
         "omegle.com", "ome.tv", "chatroulette.com", "twitch.tv", "kick.com", "roblox.com",
         "wechat.com", "weibo.com", "quora.com", "ask.fm", "tellonym.me", "yubo.live",
     )
+    /** Built-in apps that show up in Android's taskbar and app list; hidden unless the profile includes them. */
+    val SYSTEM_APPS = listOf(
+        "com.android.chrome", "com.google.android.youtube", "com.google.android.apps.youtube.music", "com.google.android.apps.youtube.kids",
+        "com.google.android.apps.nbu.files", "com.google.android.contacts", "com.android.contacts", "com.google.android.apps.photos",
+        "com.google.android.gm", "com.google.android.apps.maps", "com.google.android.apps.messaging", "com.google.android.dialer",
+        "com.google.android.calendar", "com.google.android.apps.docs", "com.google.android.videos", "com.google.android.apps.tachyon",
+        "com.google.android.googlequicksearchbox", "com.google.android.apps.googleassistant", "com.google.android.keep",
+        "com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera", "com.mediatek.camera", "com.android.gallery3d",
+        "com.android.browser", "com.android.email", "com.android.calendar", "com.android.music", "com.android.soundrecorder",
+        "com.android.deskclock", "com.google.android.deskclock", "com.android.calculator2", "com.google.android.calculator", "com.android.fmradio",
+    )
     val SOCIAL_APPS = listOf(
         "com.facebook.katana", "com.facebook.lite", "com.facebook.orca", "com.facebook.mlite",
         "com.instagram.android", "com.instagram.lite", "com.instagram.barcelona",
@@ -119,6 +130,16 @@ object Filter {
         for (pkg in (SOCIAL_APPS + extraApps).distinct()) runCatching {
             val hide = (blockSocial && pkg in SOCIAL_APPS || pkg in extraApps) && pkg !in wanted
             if (d.isApplicationHidden(a, pkg) != hide) d.setApplicationHidden(a, pkg, hide)
+        }
+        // 2b) built-in apps (Chrome, YouTube, camera, files…): hidden unless in the profile; camera apps found by intent too
+        runCatching {
+            val hideSys = s.optBoolean("hide_system_apps", true)
+            val cams = runCatching { ctx.packageManager.queryIntentActivities(android.content.Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS).map { it.activityInfo.packageName } }.getOrDefault(emptyList())
+            for (pkg in (SYSTEM_APPS + cams).distinct()) runCatching {
+                if (pkg == ctx.packageName || pkg.contains("settings") || pkg == "com.android.vending" || pkg == "com.google.android.gms") return@runCatching
+                val hide = hideSys && pkg !in wanted
+                if (d.isApplicationHidden(a, pkg) != hide) d.setApplicationHidden(a, pkg, hide)
+            }
         }
         // 3) Chrome (if a profile installs it): same rules through managed configuration
         runCatching {
