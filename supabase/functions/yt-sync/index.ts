@@ -78,6 +78,41 @@ Deno.serve(async req => {
   if (!isAdmin) return json({ error: "admins only" }, 403);
   const body = await req.json().catch(() => ({}));
 
+  // 0a) search YouTube → list of videos to choose from (nothing is saved)
+  if (body.search) {
+    const q = String(body.search).slice(0, 120);
+    const html = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&sp=EgIQAQ%253D%253D&hl=he`, { headers: { ...H, Cookie: H.Cookie + "; PREF=f2=8000000" } }).then(r => r.text());
+    const d = initialData(html); const out: any[] = []; const seen = new Set<string>();
+    walk(d, x => {
+      const v = x.videoRenderer;
+      if (v?.videoId && !seen.has(v.videoId) && !locked(v)) {
+        seen.add(v.videoId);
+        out.push({ id: v.videoId, title: txt(v.title), channel: txt(v.ownerText || v.longBylineText), duration: txt(v.lengthText), views: txt(v.shortViewCountText) });
+      }
+    });
+    return json({ ok: true, videos: out.slice(0, 40) });
+  }
+  // 0b) preview a playlist / channel / video link → its videos (nothing is saved)
+  if (body.preview) {
+    const p = parse(body.preview);
+    if (!p) return json({ error: "לא זוהה קישור יוטיוב" }, 400);
+    let r: Ref;
+    if ("handle" in p) { const h = await resolveHandle(p.handle); if (!h) return json({ error: "הערוץ לא נמצא" }, 404); r = { kind: "channel", ref: h.ref }; }
+    else r = p;
+    const vids = await fetchSource(r.kind, r.ref);
+    const title = r.kind === "playlist" ? await playlistTitle(r.ref) : undefined;
+    return json({ ok: true, kind: r.kind, ref: r.ref, title, videos: vids });
+  }
+  // 0c) add chosen videos to a category
+  if (body.addVideos) {
+    const { group_id, videos } = body.addVideos;
+    const { data: have } = await sb.from("videos").select("yt_id").eq("group_id", group_id).range(0, 9999);
+    const known = new Set((have || []).map((x: any) => x.yt_id));
+    const rows = (videos || []).filter((v: any) => v?.id && !known.has(v.id)).map((v: any, i: number) => ({ group_id, yt_id: v.id, title: v.title || null, thumb: thumb(v.id), hidden: false, sort: i }));
+    if (rows.length) { const { error } = await sb.from("videos").insert(rows); if (error) return json({ error: error.message }, 400); }
+    return json({ ok: true, added: rows.length, skipped: (videos || []).length - rows.length });
+  }
+
   // 1) add a new source from a link
   if (body.add) {
     const p = parse(body.add.url || "");

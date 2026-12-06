@@ -163,6 +163,8 @@ export function Videos({ toast }) {
             סרטונים חדשים מערוץ או פלייליסט מוצגים מיד (בלי סימון – מחכים לאישור שלי)</label>
         </div>
 
+        <YtPicker gid={g.id} have={new Set(all.map(v => v.yt_id))} toast={toast} onAdded={load} onPlay={setPlay} />
+
         {gSources.length > 0 && <div className="vsrcs">{gSources.map(s => (
           <div key={s.id} className="vsrc">
             {s.thumb ? <img src={s.thumb} alt="" /> : <span className="noicon">{s.kind === 'channel' ? '📺' : '📃'}</span>}
@@ -210,11 +212,73 @@ export function Videos({ toast }) {
       {play && <div className="modal-bg" onClick={() => setPlay(null)}><div className="vmodal" onClick={e => e.stopPropagation()}>
         <div className="vframe"><iframe src={`https://www.youtube-nocookie.com/embed/${play.yt_id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&hl=he`} allow="autoplay; encrypted-media; fullscreen" allowFullScreen title={play.title} /></div>
         <div className="row" style={{ marginTop: 8 }}><b style={{ flex: 1 }}>{play.title}</b>
-          <button className={`small ${play.hidden ? 'green' : 'ghost'}`} onClick={() => { setHidden(new Set([play.id]), !play.hidden); setPlay({ ...play, hidden: !play.hidden }) }}>{play.hidden ? '👁️ להציג' : '🚫 להסתיר'}</button>
+          {!play.preview && <button className={`small ${play.hidden ? 'green' : 'ghost'}`} onClick={() => { setHidden(new Set([play.id]), !play.hidden); setPlay({ ...play, hidden: !play.hidden }) }}>{play.hidden ? '👁️ להציג' : '🚫 להסתיר'}</button>}
           <button className="ghost small" onClick={() => setPlay(null)}>סגירה</button></div>
       </div></div>}
     </div>
   )
+}
+
+/** Search YouTube or open a playlist / channel link, pick some or all videos, add them to the category. */
+function YtPicker({ gid, have, toast, onAdded, onPlay }) {
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState(null)   // {title, videos}
+  const [pick, setPick] = useState(new Set())
+  const [busy, setBusy] = useState('')
+  const isLink = s => /youtu\.?be|list=|^@|^(PL|UC)[\w-]{10,}/.test(s.trim())
+  async function go() {
+    const s = q.trim(); if (!s) return
+    setBusy(isLink(s) ? 'פותח את הקישור…' : 'מחפש ביוטיוב…'); setPick(new Set())
+    try {
+      const r = await ytSync(isLink(s) ? { preview: s } : { search: s })
+      setRes({ title: r.title || (isLink(s) ? (r.kind === 'channel' ? 'ערוץ' : r.kind === 'playlist' ? 'פלייליסט' : 'סרטון') : `תוצאות עבור "${s}"`), videos: r.videos || [] })
+      if (!r.videos?.length) toast('לא נמצאו סרטונים')
+    } catch (e) { toast(e.message) }
+    setBusy('')
+  }
+  const fresh = (res?.videos || []).filter(v => !have.has(v.id))
+  async function add(list) {
+    if (!list.length) return
+    setBusy(`מוסיף ${list.length} סרטונים…`)
+    try {
+      const r = await ytSync({ addVideos: { group_id: gid, videos: list.map(v => ({ id: v.id, title: v.title })) } })
+      toast(`נוספו ${r.added} סרטונים${r.skipped ? ` · ${r.skipped} כבר היו בקטגוריה` : ''}`)
+      setPick(new Set()); await onAdded()
+    } catch (e) { toast(e.message) }
+    setBusy('')
+  }
+  const toggle = id => { const n = new Set(pick); n.has(id) ? n.delete(id) : n.add(id); setPick(n) }
+  return <div className="playbox ytpick">
+    <b>🔍 חיפוש ביוטיוב או בחירה מתוך פלייליסט</b>
+    <div className="muted" style={{ fontSize: 13 }}>כתבו נושא לחיפוש, או הדביקו קישור לפלייליסט או לערוץ, ובחרו אילו סרטונים להוסיף.</div>
+    <div className="row" style={{ marginTop: 8 }}>
+      <input className="search" placeholder="למשל: שירי אלף בית · או קישור playlist?list=…" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && go()} />
+      <button className="green" disabled={!!busy} onClick={go}>{q.trim() && isLink(q) ? '📃 פתיחה' : '🔍 חיפוש'}</button>
+      {res && <button className="ghost small" onClick={() => { setRes(null); setPick(new Set()) }}>✕</button>}
+    </div>
+    {busy && <div className="note" style={{ marginTop: 8 }}>⏳ {busy}</div>}
+    {res && <>
+      <div className="bulk" style={{ marginTop: 10 }}>
+        <b style={{ flex: 1 }}>{res.title} · {res.videos.length} סרטונים{res.videos.length - fresh.length ? ` (${res.videos.length - fresh.length} כבר בקטגוריה)` : ''}</b>
+        <button className="ghost small" onClick={() => setPick(pick.size === fresh.length ? new Set() : new Set(fresh.map(v => v.id)))}>{pick.size === fresh.length && fresh.length ? 'ביטול סימון' : 'סמן הכול'}</button>
+        <button className="green small" disabled={!pick.size || !!busy} onClick={() => add(fresh.filter(v => pick.has(v.id)))}>➕ הוספת נבחרים ({pick.size})</button>
+        <button className="ghost small" disabled={!fresh.length || !!busy} onClick={() => add(fresh)}>➕ הוספת כולם ({fresh.length})</button>
+      </div>
+      <div className="vgrid">{res.videos.map(v => { const inCat = have.has(v.id); return (
+        <div key={v.id} className={`vcard ${pick.has(v.id) ? 'sel' : ''} ${inCat ? 'hid' : ''}`}>
+          <div className="vthumb" onClick={() => onPlay({ yt_id: v.id, title: v.title, preview: true })}>
+            <img src={`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`} loading="lazy" alt="" />
+            <span className="vplay">▶</span>
+            {v.duration && <span className="vdur">{v.duration}</span>}
+            {inCat && <span className="vhid">✓ כבר בקטגוריה</span>}
+          </div>
+          <div className="vbody" onClick={() => !inCat && toggle(v.id)} style={{ cursor: inCat ? 'default' : 'pointer' }}>
+            <label className="vchk"><input type="checkbox" disabled={inCat} checked={inCat || pick.has(v.id)} readOnly /></label>
+            <span className="vtitle" title={v.title}>{v.title}{v.channel && <small className="muted" style={{ display: 'block' }}>{v.channel}{v.views ? ` · ${v.views}` : ''}</small>}</span>
+          </div>
+        </div>) })}</div>
+    </>}
+  </div>
 }
 
 /** Profile box: show the video channel on the tablet home screen, choose categories. */
