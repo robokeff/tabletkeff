@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { sb, SUPABASE_URL } from './supabase.js'
-import { shortUrl, normUrl } from './profiles.jsx'
+import { shortUrl, normUrl, linkKey } from './profiles.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -190,7 +190,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
   const [edit, setEdit] = useState(null)
   const [page, setPage] = useState(0)
   const PER = 60
-  const usedIn = x => profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package))
+  const usedIn = x => profiles.filter(p => x.kind === 'link' ? p.links.some(l => linkKey(l.url) === linkKey(x.url)) : p.apps.some(a => a.package === x.package))
   const domains = Object.entries(library.filter(x => x.url).reduce((a, x) => { const h = host(x.url); a[h] = (a[h] || 0) + 1; return a }, {})).sort((a, b) => b[1] - a[1])
   const norm = t => (t || '').toLowerCase().replace(/[ךםןףץ]/g, c => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }[c])).replace(/["'״׳.,\-_/]/g, ' ')
   const words = norm(q).split(/\s+/).filter(Boolean)
@@ -223,6 +223,37 @@ export function Library({ library, profiles = [], load, toast, focus }) {
     const ids = items.map(x => x.id); let err = null
     for (let i = 0; i < ids.length; i += 100) { const { error } = await sb.from('library').delete().in('id', ids.slice(i, i + 100)); if (error) err = error }
     setSel(new Set()); toast(err ? `שגיאה: ${err.message}` : `נמחקו ${items.length} · הוסרו גם מהפרופילים`); await load()
+  }
+  const [pub, setPub] = useState(null)   // {ids:Set of profile ids, mode:'home'|'allow'|'remove'}
+  async function publish() {
+    const items = library.filter(x => sel.has(x.id)); const targets = profiles.filter(p => pub.ids.has(p.id))
+    if (!items.length || !targets.length) return
+    let changed = 0
+    for (const p of targets) {
+      let links = [...p.links], apps = [...p.apps]
+      for (const x of items) {
+        if (x.kind === 'link') {
+          const k = linkKey(x.url); links = links.filter(l => linkKey(l.url) !== k)
+          if (pub.mode !== 'remove') links.push({ title: x.title, url: x.url, show: pub.mode === 'home' })
+        } else {
+          const had = apps.some(a => a.package === x.package); apps = apps.filter(a => a.package !== x.package)
+          if (pub.mode !== 'remove') apps.push(had ? p.apps.find(a => a.package === x.package) : { name: x.title, package: x.package, apk_url: x.apk_url || '', version_code: x.version_code || 0, icon_url: x.icon_url || '', source: x.source || (x.apk_url ? 'apk' : 'play') })
+        }
+      }
+      const settings = pub.mode === 'allow' && !p.settings?.restrict_sites ? { ...p.settings, restrict_sites: true } : p.settings
+      const { error } = await sb.from('profiles').update({ links, apps, settings }).eq('id', p.id)
+      if (error) { toast(error.message); continue }
+      changed++
+      // tablets of this profile get the change right away
+      const { data: gs } = await sb.from('groups').select('id').eq('profile_id', p.id)
+      if (gs?.length) {
+        const { data: ds } = await sb.from('devices').select('id').in('group_id', gs.map(g => g.id))
+        if (ds?.length) await sb.rpc('send_command', { p_device_ids: ds.map(d => d.id), p_type: 'refresh' })
+      }
+    }
+    await sb.from('audit_log').insert({ action: 'library_publish', details: { items: items.map(x => x.title), profiles: targets.map(p => p.name), mode: pub.mode } })
+    toast(`${pub.mode === 'remove' ? 'הוסרו' : 'פורסמו'} ${items.length} פריטים ב-${changed} פרופילים`)
+    setPub(null); setSel(new Set()); load()
   }
   async function setDefault(items, v) {
     await sb.from('library').update({ show_default: v }).in('id', items.filter(x => x.kind === 'link').map(x => x.id))
@@ -279,9 +310,31 @@ export function Library({ library, profiles = [], load, toast, focus }) {
         <b>{sel.size} נבחרו</b>
         <button className="ghost" onClick={() => setDefault(library.filter(x => sel.has(x.id)), true)}>ברירת מחדל: מסך הבית</button>
         <button className="ghost" onClick={() => setDefault(library.filter(x => sel.has(x.id)), false)}>ברירת מחדל: מאושר בלבד</button>
+        <button className="green" onClick={() => setPub({ ids: new Set(), mode: 'home' })}>📤 פרסום בפרופילים</button>
         <button className="danger" onClick={() => remove(library.filter(x => sel.has(x.id)))}>🗑 מחיקה</button>
         <button className="ghost" onClick={() => setSel(new Set())}>ביטול בחירה</button>
       </div>}
+
+      {pub && <div className="modal-bg" onClick={() => setPub(null)}><div className="card" style={{ maxWidth: 560, width: '94vw', maxHeight: '86vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>📤 פרסום {sel.size} פריטים בפרופילים</h3>
+        <div className="seg" style={{ marginBottom: 10 }}>{[['home', '🏠 במסך הבית'], ['allow', '🔓 מותר בלבד'], ['remove', '✕ הסרה מהפרופילים']].map(([k, t]) =>
+          <button key={k} className={pub.mode === k ? 'on' : ''} onClick={() => setPub({ ...pub, mode: k })}>{t}</button>)}</div>
+        <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+          <button className="ghost small" onClick={() => setPub({ ...pub, ids: new Set(profiles.map(p => p.id)) })}>סמן הכול</button>
+          <button className="ghost small" onClick={() => setPub({ ...pub, ids: new Set() })}>נקה</button></div>
+        <div className="wchecks" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{profiles.map(p => {
+          const items = library.filter(x => sel.has(x.id))
+          const has = items.filter(x => x.kind === 'link' ? p.links.some(l => linkKey(l.url) === linkKey(x.url)) : p.apps.some(a => a.package === x.package)).length
+          const on = pub.ids.has(p.id)
+          return <label key={p.id} className={`wcheck ${on ? 'on' : ''}`} style={{ justifyContent: 'space-between' }}>
+            <span><input type="checkbox" checked={on} onChange={e => { const n = new Set(pub.ids); e.target.checked ? n.add(p.id) : n.delete(p.id); setPub({ ...pub, ids: n }) }} /> {p.name}</span>
+            <span className="muted" style={{ fontSize: 12 }}>{has ? `${has} מתוך ${items.length} כבר בפרופיל` : 'לא בפרופיל'}</span></label>
+        })}</div>
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className={pub.mode === 'remove' ? 'danger' : 'green'} disabled={!pub.ids.size} onClick={publish}>{pub.mode === 'remove' ? 'הסרה' : 'פרסום'} ב-{pub.ids.size} פרופילים</button>
+          <button className="ghost" onClick={() => setPub(null)}>ביטול</button></div>
+        <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>הטאבלטים של הפרופילים שנבחרו מקבלים את השינוי מיד.</p>
+      </div></div>}
 
       {view === 'cards' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
