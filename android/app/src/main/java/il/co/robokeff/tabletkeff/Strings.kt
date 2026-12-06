@@ -141,7 +141,8 @@ object WifiKeeper {
         sync?.optJSONObject("profile")?.optJSONObject("settings")?.optJSONArray("wifi_networks")?.let { a -> for (i in 0 until a.length()) nets.put(a.get(i)) }
         // networks this tablet already connected to (remembered with their passwords)
         Prefs.wifiSaved.let { a -> for (i in 0 until a.length()) nets.put(a.get(i)) }
-        if (nets.length() == 0) return
+        @Suppress("DEPRECATION")
+        if (nets.length() == 0 && runCatching { ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java).configuredNetworks.isNullOrEmpty() }.getOrDefault(true)) return
         runCatching {
             Policy.addWifiNetworks(ctx, nets)
             val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
@@ -158,7 +159,10 @@ object WifiKeeper {
             }
             runCatching { wm.startScan() }
             val inRange = runCatching { wm.scanResults.sortedByDescending { it.level }.map { it.SSID } }.getOrDefault(emptyList())
-            val order = if (connected) schoolNets else wanted
+            // when offline: also every network Android saved on this tablet (joined before, password stored by Android)
+            @Suppress("DEPRECATION")
+            val androidSaved = runCatching { wm.configuredNetworks?.map { it.SSID.trim('"') } }.getOrNull() ?: emptyList()
+            val order = if (connected) schoolNets else (wanted + androidSaved).distinct()
             val target = order.firstOrNull { it in inRange } ?: (if (!connected && inRange.isEmpty()) order.firstOrNull() else null) ?: return
             if (connected && target == current) return
             val conf = wm.configuredNetworks?.firstOrNull { c -> c.SSID.trim('"') == target } ?: return

@@ -329,7 +329,9 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
                     <td><Battery v={d.battery} charging={d.charging} /></td>
                     <td><span className={`dot ${online(d) ? 'on-line' : 'off-line'}`} />{ago(d.last_seen)}</td>
                     <td>{d.lat ? <a href={`https://maps.google.com/?q=${d.lat},${d.lng}`} target="_blank">מפה 📍</a> : <span className="muted">—</span>}</td>
-                    <td className="muted">{d.ssid || '—'}</td>
+                    <td className="muted" title={(d.info?.wifi_configured || []).map(n => n.ssid).join(', ')}>
+                      {d.info?.wifi_current ? <span className="wcur">{'▂▄▆█'.slice(0, Math.max(1, d.info.wifi_current.level || 1))} {d.info.wifi_current.ssid}</span> : (d.ssid || '—')}
+                      {d.info?.wifi_configured?.length > 0 && <div style={{ fontSize: 11 }}>{d.info.wifi_configured.length} רשתות שמורות</div>}</td>
                     <td className="muted">{d.app_version || '—'}</td>
                     <td className="muted">{new Date(d.enrolled_at).toLocaleDateString('he-IL')}</td>
                   </tr>

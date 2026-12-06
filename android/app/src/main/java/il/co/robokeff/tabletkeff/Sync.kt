@@ -372,6 +372,20 @@ object Telemetry {
     fun details(ctx: Context): JSONObject {
         val j = JSONObject()
         j.put("remote_ready", KioskAccessibilityService.instance != null)
+        // Wi-Fi: current network + every network Android has saved on this tablet
+        runCatching {
+            @Suppress("DEPRECATION")
+            val wm = ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+            @Suppress("DEPRECATION") val info = wm.connectionInfo
+            val cur = info?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" && info.networkId != -1 }
+            if (cur != null) j.put("wifi_current", JSONObject().put("ssid", cur).put("rssi", info.rssi).put("level", android.net.wifi.WifiManager.calculateSignalLevel(info.rssi, 5)).put("mbps", info.linkSpeed))
+            @Suppress("DEPRECATION")
+            val saved = wm.configuredNetworks?.map { it.SSID.trim('"') }?.filter { it.isNotBlank() }?.distinct() ?: emptyList()
+            val withPass = (0 until Prefs.wifiSaved.length()).mapNotNull { Prefs.wifiSaved.optJSONObject(it) }.filter { it.optString("password").isNotEmpty() }.map { it.optString("ssid") }.toSet()
+            j.put("wifi_configured", org.json.JSONArray(saved.map { JSONObject().put("ssid", it).put("has_password", it in withPass) }))
+            val inRange = runCatching { wm.scanResults.sortedByDescending { it.level }.map { it.SSID }.filter { it.isNotBlank() }.distinct().take(15) }.getOrDefault(emptyList())
+            j.put("wifi_in_range", org.json.JSONArray(inRange))
+        }
         runCatching {
             val st = android.os.StatFs(android.os.Environment.getDataDirectory().path)
             j.put("storage_total_gb", st.totalBytes / 1e9).put("storage_free_gb", st.availableBytes / 1e9)

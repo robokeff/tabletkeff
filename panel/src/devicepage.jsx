@@ -207,7 +207,14 @@ function SavedWifi({ d, g, load, toast }) {
   return (
     <div>
       <p className="muted">כשמתחברים לרשת בטאבלט (מכפתור הוויי־פיי), הרשת והסיסמה נשמרות אוטומטית – בטאבלט וגם בקבוצה שלו, כך שכל הטאבלטים בבית הספר יתחברו אליה לבד.</p>
-      <h4>רשתות שהטאבלט התחבר אליהן ({saved.length})</h4>
+      {d.info?.wifi_current && <div className="note"><b>מחובר עכשיו:</b> 📶 {d.info.wifi_current.ssid} · עוצמה {d.info.wifi_current.level}/4 · {d.info.wifi_current.mbps} Mbps</div>}
+      <h4>רשתות ששמורות באנדרואיד בטאבלט ({d.info?.wifi_configured?.length || 0})</h4>
+      <p className="muted" style={{ marginTop: -6 }}>הטאבלט מתחבר אליהן לבד כשהן בטווח. ✅ = הסיסמה ידועה ל-Tabletkeff ונשמרת גם בפאנל.</p>
+      <div className="tags" style={{ gap: 6, marginBottom: 12 }}>{(d.info?.wifi_configured || []).map(n => <span key={n.ssid} className={n.has_password ? 'g' : ''}>{n.has_password ? '✅' : '📶'} {n.ssid}</span>)}
+        {!d.info?.wifi_configured?.length && <span>עוד לא דווח (מתעדכן כל דקה בגרסה החדשה)</span>}</div>
+      {d.info?.wifi_in_range?.length > 0 && <><h4>רשתות בטווח עכשיו</h4>
+        <div className="tags" style={{ gap: 6, marginBottom: 12 }}>{d.info.wifi_in_range.map(s => <span key={s} style={{ background: '#eef2f6', color: '#1e2b3e' }}>{s}</span>)}</div></>}
+      <h4>רשתות עם סיסמה שמורה ב-Tabletkeff ({saved.length})</h4>
       {saved.length ? saved.map((n, i) => <Row key={'s' + i} n={n} k={'s' + i} onDel={() => remove(n.ssid)} />) : <p className="muted">עוד אין.</p>}
       {g?.id && <><h4>רשתות של הקבוצה "{g.name}" ({school.length})</h4>
         {school.length ? school.map((n, i) => <Row key={'g' + i} n={n} k={'g' + i} />) : <p className="muted">עוד אין. אפשר להוסיף בדף הקבוצות.</p>}</>}

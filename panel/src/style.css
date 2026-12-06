@@ -738,3 +738,4 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .hs-prev span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .hs-prev i { background: #fff; border-radius: 30%; display: block; }
 .hs-prev em { color: #fff; font-style: normal; font-weight: 700; white-space: nowrap; }
+.wcur { color: #4d7a1f; font-weight: 600; white-space: nowrap; }
