@@ -683,3 +683,5 @@ html.nocopy img { -webkit-user-drag: none; user-drag: none; pointer-events: auto
 .bpticker span { display: inline-block; padding-inline-start: 100%; animation: tick 14s linear infinite; }
 @keyframes tick { to { transform: translateX(100%); } }
 html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
+.setrow.exitcode { background: #fff8e6; border: 1.5px solid #f2d48a; border-radius: 14px; }
+.setrow.exitcode input { width: 130px; text-align: center; font-size: 22px; letter-spacing: 4px; font-weight: 700; }

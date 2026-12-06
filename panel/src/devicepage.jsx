@@ -84,6 +84,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
                 <GroupOptions groups={groups} profiles={profiles} />
               </select></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
+            {p && <Info icon="🔑" label="קוד יציאה">{p.settings?.exit_code || "1234"}</Info>}
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
             <Info icon="📶" label="וויי-פיי">{d.ssid ? `${d.ssid}${info.wifi_rssi ? ` · ${info.wifi_rssi} dBm` : ''}` : null}</Info>
             <Info icon="📱" label="דגם ומערכת">{[d.manufacturer, d.model].filter(Boolean).join(' ')} · אנדרואיד {d.android_version}</Info>

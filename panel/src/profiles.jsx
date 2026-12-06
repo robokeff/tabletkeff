@@ -507,6 +507,11 @@ function KioskTab({ draft, set, toast }) {
   const targets = [...draft.links.map(l => [l.url, '🔗 ' + l.title]), ...draft.apps.map(a => [a.package, '📱 ' + a.name])]
   return (
     <div className="setlist">
+      <div className="setrow exitcode">
+        <div style={{ flex: 1 }}><b>🔑 קוד יציאה מהקיוסק</b>
+          <div className="muted">בטאבלט: לוחצים על ⚙ (או 5 פעמים על הלוגו) ומקלידים את הקוד. ברירת מחדל אם ריק: 1234.</div></div>
+        <input inputMode="numeric" value={s.exit_code || ''} placeholder="1234" onChange={e => set(['settings', 'exit_code'], e.target.value.replace(/\D/g, '').slice(0, 8))} />
+      </div>
       <TickerBox s={s} set={set} />
       <div className="kmodes">
         <div className={`kmode ${!single ? 'on' : ''}`} onClick={() => set(['settings', 'single_target'], '')}>

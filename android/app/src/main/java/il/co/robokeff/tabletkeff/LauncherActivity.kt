@@ -66,7 +66,7 @@ class LauncherActivity : Activity() {
         override fun run() { checkSaver(); updateWifiBtn(); mainHandler.postDelayed(this, 5_000) }
     }
     private lateinit var dateView: TextView
-    private lateinit var ticker: TextView
+    private lateinit var tickerView: TextView
     private lateinit var weatherView: TextView
     private lateinit var batteryView: TextView
     private lateinit var greetView: TextView
@@ -331,19 +331,19 @@ class LauncherActivity : Activity() {
     // ---- bottom ticker ----
     private var tickerText = ""
     private fun renderTicker(profile: JSONObject?, w: JSONObject?) {
-        if (!::ticker.isInitialized) return
+        if (!::tickerView.isInitialized) return
         val on = w?.optBoolean("ticker", true) != false && profile?.optJSONObject("settings")?.optBoolean("ticker", true) != false
-        if (!on) { ticker.visibility = View.GONE; return }
+        if (!on) { tickerView.visibility = View.GONE; return }
         val custom = profile?.optJSONObject("settings")?.optJSONArray("ticker_lines")
         val lines = if (custom != null && custom.length() > 0) (0 until custom.length()).map { custom.optString(it) }.filter { it.isNotBlank() } else Ticker.lines()
         val key = (custom?.toString() ?: "default") + Lang.code
-        ticker.visibility = View.VISIBLE
+        tickerView.visibility = View.VISIBLE
         if (key != tickerText) {
             tickerText = key
             val t = lines.shuffled().joinToString("        ✦        ")
             // long gap at the start so each round starts from the edge
-            ticker.text = "          $t          "
-            ticker.isSelected = true
+            tickerView.text = "          $t          "
+            tickerView.isSelected = true
         }
     }
 
@@ -498,7 +498,7 @@ class LauncherActivity : Activity() {
         col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         // bottom ticker: running sentences about education, technology, innovation and Israel
-        ticker = TextView(this).apply {
+        tickerView = TextView(this).apply {
             textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             setBackgroundColor(0xE61E2B3E.toInt())
             setPadding(0, dp(10), 0, dp(10))
@@ -506,7 +506,7 @@ class LauncherActivity : Activity() {
             marqueeRepeatLimit = -1; isSelected = true; isFocusable = false
             setHorizontallyScrolling(true)
         }
-        col.addView(ticker, LinearLayout.LayoutParams(-1, -2))
+        col.addView(tickerView, LinearLayout.LayoutParams(-1, -2))
 
         // waiting / info panel
         info = LinearLayout(this).apply {
