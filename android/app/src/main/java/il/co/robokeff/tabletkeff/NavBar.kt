@@ -27,14 +27,14 @@ object NavBar {
 
     fun onWindow(svc: AccessibilityService, pkg: String?, cls: String?) {
         if (pkg == null || pkg.contains("inputmethod") || pkg.contains("keyboard") || pkg == "com.android.systemui") return
+        // dialogs, ads and Google screens on top of an app must not hide the bar: only our home screen does
+        if (pkg == "android" || pkg == "com.google.android.gms" || pkg == "com.android.vending" || pkg.contains("permissioncontroller")) return
         lastPkg = pkg
         if (pkg != svc.packageName && pkg != "android" && !pkg.contains("launcher") && svc.packageManager.getLaunchIntentForPackage(pkg) != null) { opened.remove(pkg); opened.add(pkg) }
         val settings = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
         val enabled = settings?.optBoolean("nav_bar", true) != false
-        // not on our home screen; yes on other apps and on our browser screen
-        // our own screens already have back / home buttons; the bar is for other apps
-        val show = enabled && pkg != svc.packageName && pkg != "com.android.vending" && pkg != "android" && !Prefs.adminMode
-        mainHandler.post { if (show) show(svc, settings?.optString("nav_bar_pos", "left") ?: "left") else hide(svc) }
+        val show = enabled && pkg != svc.packageName && !Prefs.adminMode
+        mainHandler.post { if (show) show(svc, settings?.optString("nav_bar_pos", "bottom") ?: "bottom") else hide(svc) }
     }
 
     private fun btn(svc: AccessibilityService, label: String, desc: String, onClick: () -> Unit) = TextView(svc).apply {
@@ -45,12 +45,17 @@ object NavBar {
     }
     private fun dp(svc: AccessibilityService, v: Int) = (v * svc.resources.displayMetrics.density).toInt()
 
+    private var shownPos: String? = null
     private fun show(svc: AccessibilityService, pos: String) {
-        if (view != null) return
+        if (view != null && shownPos == pos) return
+        if (view != null) hide(svc)
+        shownPos = pos
+        val strip = pos == "bottom"
         val bar = LinearLayout(svc).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            background = GradientDrawable().apply { setColor(0xCC1E2B3E.toInt()); cornerRadius = dp(svc, 26).toFloat() }
+            background = GradientDrawable().apply { setColor(if (strip) 0xF21E2B3E.toInt() else 0xCC1E2B3E.toInt()); cornerRadius = if (strip) 0f else dp(svc, 26).toFloat() }
             setPadding(dp(svc, 6), dp(svc, 2), dp(svc, 6), dp(svc, 2))
+            if (strip) weightSum = 4f
             addView(btn(svc, "◀", tr("חזרה")) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK) })
             addView(btn(svc, "⌂", tr("דף הבית")) { goHome(svc) })
             addView(btn(svc, "▦", tr("אפליקציות פתוחות")) {
@@ -59,18 +64,19 @@ object NavBar {
             })
             addView(btn(svc, "✕", tr("סגירת כל האפליקציות")) { closeAll(svc) })
         }
-        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        if (strip) for (i in 0 until bar.childCount) bar.getChildAt(i).layoutParams = LinearLayout.LayoutParams(0, dp(svc, 46), 1f)
+        val lp = WindowManager.LayoutParams(if (strip) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.BOTTOM or (if (pos == "right") Gravity.RIGHT else if (pos == "center") Gravity.CENTER_HORIZONTAL else Gravity.LEFT)
-            x = dp(svc, 12); y = dp(svc, 56)
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
+            if (strip) { gravity = Gravity.BOTTOM; x = 0; y = 0 }
+            else { gravity = Gravity.BOTTOM or (if (pos == "right") Gravity.RIGHT else if (pos == "center") Gravity.CENTER_HORIZONTAL else Gravity.LEFT); x = dp(svc, 12); y = dp(svc, 56) }
         }
         runCatching { svc.getSystemService(WindowManager::class.java).addView(bar, lp); view = bar }
     }
 
     fun hide(svc: AccessibilityService) {
         view?.let { runCatching { svc.getSystemService(WindowManager::class.java).removeView(it) } }
-        view = null; closeList(svc)
+        view = null; shownPos = null; closeList(svc)
     }
 
     private fun closeList(svc: android.content.Context) {
@@ -107,12 +113,12 @@ object NavBar {
                 addView(btn(svc, tr("ביטול"), tr("ביטול")) { closeList(svc) }.apply { textSize = 15f })
             })
         }
-        val pos = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("nav_bar_pos", "left") ?: "left"
+        val pos = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("nav_bar_pos", "bottom") ?: "bottom"
         val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.BOTTOM or (if (pos == "right") Gravity.RIGHT else if (pos == "center") Gravity.CENTER_HORIZONTAL else Gravity.LEFT)
-            x = dp(svc, 12); y = dp(svc, 120)
+            gravity = Gravity.BOTTOM or (if (pos == "right") Gravity.RIGHT else if (pos == "center" || pos == "bottom") Gravity.CENTER_HORIZONTAL else Gravity.LEFT)
+            x = dp(svc, 12); y = dp(svc, if (pos == "bottom") 54 else 120)
         }
         runCatching { svc.getSystemService(WindowManager::class.java).addView(card, lp); list = card }
     }

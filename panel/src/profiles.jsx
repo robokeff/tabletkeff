@@ -483,7 +483,7 @@ function SettingsTab({ draft, set }) {
         <input dir="ltr" type="email" placeholder="school.tablets@gmail.com" key={s.google_email || ''} defaultValue={s.google_email || ''} onBlur={e => set(['settings', 'google_email'], e.target.value.trim())} style={{ maxWidth: 260 }} /></Row>}
       <Row title="כפתורי ניווט צפים באפליקציות" desc="◀ חזרה · ⌂ דף הבית · ▦ אפליקציות פתוחות · ✕ סגירת הכול – מופיעים כשנכנסים לאפליקציה מהקיוסק">
         <div className="row" style={{ gap: 6 }}>
-          {(s.nav_bar !== false) && <select value={s.nav_bar_pos || 'left'} onChange={e => set(['settings', 'nav_bar_pos'], e.target.value)}><option value="left">שמאל</option><option value="center">מרכז</option><option value="right">ימין</option></select>}
+          {(s.nav_bar !== false) && <select value={s.nav_bar_pos || 'bottom'} onChange={e => set(['settings', 'nav_bar_pos'], e.target.value)}><option value="bottom">פס תחתון קבוע</option><option value="left">כפתור צף משמאל</option><option value="center">כפתור צף במרכז</option><option value="right">כפתור צף מימין</option></select>}
           <Switch on={s.nav_bar !== false} onChange={v => set(['settings', 'nav_bar'], v)} /></div></Row>
       <Row title="אפליקציות פתוחות (החלפה וסגירה)" desc="הכפתור ▦ מציג את האפליקציות הפתוחות – אפשר לעבור ביניהן ולסגור אחת-אחת או את כולן">
         <Switch on={s.allow_recents !== false} onChange={v => set(['settings', 'allow_recents'], v)} /></Row>
