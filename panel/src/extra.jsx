@@ -179,14 +179,15 @@ export function Library({ library, profiles = [], load, toast, focus }) {
   const PER = 60
   const usedIn = x => profiles.filter(p => x.kind === 'link' ? p.links.some(l => l.url === x.url) : p.apps.some(a => a.package === x.package))
   const domains = Object.entries(library.filter(x => x.url).reduce((a, x) => { const h = host(x.url); a[h] = (a[h] || 0) + 1; return a }, {})).sort((a, b) => b[1] - a[1])
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const norm = t => (t || '').toLowerCase().replace(/[ךםןףץ]/g, c => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }[c])).replace(/["'״׳.,\-_/]/g, ' ')
+  const words = norm(q).split(/\s+/).filter(Boolean)
   const dupKey = x => x.kind === 'link' ? 'u:' + normUrl(x.url) : 'p:' + x.package
   const counts = library.reduce((a, x) => { const k = dupKey(x); a[k] = (a[k] || 0) + 1; const t = 't:' + x.kind + x.title.trim(); a[t] = (a[t] || 0) + 1; return a }, {})
   const isDup = x => counts[dupKey(x)] > 1 || counts['t:' + x.kind + x.title.trim()] > 1
   const dupCount = library.filter(isDup).length
   const list = library.filter(x => {
     if (use === 'dups' && !isDup(x)) return false
-    const hay = `${x.title} ${x.url || ''} ${x.package || ''}`.toLowerCase()
+    const hay = norm(`${x.title} ${x.url || ''} ${x.package || ''} ${x.description || ''} ${(x.subjects || []).join(' ')} ${(x.grades || []).join(' ')}`)
     if (words.some(w => !hay.includes(w))) return false
     if (kind !== 'all' && x.kind !== kind) return false
     if (vis !== 'all' && x.kind === 'link' && (vis === 'home') !== !!x.show_default) return false

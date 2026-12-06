@@ -691,3 +691,4 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .glk { gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .glk input[type=time] { width: 120px; }
 .gcode { width: 140px; text-align: center; font-size: 22px; letter-spacing: 4px; font-weight: 700; }
+.note.legend { font-size: 14px; margin: 0 0 10px; }
