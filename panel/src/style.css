@@ -692,3 +692,12 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .glk input[type=time] { width: 120px; }
 .gcode { width: 140px; text-align: center; font-size: 22px; letter-spacing: 4px; font-weight: 700; }
 .note.legend { font-size: 14px; margin: 0 0 10px; }
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.theme { background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 4px; color: var(--navy); cursor: pointer; }
+.theme.on { border-color: var(--green); box-shadow: 0 0 0 3px #8eb94633; }
+.theme:hover { border-color: var(--blue); }
+.th-img { display: block; aspect-ratio: 16/10; border-radius: 9px; background-size: cover; background-position: center; overflow: hidden; position: relative; }
+.th-head { position: absolute; top: 0; inset-inline: 0; height: 18%; }
+.th-tiles { position: absolute; inset: 30% 10% 12%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.th-tiles i { border-radius: 4px; border: 1.5px solid; }
+.theme b { font-size: 13px; text-align: center; }

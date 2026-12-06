@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { sb } from './supabase.js'
+import { sb, SUPABASE_URL } from './supabase.js'
 import { shortUrl, normUrl } from './profiles.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
@@ -164,6 +164,19 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
 }
 
 export function Library({ library, profiles = [], load, toast, focus }) {
+  const [ytBusy, setYtBusy] = useState(false)
+  async function fixYT() {
+    setYtBusy(true)
+    try {
+      const { data: { session } } = await sb.auth.getSession()
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/yt-titles`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: '{}' })
+      const j = await r.json()
+      if (j.error) throw new Error(j.error)
+      toast(`עודכנו ${j.library_updated} שמות ברשימה הלבנה ו-${j.profile_links_updated} קישורים בפרופילים (מתוך ${j.found} קישורי יוטיוב)`)
+      load()
+    } catch (e) { toast('העדכון נכשל: ' + e.message) }
+    setYtBusy(false)
+  }
   const [q, setQ] = useState('')
   useEffect(() => { if (focus?.type === 'library') { const x = library.find(i => i.id === focus.id); if (x) { setQ(x.title); setKind('all'); setUse('all'); setProf('all'); setDom('all') } } }, [focus?.at])
   const [kind, setKind] = useState('all')
@@ -236,6 +249,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
           <div className="spacer" />
           <button className="green" onClick={() => setEdit({ kind: 'link', title: '', url: '', show_default: true })}>+ אתר חדש</button>
           <button className="ghost" onClick={() => setEdit({ kind: 'app', title: '', package: '', apk_url: '' })}>+ אפליקציה</button>
+          <button className="ghost" disabled={ytBusy} title="מושך מיוטיוב את השם המלא של כל סרטון ופלייליסט – ברשימה הלבנה ובכל הפרופילים" onClick={fixYT}>{ytBusy ? '⏳ מעדכן שמות…' : '▶️ שמות מלאים מיוטיוב'}</button>
         </div>
         <input placeholder="🔍 חיפוש לפי שם, כתובת או חבילה (אפשר כמה מילים)" value={q} onChange={e => setQ(e.target.value)}
           style={{ width: '100%', padding: 12, fontSize: 16, marginBottom: 10 }} />

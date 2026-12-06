@@ -13,6 +13,34 @@ const DEF = { name: 'מיתוג חדש', title: 'ברוכים הבאים', heade
   title_size: 24, tile_text_size: 18, icon_size: 64, header_height: 88, logo_height: 72, tile_radius: 24, tile_colors: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'],
   tile_style: 'solid', widgets: { clock: true, date: true, weather: false, greeting: false, battery: true, wifi: true, ticker: true, clock_size: 26 } }
 
+
+// built-in looks: one click sets colors, tile style, sizes and a background picture
+const TB = 'https://robokeff.github.io/tabletkeff/themes/'
+export const THEMES = [
+  { k: 'robokeff', name: 'רובוכיף', header_color: '#FFFFFF', text_color: '#1E2B3E', tile_colors: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'], tile_style: 'solid', tile_radius: 24 },
+  { k: 'sky', name: 'שמיים', header_color: '#5AB9E9', text_color: '#FFFFFF', tile_colors: ['#3FA7E0', '#7C8CF2', '#46C2B8', '#F29E4C'], tile_style: 'white', tile_radius: 28 },
+  { k: 'space', name: 'חלל', header_color: '#0B1330', text_color: '#FFFFFF', tile_colors: ['#6A3FD1', '#2C7BE5', '#D85984', '#14B8A6'], tile_style: 'glass', tile_radius: 22 },
+  { k: 'forest', name: 'יער', header_color: '#4D7A1F', text_color: '#FFFFFF', tile_colors: ['#5C9A35', '#2F855A', '#C27C2C', '#3B82A0'], tile_style: 'solid', tile_radius: 20 },
+  { k: 'sea', name: 'ים', header_color: '#1F78B4', text_color: '#FFFFFF', tile_colors: ['#1F78B4', '#20A4C8', '#F2B945', '#E76F51'], tile_style: 'white', tile_radius: 26 },
+  { k: 'sunset', name: 'שקיעה', header_color: '#FF6F91', text_color: '#FFFFFF', tile_colors: ['#FF8C42', '#FF6F91', '#C44EA0', '#F2B945'], tile_style: 'glass', tile_radius: 24 },
+  { k: 'pastel', name: 'פסטל', header_color: '#FFFFFF', text_color: '#6B4E71', tile_colors: ['#F7A8C4', '#9AD9B6', '#A8C1F7', '#F7D38A'], tile_style: 'solid', tile_radius: 30 },
+  { k: 'night', name: 'לילה', header_color: '#1E2B3E', text_color: '#FFFFFF', tile_colors: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'], tile_style: 'icon', tile_radius: 24 },
+].map(t => ({ ...t, wallpaper_url: TB + t.k + '.jpg', thumb: TB + t.k + '_s.jpg' }))
+export const applyTheme = (f, t) => ({ ...f, header_color: t.header_color, text_color: t.text_color, tile_colors: t.tile_colors, tile_style: t.tile_style, tile_radius: t.tile_radius, wallpaper_url: t.wallpaper_url, theme: t.k })
+
+function ThemePicker({ value, onPick }) {
+  return (
+    <div className="themes">{THEMES.map(t => (
+      <button key={t.k} type="button" className={`theme ${value === t.k ? 'on' : ''}`} onClick={() => onPick(t)} title={t.name}>
+        <span className="th-img" style={{ backgroundImage: `url(${t.thumb})` }}>
+          <span className="th-head" style={{ background: t.header_color }} />
+          <span className="th-tiles">{t.tile_colors.map((c, i) => <i key={i} style={{ background: t.tile_style === 'white' ? '#fff' : t.tile_style === 'glass' ? c + 'B3' : t.tile_style === 'icon' ? 'transparent' : c, borderColor: c }} />)}</span>
+        </span>
+        <b>{t.name}</b>
+      </button>))}</div>
+  )
+}
+
 function ImagePick({ label, value, onChange, toast }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -80,6 +108,9 @@ export function BrandEditor({ brand, onClose, load, toast }) {
         <div className="row"><h2 style={{ margin: 0 }}>{f.id ? 'עריכת מיתוג' : 'מיתוג חדש'}</h2><div className="spacer" /><button className="icon" onClick={onClose}>✕</button></div>
         <div className="beditor">
           <div className="bform">
+            <h3 style={{ marginTop: 0 }}>🎨 עיצובים מוכנים</h3>
+            <p className="muted" style={{ margin: '-6px 0 8px' }}>לחיצה אחת קובעת צבעים, סגנון אריחים ותמונת רקע. הלוגו והכותרת נשארים. אפשר לשנות כל דבר אחר כך.</p>
+            <ThemePicker value={f.theme} onPick={t => setF(applyTheme(f, t))} />
             <div className="field"><label>שם המיתוג (פנימי)</label><input value={f.name} onChange={e => set('name', e.target.value)} /></div>
             <div className="field"><label>הכותרת בראש המסך</label><input value={f.title || ''} onChange={e => set('title', e.target.value)} /></div>
             <div className="row">
@@ -130,6 +161,9 @@ export function Brands({ brands = [], profiles = [], load, toast }) {
           <div className="spacer" />
           <button className="green" onClick={() => setEdit({})}>+ מיתוג חדש</button>
         </div>
+        <h3 style={{ margin: '14px 0 4px' }}>✨ התחלה מעיצוב מוכן</h3>
+        <p className="muted" style={{ margin: '0 0 8px' }}>בוחרים עיצוב, מוסיפים לוגו וכותרת, ושומרים.</p>
+        <ThemePicker onPick={t => setEdit(applyTheme({ ...DEF, name: `מיתוג ${t.name}`, title: 'ברוכים הבאים' }, t))} />
       </div>
       <div className="bgrid">
         {brands.map(b => {
@@ -159,7 +193,7 @@ export function Brands({ brands = [], profiles = [], load, toast }) {
             </div>)
         })}
       </div>
-      {edit && <BrandEditor brand={edit.id ? edit : null} onClose={() => setEdit(null)} load={load} toast={toast} />}
+      {edit && <BrandEditor brand={Object.keys(edit).length ? edit : null} onClose={() => setEdit(null)} load={load} toast={toast} />}
     </>
   )
 }
