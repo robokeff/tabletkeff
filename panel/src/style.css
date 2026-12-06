@@ -752,3 +752,7 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .btnlike { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 12px; font-weight: 700; cursor: pointer; color: #fff; background: var(--green); }
 .ytpick{margin-top:10px}
 .vthumb .vdur{position:absolute;bottom:6px;left:6px;background:rgba(0,0,0,.75);color:#fff;font-size:11px;padding:1px 5px;border-radius:4px}
+.vpreview{position:fixed;inset:0;z-index:200;background:#0b1220;display:flex;flex-direction:column}
+.vpreview-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1e2b3e;color:#fff}
+.vpreview-bar .btn-l{color:#fff}
+.vpreview iframe{flex:1;border:0;width:100%}

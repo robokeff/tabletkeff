@@ -29,6 +29,15 @@ export function Videos({ toast }) {
   const [play, setPlay] = useState(null)
   const [editG, setEditG] = useState(null)
   const [page, setPage] = useState(0)
+  const [preview, setPreview] = useState(false)
+  // phone "back" closes the preview instead of leaving the panel
+  useEffect(() => {
+    if (!preview) return
+    history.pushState({ vpreview: 1 }, '')
+    const onPop = () => setPreview(false)
+    addEventListener('popstate', onPop)
+    return () => { removeEventListener('popstate', onPop); if (history.state?.vpreview) history.back() }
+  }, [preview])
   const PER = 60
 
   async function load() {
@@ -121,7 +130,7 @@ export function Videos({ toast }) {
         <h2 style={{ margin: 0 }}>🎬 ערוץ הסרטונים שלי</h2>
         <span className="muted">{total} סרטונים מוצגים · {groups.length} קטגוריות</span>
         <div className="spacer" />
-        <a className="btn-l" href={VIDEOS_PAGE} target="_blank">👁️ תצוגה כמו בטאבלט ↗</a>
+        <button className="ghost small" onClick={() => setPreview(true)}>👁️ תצוגה כמו בטאבלט</button>
         <button className="ghost small" onClick={() => { navigator.clipboard?.writeText(VIDEOS_PAGE); toast('הקישור הועתק') }}>🔗 העתקת קישור</button>
       </div>
       <p className="muted" style={{ marginTop: 0 }}>רק הסרטונים שאתם מאשרים מופיעים. התלמידים צופים בנגן נקי, בלי המלצות של יוטיוב, בלי תגובות ובלי יציאה ליוטיוב. כדי להציג בטאבלט: בפרופיל → אתרים → "ערוץ הסרטונים".</p>
@@ -209,6 +218,12 @@ export function Videos({ toast }) {
           <button className="ghost small" disabled={(page + 1) * PER >= list.length} onClick={() => setPage(page + 1)}>הבא</button></div>}
       </>}
 
+      {preview && <div className="vpreview">
+        <div className="vpreview-bar"><b>👁️ כך זה נראה בטאבלט</b><div className="spacer" />
+          <a className="ghost small btn-l" href={VIDEOS_PAGE} target="_blank" rel="noopener">פתיחה בחלון חדש ↗</a>
+          <button className="green small" onClick={() => setPreview(false)}>✕ חזרה לפאנל</button></div>
+        <iframe src={`${VIDEOS_PAGE}?app=1`} title="תצוגה מקדימה" allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
+      </div>}
       {play && <div className="modal-bg" onClick={() => setPlay(null)}><div className="vmodal" onClick={e => e.stopPropagation()}>
         <div className="vframe"><iframe src={`https://www.youtube-nocookie.com/embed/${play.yt_id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&hl=he`} allow="autoplay; encrypted-media; fullscreen" allowFullScreen title={play.title} /></div>
         <div className="row" style={{ marginTop: 8 }}><b style={{ flex: 1 }}>{play.title}</b>
