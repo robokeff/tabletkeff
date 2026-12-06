@@ -49,7 +49,7 @@ object Remote {
                     val r = JSONObject(Api.rpc("device_remote", body))
                     val was = active
                     active = r.optBoolean("active")
-                    if (active && !was) { log("remote: session started"); autoEnableA11y(app); setCapture(app, true) }
+                    if (active && !was) { log("remote: session started"); autoEnableA11y(app); setCapture(app, true); poke(app) }
                     if (!active && was) setCapture(app, false)
                     lastQuality = r.optInt("quality", 50).coerceIn(20, 90)
                     r.optJSONArray("events")?.let { evs ->
@@ -57,7 +57,12 @@ object Remote {
                         for (i in 0 until evs.length()) if (evs.optJSONObject(i)?.optString("t") == "open_a11y") openA11y(app)
                         if (svc != null) handle(app, svc, evs)
                     }
-                    Thread.sleep(if (active) 250 else 6_000)
+                    // while the admin is watching the screen stays on
+                    if (active && System.currentTimeMillis() - keptOn > 5_000) {
+                        keptOn = System.currentTimeMillis()
+                        runCatching { @Suppress("DEPRECATION") app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "tk:remote-on").acquire(7_000) }
+                    }
+                    pause(if (active) 250 else 6_000)
                 } catch (t: Throwable) {
                     runCatching { Thread.sleep(if (active) 1_500 else 10_000) }
                 }
@@ -65,6 +70,21 @@ object Remote {
         }.apply { isDaemon = true; name = "tk-remote" }.start()
     }
     @Volatile private var lastQuality = 50
+    private val waiter = Object()
+    @Volatile private var keptOn = 0L
+
+    /** The panel opened a remote session (or sent a tap): turn the screen on and check right away. */
+    fun poke(ctx: Context) {
+        runCatching {
+            val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+            if (!pm.isInteractive) {
+                @Suppress("DEPRECATION")
+                pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "tk:remote").acquire(15_000)
+            }
+        }
+        synchronized(waiter) { waiter.notifyAll() }
+    }
+    private fun pause(ms: Long) = synchronized(waiter) { waiter.wait(ms) }
 
     /** "block screenshots" in the profile also blacks out the remote view: lift it only during the session. */
     private fun setCapture(ctx: Context, on: Boolean) {

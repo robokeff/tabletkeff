@@ -86,6 +86,9 @@ object Sync {
                 .put("p_secret", Prefs.deviceSecret)
                 .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails).put("wifi_learned", learned))))
             if (fails > 0) Prefs.exitFails = (Prefs.exitFails - fails).coerceAtLeast(0)
+            // quick commands (screen on/off, message, ring) right away – before the slower uploads and policies
+            val quick = setOf("message", "buzz", "lock", "wake")
+            resp.optJSONArray("commands")?.let { c -> for (i in 0 until c.length()) c.optJSONObject(i)?.takeIf { it.optString("type") in quick }?.let { runCommand(ctx, it) } }
             // Wi-Fi networks learned on the tablet are now saved on the server (tablet + school)
             if (learned.length() > 0) Prefs.wifiPending = org.json.JSONArray()
             // keep the server copy locally too, so it works even after the app data is cleared
@@ -109,7 +112,7 @@ object Sync {
             intervalSec = resp.optLong("sync_interval_sec", 60).coerceIn(15, 900)
             applyProfile(ctx, resp)
             val cmds = resp.optJSONArray("commands")
-            if (cmds != null) for (i in 0 until cmds.length()) runCommand(ctx, cmds.getJSONObject(i))
+            if (cmds != null) for (i in 0 until cmds.length()) cmds.getJSONObject(i).takeIf { it.optString("type") !in quick }?.let { runCommand(ctx, it) }
             selfUpdate(ctx, resp.optJSONObject("agent"))
         } catch (e: Exception) {
             log("sync failed", e)
@@ -232,11 +235,11 @@ object Sync {
                     android.os.Process.killProcess(android.os.Process.myPid()); return
                 }
                 "sync_apps" -> { forceApps = true; lastAppsAt = 0 }
-                "message" -> mainHandler.post {
+                "message" -> { Remote.poke(ctx); mainHandler.post {
                     ctx.startActivity(Intent(ctx, LauncherActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                     mainHandler.postDelayed({ onMessage?.invoke(p.optString("text")) }, 600)
-                }
+                } }
                 "lock" -> d.lockNow()
                 "wake" -> {
                     val pm = ctx.getSystemService(android.os.PowerManager::class.java)
@@ -244,7 +247,7 @@ object Sync {
                     pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "tk:wake").acquire(10_000)
                     mainHandler.post { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
                 }
-                "buzz" -> mainHandler.post { Buzzer.buzz(ctx, p.optInt("seconds", 15)) }
+                "buzz" -> { Remote.poke(ctx); mainHandler.post { Buzzer.buzz(ctx, p.optInt("seconds", 15)) } }
                 "add_google_account" -> { PlayInstaller.openAddAccount(ctx); result = if (PlayInstaller.googleAccount(ctx) != null) "כבר מחובר חשבון" else "נפתח מסך הוספת חשבון" }
                 "install_play" -> {
                     PlayInstaller.retryFailed()

@@ -73,8 +73,8 @@ object Live {
                 val msg = try { read(inp, out) } catch (e: java.net.SocketTimeoutException) { null } ?: continue
                 val j = runCatching { JSONObject(msg) }.getOrNull() ?: continue
                 if (j.optString("event") == "broadcast" && j.optString("topic") == topic) {
-                    log("live: wake (${j.optJSONObject("payload")?.optJSONObject("payload")?.optString("t")})")
-                    Sync.now(ctx)
+                    val t = j.optJSONObject("payload")?.optJSONObject("payload")?.optString("t")
+                    if (t == "remote") Remote.poke(ctx) else { log("live: wake ($t)"); Sync.now(ctx) }
                 }
                 if (j.optString("event") == "phx_close" || j.optString("event") == "phx_error") throw IllegalStateException("closed")
             }

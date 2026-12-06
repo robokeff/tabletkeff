@@ -116,7 +116,8 @@ export function RemoteScreen({ d, close, toast }) {
           <button onClick={k('back')}>↩️<span>חזרה</span></button>
           <button onClick={k('home')}>🏠<span>בית</span></button>
           <button onClick={k('recents')}>🗂️<span>אפליקציות פתוחות</span></button>
-          <button onClick={k('notifications')}>🔔<span>התראות</span></button>
+          <button onClick={async () => { const { error } = await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'buzz', p_payload: { seconds: 10 } }); toast(error ? error.message : 'צלצול נשלח') }}>🔔<span>צלצול</span></button>
+          <button onClick={async () => { const t = prompt('הודעה שתופיע על המסך:'); if (!t?.trim()) return; const { error } = await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'message', p_payload: { text: t.trim() } }); toast(error ? error.message : 'ההודעה נשלחה') }}>💬<span>הודעה למסך</span></button>
           <button onClick={() => send({ t: 'swipe', x: .5, y: .75, x2: .5, y2: .25, ms: 300 })}>⬆️<span>גלילה למטה</span></button>
           <button onClick={() => send({ t: 'swipe', x: .5, y: .25, x2: .5, y2: .75, ms: 300 })}>⬇️<span>גלילה למעלה</span></button>
           <button onClick={() => send({ t: 'wake' })}>💡<span>הדלקת מסך</span></button>
