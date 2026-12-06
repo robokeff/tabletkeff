@@ -88,7 +88,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
                 <GroupOptions groups={groups} profiles={profiles} />
               </select></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
-            <Info icon="👤" label="חשבון Google">{d.info?.google_account || 'לא מחובר – צריך להתקנות מהחנות'}</Info>
+            <Info icon="👤" label="חשבון Google">{d.info?.google_account || 'לא זוהה (אנדרואיד לפעמים מסתיר)'}</Info>
             {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">
               {Object.entries(d.info.play_status).map(([k, v]) => <div key={k} style={{ fontSize: 12 }} dir="ltr">{k.split('.').slice(-1)[0]}: {({ installing: '⏳ מותקנת', installed: '✓ הותקנה' })[v] || (v.startsWith('failed: paid') ? '💳 בתשלום – צריך לקנות' : v.startsWith('failed') ? '✕ נכשלה' : v.includes('google') ? 'מחכה לחשבון Google' : v.includes('accessibility') ? 'מחכה לנגישות' : v)}</div>)}</Info>}
             <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>

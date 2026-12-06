@@ -31,7 +31,7 @@ object PlayInstaller {
         AccountManager.get(ctx).getAccountsByType("com.google").firstOrNull()?.name
     }.getOrNull()
 
-    fun ready(ctx: Context) = googleAccount(ctx) != null && KioskAccessibilityService.instance != null
+    fun ready(ctx: Context) = KioskAccessibilityService.instance != null
 
     /** called after every sync: start installing what is missing */
     fun check(ctx: Context, profile: JSONObject) {
@@ -42,10 +42,11 @@ object PlayInstaller {
             .map { it.optString("package").trim() }
             .filter { it.isNotEmpty() && Installer.installedVersion(ctx, it) == null && !(status[it] ?: "").startsWith("failed") }
         if (missing.isEmpty()) return
-        if (googleAccount(ctx) == null) { missing.forEach { status[it] = "waiting: no google account" }; return }
         if (KioskAccessibilityService.instance == null) { missing.forEach { status[it] = "waiting: accessibility off" }; return }
         // not while a student is in the middle of something, and not in admin mode
-        if (Prefs.adminMode || !Kiosk.onHome || Kiosk.idleSec() < 20) return
+        // without the "draw over apps" permission there is no cover → wait for a longer quiet time
+        val quiet = if (Settings.canDrawOverlays(ctx)) 20 else 120
+        if (Prefs.adminMode || !Kiosk.onHome || Kiosk.idleSec() < quiet) return
         running = true
         Thread { try { installAll(ctx.applicationContext, missing) } finally { running = false } }.start()
     }
@@ -88,6 +89,8 @@ object PlayInstaller {
             // paid app → stop, an admin has to buy it first
             if (find(root, Regex("^[₪$€]\\s?\\d|^\\d+[.,]\\d+\\s?[₪$€]")) != null && find(root, INSTALL) == null) { status[pkg] = "failed: paid app"; return false }
             if (find(root, Regex("^(לא זמין|not available|غير متوفر)", RegexOption.IGNORE_CASE)) != null) { status[pkg] = "failed: not available"; return false }
+            // store asks to sign in → no Google account on this tablet
+            if (find(root, Regex("^(כניסה|היכנס|sign in|تسجيل الدخول)$", RegexOption.IGNORE_CASE)) != null && find(root, INSTALL) == null) { status[pkg] = "failed: no google account"; return false }
             val btn = find(root, INSTALL) ?: find(root, ACCEPT)
             if (btn != null && !clicked) { click(btn); clicked = true; setCoverText(tr("מוריד ומתקין…")) }
             else if (btn != null && clicked && System.currentTimeMillis() - start > 60_000) { click(btn) }   // pressed but nothing happened
@@ -143,8 +146,10 @@ object PlayInstaller {
     }
 
     // ---- Google account: right after setup the "add account" screen opens by itself ----
+    @Volatile var accountOpenedAt = 0L
     fun openAddAccount(ctx: Context) {
         if (googleAccount(ctx) != null) return
+        accountOpenedAt = System.currentTimeMillis()
         Prefs.accountPending = true
         Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
         runCatching { if (Policy.isOwner(ctx)) Policy.dpm(ctx).clearUserRestriction(Policy.admin(ctx), android.os.UserManager.DISALLOW_MODIFY_ACCOUNTS) }
@@ -160,7 +165,12 @@ object PlayInstaller {
     }
     /** once the account exists: lock the kiosk again */
     fun checkAccountDone(ctx: Context) {
-        if (!Prefs.accountPending || googleAccount(ctx) == null) return
+        if (!Prefs.accountPending) return
+        // account visible, or the admin finished the sign-in screens and came back home
+        val back = accountOpenedAt > 0 && System.currentTimeMillis() - accountOpenedAt > 8_000
+        if (googleAccount(ctx) == null && !back) return
+        accountOpenedAt = 0
+        retryFailed()
         Prefs.accountPending = false
         Prefs.adminUntil = 0
         mainHandler.post {
