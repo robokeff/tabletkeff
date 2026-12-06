@@ -9,6 +9,8 @@ export const shortUrl = (u, n = 38) => {
 }
 export const fav = u => { const h = host(u); return h ? `https://www.google.com/s2/favicons?sz=64&domain=${h}` : '' }
 export const normUrl = u => (u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '')
+// exact identity of one link (query string kept), so choosing one link never changes another
+export const linkKey = u => (u || '').trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '')
 
 export async function playSearch(body) {
   const { data: { session } } = await sb.auth.getSession()
@@ -142,12 +144,14 @@ function SitesTab({ draft, set, library, load, toast }) {
   const [only, setOnly] = useState('all')
   const [page, setPage] = useState(0)
   const [adding, setAdding] = useState(false)
+  const [sel, setSel] = useState(new Set())
+  const toggleSel = id => { const n = new Set(sel); n.has(id) ? n.delete(id) : n.add(id); setSel(n) }
   const [nl, setNl] = useState({ title: '', url: '' })
   const PER = 40
   const links = library.filter(x => x.kind === 'link')
   const subjects = useMemo(() => [...new Set(links.flatMap(x => x.subjects || []))].sort(), [library])
   const grades = useMemo(() => [...new Set(links.flatMap(x => x.grades || []))].sort(), [library])
-  const stateOf = x => { const l = draft.links.find(l => normUrl(l.url) === normUrl(x.url)); return !l ? 'none' : l.show === false ? 'allow' : 'home' }
+  const stateOf = x => { const l = draft.links.find(l => linkKey(l.url) === linkKey(x.url)); return !l ? 'none' : l.show === false ? 'allow' : 'home' }
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const list = links.filter(x => {
     const hay = `${x.title} ${x.url} ${x.description || ''} ${(x.subjects || []).join(' ')}`.toLowerCase()
@@ -165,14 +169,14 @@ function SitesTab({ draft, set, library, load, toast }) {
   const shown = list.slice(page * PER, page * PER + PER)
 
   function apply(items, v) {
-    const keys = new Set(items.map(x => normUrl(x.url)))
-    let next = draft.links.filter(l => !keys.has(normUrl(l.url)))
+    const keys = new Set(items.map(x => linkKey(x.url)))
+    let next = draft.links.filter(l => !keys.has(linkKey(l.url)))
     if (v !== 'none') next = next.concat(items.map(x => ({ title: x.title, url: x.url, show: v === 'home' })))
     set(['links'], next)
     if (v === 'allow' && !draft.settings.restrict_sites) set(['settings', 'restrict_sites'], true)
   }
   // links in the profile that are not in the whitelist (added by hand earlier)
-  const orphans = draft.links.filter(l => !links.some(x => normUrl(x.url) === normUrl(l.url)))
+  const orphans = draft.links.filter(l => !links.some(x => linkKey(x.url) === linkKey(l.url)))
 
   async function addNew() {
     if (!nl.title.trim() || !/^https?:\/\//.test(nl.url.trim())) return toast('צריך שם וכתובת שמתחילה ב-https://')
@@ -190,11 +194,20 @@ function SitesTab({ draft, set, library, load, toast }) {
         <select value={grade} onChange={e => setGrade(e.target.value)}><option value="all">כל הכיתות</option>{grades.map(s => <option key={s}>{s}</option>)}</select>
         <Seg value={only} onChange={setOnly} options={[['all', 'הכול'], ['in', 'בפרופיל'], ['home', '🏠'], ['allow', '✅'], ['out', 'לא בפרופיל']]} />
       </div>
+      {sel.size > 0 && <div className="bulk selbar">
+        <b>{sel.size} נבחרו:</b>
+        <button className="small green" onClick={() => { apply(links.filter(x => sel.has(x.id)), 'home'); setSel(new Set()) }}>🏠 למסך הבית</button>
+        <button className="small" style={{ background: '#2b6f9c' }} onClick={() => { apply(links.filter(x => sel.has(x.id)), 'allow'); setSel(new Set()) }}>✅ מאושר בלבד</button>
+        <button className="small ghost" onClick={() => { apply(links.filter(x => sel.has(x.id)), 'none'); setSel(new Set()) }}>✕ הסרה מהפרופיל</button>
+        <div className="spacer" /><button className="small ghost" onClick={() => setSel(new Set())}>ביטול בחירה</button>
+      </div>}
       <div className="bulk">
-        <span className="muted">{list.length} אתרים מוצגים · פעולה על כולם:</span>
-        <button className="small green" onClick={() => apply(list, 'home')}>🏠 הכול למסך הבית</button>
-        <button className="small" style={{ background: '#2b6f9c' }} onClick={() => apply(list, 'allow')}>✅ הכול למאושרים</button>
-        <button className="small ghost" onClick={() => apply(list, 'none')}>✕ הסרת כולם</button>
+        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={shown.length > 0 && shown.every(x => sel.has(x.id))}
+          onChange={e => { const n = new Set(sel); shown.forEach(x => e.target.checked ? n.add(x.id) : n.delete(x.id)); setSel(n) }} /> בחירת כל העמוד</label>
+        <span className="muted">{list.length} אתרים מוצגים · פעולה על כל המסוננים:</span>
+        <button className="small ghost" onClick={() => confirm(`להעביר את כל ${list.length} האתרים המוצגים למסך הבית?`) && apply(list, 'home')}>🏠 כולם למסך הבית</button>
+        <button className="small ghost" onClick={() => confirm(`לסמן את כל ${list.length} האתרים המוצגים כמאושרים?`) && apply(list, 'allow')}>✅ כולם למאושרים</button>
+        <button className="small ghost" onClick={() => confirm(`להסיר את כל ${list.length} האתרים המוצגים מהפרופיל?`) && apply(list, 'none')}>✕ הסרת כולם</button>
         <div className="spacer" />
         <button className="small ghost" onClick={() => setAdding(!adding)}>+ אתר שלא ברשימה</button>
       </div>
@@ -205,7 +218,8 @@ function SitesTab({ draft, set, library, load, toast }) {
 
       <div className="rows">
         {shown.map(x => { const st = stateOf(x); return (
-          <div key={x.id} className={`lrow ${st}`}>
+          <div key={x.id} className={`lrow ${st} ${sel.has(x.id) ? 'picked' : ''}`}>
+            <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggleSel(x.id)} title="בחירה לפעולה על כמה אתרים" />
             <img src={x.image_url || fav(x.url)} className="thumb" onError={e => { e.target.src = fav(x.url) }} />
             <div className="lmain">
               <b>{x.title}</b>

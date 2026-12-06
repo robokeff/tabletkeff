@@ -445,3 +445,6 @@ img, iframe, video { max-width: 100%; }
 .bpt.icon { box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
 .bpgreet { grid-column: 1 / -1; text-align: center; font-weight: 700; font-size: 16px; color: #1e2b3e; text-shadow: 0 1px 4px #fff; }
 .wbtn { background: #5ab9e9; color: #fff; border-radius: 10px; padding: 2px 8px; font-size: 10px; }
+.selbar { background: #fff8e8; border: 1.5px solid var(--yellow); position: sticky; top: 130px; z-index: 4; }
+.lrow.picked { outline: 2px solid var(--yellow); }
+.lrow input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0; }
