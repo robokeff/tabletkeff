@@ -36,6 +36,7 @@ class App : Application() {
         Sync.start(this)
         Kiosk.start(this)
         Remote.start(this)
+        Live.start(this)
         Remote.autoEnableA11y(this)
         WakeSyncReceiver.schedule(this, 1)
     }

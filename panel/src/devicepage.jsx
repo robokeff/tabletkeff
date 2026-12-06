@@ -92,6 +92,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
             {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">
               {Object.entries(d.info.play_status).map(([k, v]) => <div key={k} style={{ fontSize: 12 }} dir="ltr">{k.split('.').slice(-1)[0]}: {({ installing: '⏳ מותקנת', installed: '✓ הותקנה' })[v] || (v.startsWith('failed: paid') ? '💳 בתשלום – צריך לקנות' : v.startsWith('failed') ? '✕ נכשלה' : v.includes('google') ? (v.startsWith('failed') ? '✕ אין חשבון Google בחנות' : 'מחכה לחשבון Google') : v.includes('quiet') ? '⏳ מחכה לרגע שקט במסך הבית' : v.includes('using') ? '⏳ מחכה – הטאבלט בשימוש' : v.startsWith('failed: not available') ? '✕ לא זמינה למכשיר הזה' : v.includes('accessibility') ? 'מחכה לנגישות' : v)}</div>)}</Info>}
             <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>
+            <Info icon="⚡" label="פקודות מיידיות">{d.info?.live ? "✓ מחובר – פקודות מגיעות תוך שנייה" : "לא מחובר – פקודות מגיעות בסנכרון הבא"}</Info>
             {p && <Info icon="🔑" label="קוד יציאה">{p.settings?.exit_code || "1234"}</Info>}
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
             <Info icon="📶" label="וויי-פיי">{d.ssid ? `${d.ssid}${info.wifi_rssi ? ` · ${info.wifi_rssi} dBm` : ''}` : null}</Info>

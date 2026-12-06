@@ -382,6 +382,7 @@ object Telemetry {
     fun details(ctx: Context): JSONObject {
         val j = JSONObject()
         j.put("remote_ready", KioskAccessibilityService.instance != null)
+        j.put("live", Live.connected)
         j.put("google_account", PlayInstaller.googleAccount(ctx) ?: JSONObject.NULL)
         j.put("play_status", JSONObject(PlayInstaller.status as Map<*, *>))
         // Wi-Fi: current network + every network Android has saved on this tablet
