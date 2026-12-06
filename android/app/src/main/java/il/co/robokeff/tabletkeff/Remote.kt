@@ -131,6 +131,7 @@ object Remote {
                         "settings" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
                         "lock" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                         "shot" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+                        else -> {}
                     }
                     "text" -> {
                         // type into the focused field (adds to what is there)
@@ -150,7 +151,9 @@ object Remote {
                         @Suppress("DEPRECATION")
                         pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "tk:remote").acquire(3000)
                     }
+                    else -> {}
                 }
+                Unit
             }
         }
     }
