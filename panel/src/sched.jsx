@@ -115,6 +115,7 @@ export function TeacherPage({ token, start }) {
   const [lmin, setLmin] = useState(45)
   const [target, setTarget] = useState('')
   const [text, setText] = useState('')
+  const [btext, setBtext] = useState('')
   const [nl, setNl] = useState({ title: '', url: '' })
   const load = () => sb.rpc('teacher_get', { p_token: token }).then(({ data }) => {
     setD(data)
@@ -148,9 +149,11 @@ export function TeacherPage({ token, start }) {
       {cur === 'control' && <div className="card">
         <h3 style={{ marginTop: 0 }}>מסכים</h3>
         <div className="tgrid">
-          <button className="tbig dark" disabled={busy} onClick={() => cmd('lock', {}, 'המסכים כובו')}>🌙<span>כיבוי מסכים</span></button>
-          <button className="tbig" disabled={busy} onClick={() => cmd('wake', {}, 'המסכים הודלקו')}>☀️<span>הדלקת מסכים</span></button>
+          <button className="tbig dark" disabled={busy} onClick={() => cmd('blackout', { on: true, text: btext.trim(), minutes: 60 }, '🌙 המסכים כבויים – על המסכים מופיע "עיניים למורה"')}>🌙<span>כיבוי מסכים</span></button>
+          <button className="tbig" disabled={busy} onClick={() => cmd('wake', {}, '☀️ המסכים הודלקו')}>☀️<span>הדלקת מסכים</span></button>
         </div>
+        <input style={{ marginTop: 8, width: '100%' }} placeholder='טקסט על המסך הכבוי (רשות) – למשל: "עיניים אליי 👀"' value={btext} onChange={e => setBtext(e.target.value)} />
+        <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>במסך הכבוי התלמידים רואים מסך כהה עם ההודעה ולא יכולים ללחוץ על כלום, עד ש"הדלקת מסכים" (או אחרי שעה).</p>
         <h3>נעילת הכיתה</h3>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <select value={mins} onChange={e => setMins(+e.target.value)}>{[[10, '10 דקות'], [15, '15 דקות'], [30, 'חצי שעה'], [45, '45 דקות'], [60, 'שעה'], [120, 'שעתיים'], [0, 'עד שאפעיל']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
@@ -160,7 +163,7 @@ export function TeacherPage({ token, start }) {
         </div>
         <h3>הודעה למסכים</h3>
         <div className="row" style={{ gap: 8 }}>
-          <input placeholder="למשל: כולם לסגור ולהקשיב 🙂" value={text} onChange={e => setText(e.target.value)} style={{ flex: 1 }} />
+          <input placeholder="למשל: כולם לסגור ולהקשיב 🙂" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && text.trim()) { cmd('message', { text: text.trim() }, '💬 ההודעה נשלחה'); setText('') } }} style={{ flex: 1 }} />
           <button className="green" disabled={busy || !text.trim()} onClick={() => { cmd('message', { text: text.trim() }, 'ההודעה נשלחה'); setText('') }}>💬 שליחה</button>
         </div>
         <div className="row" style={{ marginTop: 10 }}><button className="ghost small" disabled={busy} onClick={() => cmd('buzz', { seconds: 10 }, 'הטאבלטים מצלצלים')}>🔔 צלצול לאיתור טאבלטים</button></div>

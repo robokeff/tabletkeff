@@ -201,7 +201,7 @@ class KioskAccessibilityService : AccessibilityService() {
     companion object { @Volatile var instance: KioskAccessibilityService? = null }
     override fun onServiceConnected() {
         super.onServiceConnected(); instance = this
-        runCatching { Prefs.init(this); Rotation.update(this) }
+        runCatching { Prefs.init(this); Rotation.update(this); Overlay.restore(this) }
         // turned on from the panel ("open accessibility settings"): lock the kiosk again right away
         Prefs.init(this)
         if (Prefs.a11yPending) {
@@ -221,6 +221,7 @@ class KioskAccessibilityService : AccessibilityService() {
         Prefs.init(this)
         runCatching { NavBar.onWindow(this, e.packageName?.toString(), e.className?.toString()) }
         runCatching { Rotation.update(this) }
+        runCatching { Overlay.restore(this) }
         if (e.packageName?.toString() == "com.google.android.gms") runCatching { PlayInstaller.fillEmail(this) }
         if (Prefs.adminMode || Policy.isOwner(this)) return  // device owner already locks with lock-task
         val pkg = e.packageName?.toString() ?: return

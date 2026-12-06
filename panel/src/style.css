@@ -855,3 +855,17 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .subprev { background: #eaf2f8; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .subprev img { height: 54px; } .subprev b { color: var(--pink); font-size: 19px; } .subprev p { margin: 0; color: var(--navy); }
 .subprev .pay { background: #fff; border-radius: 10px; padding: 6px 12px; } .subprev .ph { color: #2b8a3e; font-weight: 700; font-size: 18px; } .subprev small { color: #6b7a90; }
+/* groups as collapsible cards */
+.gcards { display: flex; flex-direction: column; gap: 8px; }
+.gcard { border: 1.5px solid var(--line); border-radius: 16px; background: #fff; overflow: hidden; }
+.gcard.off { opacity: .6; } .gcard.open { border-color: var(--blue); box-shadow: 0 6px 18px rgba(30,43,62,.08); }
+.gcard-h { width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: var(--navy); padding: 12px 14px; text-align: right; cursor: pointer; font: inherit; }
+.gcard-h:hover { background: #f7fafd; }
+.gcard-ic { font-size: 24px; } .gcard-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gcard-t b { font-size: 16px; } .gcard-t small { color: #6b7a90; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcard-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; } .gcard-chev { color: #6b7a90; font-size: 12px; }
+.gcard-b { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 16px; padding: 4px 16px 16px; border-top: 1px solid var(--line); background: #fbfdff; }
+.gfield { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; } .gfield > label { font-size: 13px; color: #6b7a90; font-weight: 600; }
+.gfield.wide { grid-column: 1 / -1; } .gdevs { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 600px) { .gcard-h { flex-wrap: wrap; } .gcard-tags { width: 100%; justify-content: flex-start; } }
+.gfield button { align-self: flex-start; }

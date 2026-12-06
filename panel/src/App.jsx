@@ -486,7 +486,9 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
   const [lockFor, setLockFor] = useState(null)
   const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
-  useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all') } } }, [focus?.at])
+  const [openG, setOpenG] = useState(new Set())
+  const toggleG = id => setOpenG(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all'); setOpenG(new Set([g.id])) } } }, [focus?.at])
   const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
   async function add() {
     if (!name.trim()) return
@@ -515,47 +517,65 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
         {[['active', `פעילות (${groups.filter(g => g.active).length})`], ['inactive', `לא פעילות (${groups.filter(g => !g.active).length})`], ['all', `הכול (${groups.length})`]].map(([k, t]) =>
           <button key={k} className={show === k ? 'navy small' : 'ghost small'} onClick={() => setShow(k)}>{t}</button>)}
       </div>
-      <table>
-        <thead><tr><th>פעילה</th><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>נעילה, קוד ושיעור</th><th>וויי-פיי של בית הספר</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
-        <tbody>{list.map(g => (
-          <tr key={g.id} style={{ opacity: g.active ? 1 : .55 }}>
-            <td><button className={g.active ? 'green small' : 'ghost small'} onClick={() => patch(g, { active: !g.active })}>{g.active ? '✓ פעילה' : 'לא פעילה'}</button></td>
-            <td><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} />
-              {g.notes && <div className="muted" style={{ fontSize: 11 }}>{g.notes}</div>}</td>
-            <td><select value={g.profile_id || ''} onChange={e => patch(g, { profile_id: e.target.value || null })}>
-              <option value="">ללא פרופיל</option>
-              {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select></td>
-            <td>{devices.filter(d => d.group_id === g.id).length}</td>
-            <td><button className={g.exit_code || g.schedule?.enabled || devices.some(d => d.group_id === g.id && d.manual_state) ? 'yellow small' : 'ghost small'} onClick={() => setLockFor(g)}>
-              {g.lesson?.target && new Date(g.lesson.until) > new Date() ? '🎯 שיעור' : <>⏰ {devices.some(d => d.group_id === g.id && d.manual_state === 'closed') ? 'נעול' : g.schedule?.enabled ? 'שעות' : 'הגדרה'}</>}{g.exit_code ? ' · 🔑' : ''}</button></td>
-            <td><button className={g.wifi_networks?.length ? 'green small' : 'ghost small'} onClick={() => setWifiFor(g)}>
-              📶 {g.wifi_networks?.length ? g.wifi_networks.map(n => n.ssid).join(', ') : 'הגדרה'}</button></td>
-            <td><input type="checkbox" checked={g.is_test} onChange={e => patch(g, { is_test: e.target.checked })} /></td>
-            <td><div className="row" style={{ gap: 6 }}>
+      <div className="gcards">{list.map(g => {
+        const ds = devices.filter(d => d.group_id === g.id)
+        const online = ds.filter(d => d.last_seen && Date.now() - new Date(d.last_seen) < 10 * 60e3).length
+        const prof = profiles.find(p => p.id === g.profile_id)
+        const lesson = g.lesson?.target && new Date(g.lesson.until) > new Date()
+        const locked = ds.some(d => d.manual_state === 'closed')
+        const isOpen = openG.has(g.id)
+        return <div key={g.id} className={`gcard ${isOpen ? 'open' : ''} ${g.active ? '' : 'off'}`}>
+          <button className="gcard-h" onClick={() => toggleG(g.id)} aria-expanded={isOpen}>
+            <span className="gcard-ic">🏫</span>
+            <span className="gcard-t"><b>{g.name}</b><small>{prof ? `📋 ${prof.name}` : 'ללא פרופיל'}{g.notes ? ` · ${g.notes}` : ''}</small></span>
+            <span className="gcard-tags">
+              <span className="pill" title="מחוברים / סך הכול">📟 {online}/{ds.length}</span>
+              {!g.active && <span className="pill p-pending">לא פעילה</span>}
+              {g.is_test && <span className="pill p-admin">🧪 ניסוי</span>}
+              {lesson && <span className="pill p-open">🎯 שיעור</span>}
+              {locked && <span className="pill p-closed">🔒 נעול</span>}
+              {g.schedule?.enabled && <span className="pill">⏰ שעות</span>}
+              {g.teacher_token && <span className="pill">👩‍🏫 מורה</span>}
+            </span>
+            <span className="gcard-chev">{isOpen ? '▲' : '▼'}</span>
+          </button>
+          {isOpen && <div className="gcard-b">
+            <div className="gfield"><label>שם</label><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} /></div>
+            <div className="gfield"><label>פרופיל</label><select value={g.profile_id || ''} onChange={e => patch(g, { profile_id: e.target.value || null })}>
+              <option value="">ללא פרופיל</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+            <div className="gfield"><label>מצב</label><div className="row" style={{ gap: 6 }}>
+              <button className={g.active ? 'green small' : 'ghost small'} onClick={() => patch(g, { active: !g.active })}>{g.active ? '✓ פעילה' : 'לא פעילה'}</button>
+              <label className="row" style={{ gap: 4 }}><input type="checkbox" style={{ width: 'auto' }} checked={g.is_test} onChange={e => patch(g, { is_test: e.target.checked })} /> קבוצת ניסוי</label></div></div>
+            <div className="gfield"><label>נעילה, שעות, שיעור וקישור למורים</label>
+              <button className={g.exit_code || g.schedule?.enabled || locked ? 'yellow small' : 'ghost small'} onClick={() => setLockFor(g)}>
+                {lesson ? '🎯 שיעור פעיל' : <>⏰ {locked ? 'נעול' : g.schedule?.enabled ? 'שעות פעילות' : 'הגדרה'}</>}{g.exit_code ? ' · 🔑 קוד' : ''}</button></div>
+            <div className="gfield"><label>וויי-פיי של בית הספר</label>
+              <button className={g.wifi_networks?.length ? 'green small' : 'ghost small'} onClick={() => setWifiFor(g)}>📶 {g.wifi_networks?.length ? g.wifi_networks.map(n => n.ssid).join(', ') : 'הגדרה'}</button></div>
+            <div className="gfield"><label>אזור בית הספר</label><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               {g.lat ? <a href={`https://maps.google.com/?q=${g.lat},${g.lng}`} target="_blank">📍 נקבע</a> : <span className="muted">לא נקבע</span>}
-              <input type="number" title="רדיוס במטרים" value={g.radius_m} onChange={e => patch(g, { radius_m: +e.target.value || 300 })} style={{ width: 80 }} />
-              <span className="muted">מ׳</span>
+              <input type="number" title="רדיוס במטרים" value={g.radius_m} onChange={e => patch(g, { radius_m: +e.target.value || 300 })} style={{ width: 80 }} /><span className="muted">מ׳</span>
               <button className="ghost small" onClick={() => {
-                const pts = devices.filter(d => d.group_id === g.id && d.lat)
+                const pts = ds.filter(d => d.lat)
                 if (!pts.length) return toast('אין עדיין מיקום ממכשירי הקבוצה')
                 patch(g, { lat: pts.reduce((a, d) => a + d.lat, 0) / pts.length, lng: pts.reduce((a, d) => a + d.lng, 0) / pts.length })
                 toast('האזור נקבע לפי מיקום המכשירים')
-              }}>קבע לפי המכשירים</button>
+              }}>לפי המכשירים</button>
               <button className="ghost small" onClick={() => {
                 const v = prompt('קואורדינטות (רוחב, אורך), למשל 31.77, 35.21', g.lat ? `${g.lat}, ${g.lng}` : '')
                 if (!v) return
                 const [la, ln] = v.split(',').map(x => parseFloat(x))
                 if (isNaN(la) || isNaN(ln)) return toast('ערך לא תקין')
                 patch(g, { lat: la, lng: ln })
-              }}>ידני</button>
-            </div></td>
-            <td><button className="ghost small" onClick={async () => {
+              }}>ידני</button></div></div>
+            <div className="gfield wide"><label>מכשירים ({ds.length})</label>
+              {ds.length ? <div className="gdevs">{ds.map(d => <span key={d.id} className={`pill ${d.last_seen && Date.now() - new Date(d.last_seen) < 10 * 60e3 ? 'p-open' : ''}`}>{d.name}{d.battery != null ? ` · ${d.battery}%` : ''}</span>)}</div> : <span className="muted">אין עדיין מכשירים בקבוצה</span>}</div>
+            <div className="gfield wide" style={{ alignItems: 'flex-end' }}><button className="ghost small danger" onClick={async () => {
               if (!confirm(`למחוק את "${g.name}"? המכשירים יחזרו לממתינים.`)) return
               await sb.from('groups').delete().eq('id', g.id); load()
-            }}>מחיקה</button></td>
-          </tr>))}</tbody>
-      </table>
+            }}>🗑 מחיקת הקבוצה</button></div>
+          </div>}
+        </div>
+      })}</div>
       {importing && <GroupImport groups={groups} profiles={profiles} close={() => setImporting(false)} load={load} toast={toast} />}
       {lockFor && <GroupLock g={groups.find(x => x.id === lockFor.id) || lockFor} devices={devices} profiles={profiles} library={library} close={() => setLockFor(null)} load={load} toast={toast} />}
       {wifiFor && <GroupWifi g={wifiFor} devices={devices} close={() => setWifiFor(null)} load={load} toast={toast} />}
