@@ -499,14 +499,17 @@ class LauncherActivity : Activity() {
 
         // bottom ticker: running sentences about education, technology, innovation and Israel
         tickerView = TextView(this).apply {
-            textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            setBackgroundColor(0xE61E2B3E.toInt())
-            setPadding(0, dp(10), 0, dp(10))
+            textSize = 17f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            setBackgroundColor(0x991E2B3E.toInt())
+            setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
+            setPadding(0, dp(6), 0, dp(6))
+            isClickable = false
             isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
             marqueeRepeatLimit = -1; isSelected = true; isFocusable = false
             setHorizontallyScrolling(true)
         }
-        col.addView(tickerView, LinearLayout.LayoutParams(-1, -2))
+        // floats over the bottom of the home screen – the tiles keep the full height (they scroll under it)
+        root.addView(tickerView, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
 
         // waiting / info panel
         info = LinearLayout(this).apply {
