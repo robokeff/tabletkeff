@@ -40,9 +40,12 @@ export function RemoteScreen({ d, close, toast }) {
       }
     }
     poll()
+    // phone screen locked / app switched: when back, resume the session
+    const onVis = () => { if (document.visibilityState === 'visible') sb.from('remote_sessions').update({ heartbeat: new Date().toISOString(), active: true }).eq('device_id', d.id).then() }
+    document.addEventListener('visibilitychange', onVis)
     const onKey = e => { if (e.key === 'Escape' && !big) end() }
     addEventListener('keydown', onKey)
-    return () => { alive = false; clearInterval(hb); removeEventListener('keydown', onKey); sb.from('remote_sessions').update({ active: false, status: 'ended' }).eq('device_id', d.id).then() }
+    return () => { alive = false; clearInterval(hb); removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVis); sb.from('remote_sessions').update({ active: false, status: 'ended' }).eq('device_id', d.id).then() }
   }, [])
   useEffect(() => { sb.from('remote_sessions').update({ quality }).eq('device_id', d.id).then() }, [quality])
 

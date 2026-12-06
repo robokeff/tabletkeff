@@ -96,6 +96,9 @@ object Prefs {
     var updatingTo: Int
         get() = sp.getInt("updating_to", 0)
         set(v) = sp.edit().putInt("updating_to", v).apply()
+    var a11yPending: Boolean
+        get() = sp.getBoolean("a11y_pending", false)
+        set(v) = sp.edit().putBoolean("a11y_pending", v).apply()
     var dnsHost: String
         get() = sp.getString("dns_host", "") ?: ""
         set(v) = sp.edit().putString("dns_host", v).apply()

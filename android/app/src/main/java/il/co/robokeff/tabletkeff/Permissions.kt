@@ -199,7 +199,19 @@ class PermissionsActivity : Activity() {
 /** Kiosk without device owner: if an unapproved app comes to the front, go back to the home screen. */
 class KioskAccessibilityService : AccessibilityService() {
     companion object { @Volatile var instance: KioskAccessibilityService? = null }
-    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
+    override fun onServiceConnected() {
+        super.onServiceConnected(); instance = this
+        // turned on from the panel ("open accessibility settings"): lock the kiosk again right away
+        Prefs.init(this)
+        if (Prefs.a11yPending) {
+            Prefs.a11yPending = false
+            Prefs.adminUntil = 0
+            mainHandler.postDelayed({
+                startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                mainHandler.postDelayed({ Sync.onAdminMode?.invoke(false) }, 700)
+            }, 1200)
+        }
+    }
     override fun onUnbind(intent: Intent?): Boolean { instance = null; return super.onUnbind(intent) }
     override fun onDestroy() { instance = null; super.onDestroy() }
 

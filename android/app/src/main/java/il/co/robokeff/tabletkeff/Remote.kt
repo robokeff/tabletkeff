@@ -81,6 +81,7 @@ object Remote {
 
     fun openA11y(ctx: Context) {
         if (autoEnableA11y(ctx)) return
+        Prefs.a11yPending = true
         Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
         mainHandler.post {
             ctx.startActivity(android.content.Intent(ctx, LauncherActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
