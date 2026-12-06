@@ -219,13 +219,10 @@ export function Library({ library, profiles = [], load, toast, focus }) {
   async function remove(items) {
     const n = items.reduce((a, x) => a + usedIn(x).length, 0)
     if (!confirm(`למחוק ${items.length} פריטים?${n ? ` הם יוסרו גם מ-${n} שימושים בפרופילים.` : ''}`)) return
-    for (const p of profiles) {
-      const links = p.links.filter(l => !items.some(x => x.kind === 'link' && x.url === l.url))
-      const apps = p.apps.filter(a => !items.some(x => x.kind === 'app' && x.package === a.package))
-      if (links.length !== p.links.length || apps.length !== p.apps.length) await sb.from('profiles').update({ links, apps }).eq('id', p.id)
-    }
-    await sb.from('library').delete().in('id', items.map(x => x.id))
-    setSel(new Set()); toast(`נמחקו ${items.length}`); load()
+    // the server also removes each deleted link / app from every profile (any http / www / trailing-slash variant)
+    const ids = items.map(x => x.id); let err = null
+    for (let i = 0; i < ids.length; i += 100) { const { error } = await sb.from('library').delete().in('id', ids.slice(i, i + 100)); if (error) err = error }
+    setSel(new Set()); toast(err ? `שגיאה: ${err.message}` : `נמחקו ${items.length} · הוסרו גם מהפרופילים`); await load()
   }
   async function setDefault(items, v) {
     await sb.from('library').update({ show_default: v }).in('id', items.filter(x => x.kind === 'link').map(x => x.id))
