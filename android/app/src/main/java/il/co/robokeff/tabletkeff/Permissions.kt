@@ -198,6 +198,11 @@ class PermissionsActivity : Activity() {
 
 /** Kiosk without device owner: if an unapproved app comes to the front, go back to the home screen. */
 class KioskAccessibilityService : AccessibilityService() {
+    companion object { @Volatile var instance: KioskAccessibilityService? = null }
+    override fun onServiceConnected() { super.onServiceConnected(); instance = this }
+    override fun onUnbind(intent: Intent?): Boolean { instance = null; return super.onUnbind(intent) }
+    override fun onDestroy() { instance = null; super.onDestroy() }
+
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         Prefs.init(this)

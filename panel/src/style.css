@@ -701,3 +701,34 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .th-tiles { position: absolute; inset: 30% 10% 12%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .th-tiles i { border-radius: 4px; border: 1.5px solid; }
 .theme b { font-size: 13px; text-align: center; }
+
+/* ---- remote control ---- */
+.rmt-bg { padding: 2vh 2vw; align-items: stretch; }
+.rmt { background: #0f1724; color: #fff; border-radius: 18px; width: min(1500px, 96vw); height: 94vh; margin: auto; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.rmt.big { position: fixed; inset: 0; width: 100vw; height: 100vh; border-radius: 0; z-index: 200; }
+.rmt-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #1e2b3e; flex-wrap: wrap; }
+.rmt-bar select { background: #2c3d55; color: #fff; border: 0; border-radius: 10px; padding: 6px 8px; }
+.rmt-bar .ghost { color: #fff; border-color: #ffffff44; background: transparent; }
+.rmt-main { flex: 1; display: flex; min-height: 0; }
+.rmt-screen { flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px; min-width: 0; min-height: 0; }
+.rmt-screen img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; cursor: crosshair; user-select: none; touch-action: none; box-shadow: 0 0 0 3px #ffffff14; }
+.rmt-wait { text-align: center; max-width: 560px; color: #cfe0f3; }
+.rmt-wait ol { text-align: right; line-height: 1.8; }
+.spin { width: 46px; height: 46px; border-radius: 50%; border: 4px solid #ffffff33; border-top-color: var(--blue); margin: 0 auto 12px; animation: rspin 1s linear infinite; }
+@keyframes rspin { to { transform: rotate(360deg); } }
+.rmt-side { width: 190px; background: #162133; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
+.rmt-side > button { display: flex; align-items: center; gap: 8px; background: #243450; color: #fff; border: 0; border-radius: 12px; padding: 10px 12px; font-size: 18px; text-align: right; }
+.rmt-side > button span { font-size: 14px; }
+.rmt-side > button:hover { background: #2f4468; }
+.rmt-type { margin-top: 8px; display: grid; gap: 6px; }
+.rmt-type input { width: 100%; box-sizing: border-box; border-radius: 10px; border: 0; padding: 9px; font-size: 15px; }
+.rmt-help { font-size: 12px; color: #9fb3c8 !important; margin: 8px 0 0; }
+.rmt-btn { background: #fff !important; color: var(--navy) !important; font-size: 14px !important; font-weight: 700; }
+@media (max-width: 900px) {
+  .rmt { height: 96vh; width: 98vw; }
+  .rmt-main { flex-direction: column; }
+  .rmt-side { width: auto; flex-direction: row; flex-wrap: wrap; }
+  .rmt-side > button { flex: 1 1 30%; justify-content: center; padding: 8px; }
+  .rmt-side > button span { display: none; }
+  .rmt-type { flex-basis: 100%; }
+}

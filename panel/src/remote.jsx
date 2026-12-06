@@ -1,0 +1,131 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { sb } from './supabase.js'
+
+/** Live remote control of one tablet: see the screen, tap, swipe, type, Back / Home. */
+export function RemoteScreen({ d, close, toast }) {
+  const [frame, setFrame] = useState(null)
+  const [info, setInfo] = useState({ status: 'waiting', at: null, w: 0, h: 0 })
+  const [quality, setQuality] = useState(50)
+  const [text, setText] = useState('')
+  const [fps, setFps] = useState(0)
+  const [big, setBig] = useState(false)
+  const img = useRef(null)
+  const down = useRef(null)
+  const lastAt = useRef(null)
+  const frames = useRef([])
+  const started = useRef(Date.now())
+
+  // open the session + heartbeat (the tablet stops by itself 30 s after the last heartbeat)
+  useEffect(() => {
+    let alive = true
+    sb.from('remote_sessions').upsert({ device_id: d.id, active: true, heartbeat: new Date().toISOString(), status: 'waiting', quality, frame: null, frame_at: null })
+    const hb = setInterval(() => sb.from('remote_sessions').update({ heartbeat: new Date().toISOString(), active: true }).eq('device_id', d.id), 5000)
+    // pull new frames
+    const poll = async () => {
+      while (alive) {
+        const { data } = await sb.from('remote_sessions').select('frame_at,w,h,status').eq('device_id', d.id).maybeSingle()
+        if (data) {
+          setInfo({ status: data.status, at: data.frame_at, w: data.w, h: data.h })
+          if (data.frame_at && data.frame_at !== lastAt.current) {
+            lastAt.current = data.frame_at
+            const { data: f } = await sb.from('remote_sessions').select('frame').eq('device_id', d.id).maybeSingle()
+            if (f?.frame && alive) {
+              setFrame('data:image/jpeg;base64,' + f.frame)
+              const now = Date.now(); frames.current = frames.current.filter(t => now - t < 3000).concat(now); setFps((frames.current.length / 3).toFixed(1))
+            }
+          }
+        }
+        await new Promise(r => setTimeout(r, 300))
+      }
+    }
+    poll()
+    const onKey = e => { if (e.key === 'Escape' && !big) end() }
+    addEventListener('keydown', onKey)
+    return () => { alive = false; clearInterval(hb); removeEventListener('keydown', onKey); sb.from('remote_sessions').update({ active: false, status: 'ended' }).eq('device_id', d.id) }
+  }, [])
+  useEffect(() => { sb.from('remote_sessions').update({ quality }).eq('device_id', d.id) }, [quality])
+
+  const send = ev => sb.from('remote_events').insert({ device_id: d.id, ev })
+  function end() { close() }
+
+  // map a pointer to 0..1 of the tablet screen (the picture keeps its aspect ratio)
+  function pos(e) {
+    const el = img.current; if (!el) return null
+    const r = el.getBoundingClientRect()
+    const nw = el.naturalWidth || 16, nh = el.naturalHeight || 9
+    const s = Math.min(r.width / nw, r.height / nh)
+    const w = nw * s, h = nh * s, ox = r.left + (r.width - w) / 2, oy = r.top + (r.height - h) / 2
+    const x = (e.clientX - ox) / w, y = (e.clientY - oy) / h
+    if (x < 0 || x > 1 || y < 0 || y > 1) return null
+    return { x, y }
+  }
+  const onDown = e => { e.preventDefault(); const p = pos(e); if (p) down.current = { ...p, t: Date.now() } }
+  const onUp = e => {
+    e.preventDefault()
+    const a = down.current; down.current = null; if (!a) return
+    const b = pos(e) || a
+    const ms = Date.now() - a.t
+    const dist = Math.hypot(b.x - a.x, b.y - a.y)
+    if (dist < 0.015) send({ t: ms > 600 ? 'long' : 'tap', x: a.x, y: a.y })
+    else send({ t: 'swipe', x: a.x, y: a.y, x2: b.x, y2: b.y, ms: Math.min(Math.max(ms, 120), 1500) })
+  }
+  const sendText = () => { if (!text) return; send({ t: 'text', s: text }); setText('') }
+
+  const age = info.at ? (Date.now() - new Date(info.at)) / 1000 : null
+  const waiting = !frame
+  const noA11y = info.status === 'no_a11y'
+  const k = key => () => send({ t: 'key', k: key })
+
+  return (
+    <div className={`rmt ${big ? 'big' : ''}`} onClick={e => e.stopPropagation()}>
+      <div className="rmt-bar">
+        <b>🖥️ {d.name}</b>
+        <span className={`pill ${frame && age < 5 ? 'p-open' : 'p-pending'}`}>{waiting ? (noA11y ? 'צריך להפעיל נגישות' : 'מתחבר…') : age < 5 ? `שידור חי · ${fps} תמונות/שנ׳` : 'אין תמונה חדשה'}</span>
+        <div className="spacer" />
+        <select value={quality} onChange={e => setQuality(+e.target.value)} title="איכות">
+          <option value={30}>איכות נמוכה (מהיר)</option><option value={50}>איכות רגילה</option><option value={80}>איכות גבוהה</option>
+        </select>
+        <button className="ghost small" onClick={() => setBig(!big)}>{big ? '🗗 חלון' : '⛶ מסך מלא'}</button>
+        <button className="pink small" onClick={end}>✕ סיום</button>
+      </div>
+
+      <div className="rmt-main">
+        <div className="rmt-screen">
+          {frame ? <img ref={img} src={frame} draggable={false} alt="מסך הטאבלט"
+              onPointerDown={onDown} onPointerUp={onUp} onContextMenu={e => e.preventDefault()} />
+            : <div className="rmt-wait">
+              {noA11y ? <>
+                <h3>כדי לשלוט מרחוק צריך להפעיל פעם אחת את שירות הנגישות של Tabletkeff בטאבלט</h3>
+                <ol>
+                  <li>לחצו על הכפתור – בטאבלט ייפתחו הגדרות הנגישות (הקיוסק נפתח ל-10 דקות)</li>
+                  <li>בטאבלט: "אפליקציות שהורדו" ← Tabletkeff ← להפעיל ← אישור</li>
+                  <li>התמונה תופיע כאן תוך כמה שניות</li>
+                </ol>
+                <button className="green" onClick={() => { send({ t: 'open_a11y' }); toast('נשלח – בטאבלט נפתחות הגדרות הנגישות') }}>⚙️ פתיחת הגדרות הנגישות בטאבלט</button>
+              </> : <>
+                <div className="spin" />
+                <p>מתחבר לטאבלט… {Date.now() - started.current > 15000 ? 'הטאבלט צריך להיות דלוק ומחובר לאינטרנט (בדיקה כל 6 שניות).' : ''}</p>
+              </>}
+            </div>}
+        </div>
+        <div className="rmt-side">
+          <button onClick={k('back')}>↩️<span>חזרה</span></button>
+          <button onClick={k('home')}>🏠<span>בית</span></button>
+          <button onClick={k('recents')}>🗂️<span>אפליקציות פתוחות</span></button>
+          <button onClick={k('notifications')}>🔔<span>התראות</span></button>
+          <button onClick={() => send({ t: 'swipe', x: .5, y: .75, x2: .5, y2: .25, ms: 300 })}>⬆️<span>גלילה למטה</span></button>
+          <button onClick={() => send({ t: 'swipe', x: .5, y: .25, x2: .5, y2: .75, ms: 300 })}>⬇️<span>גלילה למעלה</span></button>
+          <button onClick={() => send({ t: 'wake' })}>💡<span>הדלקת מסך</span></button>
+          <div className="rmt-type">
+            <input placeholder="הקלדה בשדה הפתוח בטאבלט…" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendText()} />
+            <div className="row" style={{ gap: 4 }}>
+              <button className="small" onClick={sendText}>שליחה</button>
+              <button className="small ghost" onClick={() => send({ t: 'enter' })}>⏎ אנטר</button>
+            </div>
+          </div>
+          <p className="muted rmt-help">לחיצה = נגיעה · לחיצה ארוכה = נגיעה ארוכה · גרירה = החלקה</p>
+        </div>
+      </div>
+    </div>
+  )
+}

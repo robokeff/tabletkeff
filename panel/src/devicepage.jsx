@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { sb } from './supabase.js'
 import { shortUrl, fav } from './profiles.jsx'
 import { GroupOptions, activateGroup } from './App.jsx'
+import { RemoteScreen } from './remote.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -25,6 +26,7 @@ const Info = ({ icon, label, children }) => (
 
 export function DevicePage({ d, groups, profiles, brands = [], load, toast, close }) {
   const [tab, setTab] = useState('overview')
+  const [remote, setRemote] = useState(false)
   const [cmds, setCmds] = useState([])
   const [usage, setUsage] = useState([])
   const [name, setName] = useState(d.name || '')
@@ -58,6 +60,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
 
   return (
     <div className="dpage">
+      {remote && <div className="modal-bg rmt-bg"><RemoteScreen d={d} close={() => setRemote(false)} toast={toast} /></div>}
       <div className="row" style={{ marginBottom: 12 }}>
         <button className="ghost small" onClick={close}>→ חזרה לכל המכשירים</button>
         <span className="muted">מכשירים › {d.name}</span>
@@ -72,6 +75,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
               <div>{on ? '🟢 מחובר עכשיו' : `⚪ חיבור אחרון ${ago(d.last_seen)}`}</div>
             </div>
             <div className="dacts">
+              <button title="שליטה מרחוק – לראות את המסך ולעבוד על הטאבלט" className="rmt-btn" onClick={() => setRemote(true)}>🖥️ שליטה מרחוק</button>
               <button title="רענון" onClick={() => cmd('refresh', {}, 'רענון')}>🔄</button>
               <button title="צלצול לאיתור" onClick={() => cmd('buzz', { seconds: 15 }, 'צלצול')}>🔔</button>
               <button title="כיבוי מסך" onClick={() => cmd('lock', {}, 'כיבוי מסך')}>🔒</button>
@@ -84,6 +88,7 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
                 <GroupOptions groups={groups} profiles={profiles} />
               </select></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
+            <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>
             {p && <Info icon="🔑" label="קוד יציאה">{p.settings?.exit_code || "1234"}</Info>}
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
             <Info icon="📶" label="וויי-פיי">{d.ssid ? `${d.ssid}${info.wifi_rssi ? ` · ${info.wifi_rssi} dBm` : ''}` : null}</Info>

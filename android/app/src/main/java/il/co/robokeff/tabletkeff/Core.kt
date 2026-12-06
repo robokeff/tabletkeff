@@ -35,6 +35,7 @@ class App : Application() {
         if (Policy.isOwner(this)) runCatching { Policy.applyBaseline(this) }
         Sync.start(this)
         Kiosk.start(this)
+        Remote.start(this)
     }
 }
 

@@ -228,6 +228,18 @@ object Sync {
                 }
                 "lock" -> d.lockNow()
                 "buzz" -> mainHandler.post { Buzzer.buzz(ctx, p.optInt("seconds", 15)) }
+                // remote control needs the accessibility service: open its settings (kiosk opens for 10 min)
+                "open_a11y" -> {
+                    Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
+                    mainHandler.post {
+                        ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                        mainHandler.postDelayed({
+                            onAdminMode?.invoke(true)
+                            mainHandler.postDelayed({ runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, 800)
+                        }, 600)
+                    }
+                    result = "נפתחו הגדרות הנגישות בטאבלט"
+                }
                 "unlock_kiosk" -> {
                     val m = p.optInt("minutes", 15)
                     Prefs.adminUntil = if (m <= 0) Long.MAX_VALUE else System.currentTimeMillis() + m * 60_000L
@@ -350,6 +362,7 @@ object Telemetry {
     @Suppress("DEPRECATION")
     fun details(ctx: Context): JSONObject {
         val j = JSONObject()
+        j.put("remote_ready", KioskAccessibilityService.instance != null)
         runCatching {
             val st = android.os.StatFs(android.os.Environment.getDataDirectory().path)
             j.put("storage_total_gb", st.totalBytes / 1e9).put("storage_free_gb", st.availableBytes / 1e9)
