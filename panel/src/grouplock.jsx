@@ -1,3 +1,4 @@
+import { ScheduleEditor, TeacherLinkBox } from './sched.jsx'
 import React, { useState } from 'react'
 import { sb } from './supabase.js'
 
@@ -109,18 +110,10 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
         <div className="row"><h4 style={{ margin: 0, flex: 1 }}>🕒 שעות פעילות לקבוצה</h4>
           <label className="switch"><input type="checkbox" checked={!!sch.enabled} onChange={e => setSch({ ...sch, enabled: e.target.checked })} /><span /></label></div>
         <p className="muted" style={{ margin: '4px 0 8px' }}>{sch.enabled ? 'מחוץ לשעות האלה הטאבלטים נעולים (מסך "סגור"). גובר על לוח הזמנים של הפרופיל.' : `כבוי – הקבוצה משתמשת בלוח הזמנים של הפרופיל${prof?.schedule?.enabled ? '' : ' (שגם הוא כבוי: פתוח תמיד)'}.`}</p>
-        {sch.enabled && <>
-          <div className="row" style={{ marginBottom: 8 }}><span className="muted">תבניות:</span>
-            {[[[0, 1, 2, 3, 4], '08:00', '14:00', 'א׳–ה׳ 8–14'], [[0, 1, 2, 3, 4, 5], '08:00', '13:00', 'א׳–ו׳ 8–13'], [[0, 1, 2, 3, 4], '08:00', '16:00', 'א׳–ה׳ 8–16']].map(([d, o, c, t]) =>
-              <button key={t} className="ghost small" onClick={() => setSch({ enabled: true, days: Object.fromEntries(d.map(i => [i, { open: o, close: c }])) })}>{t}</button>)}</div>
-          <div className="days">{DAYS.map((n, i) => { const day = sch.days?.[i]; return (
-            <React.Fragment key={i}><b>{n}</b>
-              <label className="switch"><input type="checkbox" checked={!!day} onChange={e => setDay(i, e.target.checked ? { open: '08:00', close: '14:00' } : null)} /><span /></label>
-              {day ? <><input type="time" value={day.open} onChange={e => setDay(i, { ...day, open: e.target.value })} />
-                <input type="time" value={day.close} onChange={e => setDay(i, { ...day, close: e.target.value })} /></> : <><span className="muted">נעול כל היום</span><span /></>}
-            </React.Fragment>) })}</div>
-        </>}
+        {sch.enabled && <ScheduleEditor value={sch} onChange={v => setSch({ ...v, enabled: true })} closedText="נעול כל היום" />}
       </section>
+
+      <TeacherLinkBox g={g} toast={toast} />
 
       <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
         <button className="ghost" onClick={close}>ביטול</button>

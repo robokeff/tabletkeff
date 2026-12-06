@@ -798,10 +798,9 @@ class LauncherActivity : Activity() {
         val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
         for (k in 0..7) {
             val d = (today + k) % 7
-            val o = days.optJSONObject(d.toString())?.optString("open") ?: continue
-            val p = o.split(":"); if (p.size != 2) continue
-            val m = (p[0].toIntOrNull() ?: continue) * 60 + (p[1].toIntOrNull() ?: 0)
-            if (k == 0 && m <= nowMin) continue
+            val day = days.optJSONObject(d.toString()) ?: continue
+            val m = Schedule.ranges(day).map { it.first }.firstOrNull { k > 0 || it > nowMin } ?: continue
+            val o = "%02d:%02d".format(m / 60, m % 60)
             return if (k == 0) tr("ייפתח היום ב-") + o else tr("ייפתח ביום ") + tr(names[d]) + tr(" ב-") + o
         }
         return ""

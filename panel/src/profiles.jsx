@@ -1,3 +1,4 @@
+import { ScheduleEditor } from './sched.jsx'
 import React, { useEffect, useMemo, useState } from 'react'
 import { sb, SUPABASE_URL } from './supabase.js'
 import { BrandEditor, uploadImage } from './brands.jsx'
@@ -518,27 +519,12 @@ function SettingsTab({ draft, set }) {
 
 // ---------------- Schedule ----------------
 function ScheduleTab({ draft, set }) {
-  const sch = draft.schedule
-  const preset = (days, open, close) => { const d = {}; days.forEach(i => d[i] = { open, close }); set(['schedule'], { enabled: true, days: d }) }
+  const sch = draft.schedule || { enabled: false, days: {} }
   return (
     <div>
-      <div className="setrow"><div><b>להפעיל לוח זמנים</b><div className="muted">מחוץ לשעות המכשיר מציג מסך "סגור"</div></div>
+      <div className="setrow"><div><b>להפעיל לוח זמנים</b><div className="muted">מחוץ לשעות המכשיר מציג מסך "סגור". אפשר כמה חלונות פעילות ביום – למשל לנעול בהפסקות.</div></div>
         <label className="switch"><input type="checkbox" checked={!!sch.enabled} onChange={e => set(['schedule', 'enabled'], e.target.checked)} /><span /></label></div>
-      {sch.enabled && <>
-        <div className="row" style={{ margin: '10px 0' }}><span className="muted">תבניות מהירות:</span>
-          <button className="ghost small" onClick={() => preset([0, 1, 2, 3, 4], '08:00', '14:00')}>א׳–ה׳ 08:00–14:00</button>
-          <button className="ghost small" onClick={() => preset([0, 1, 2, 3, 4, 5], '08:00', '13:00')}>א׳–ו׳ 08:00–13:00</button>
-          <button className="ghost small" onClick={() => preset([0, 1, 2, 3, 4], '08:00', '16:00')}>א׳–ה׳ 08:00–16:00</button></div>
-        <div className="days">
-          {DAYS.map((n, i) => { const day = sch.days?.[i]; return (
-            <React.Fragment key={i}>
-              <b>{n}</b>
-              <label className="switch"><input type="checkbox" checked={!!day} onChange={e => set(['schedule', 'days', String(i)], e.target.checked ? { open: '08:00', close: '14:00' } : undefined)} /><span /></label>
-              {day ? <><input type="time" value={day.open} onChange={e => set(['schedule', 'days', String(i), 'open'], e.target.value)} />
-                <input type="time" value={day.close} onChange={e => set(['schedule', 'days', String(i), 'close'], e.target.value)} /></>
-                : <><span className="muted">סגור כל היום</span><span /></>}
-            </React.Fragment>) })}
-        </div></>}
+      {sch.enabled && <ScheduleEditor value={sch} onChange={v => set(['schedule'], { ...v, enabled: true })} />}
     </div>
   )
 }

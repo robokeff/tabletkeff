@@ -165,13 +165,20 @@ object Schedule {
         if (!sch.optBoolean("enabled")) return true
         val day = sch.optJSONObject("days")
             ?.optJSONObject((now.get(Calendar.DAY_OF_WEEK) - 1).toString()) ?: return false
-        val open = mins(day.optString("open")) ?: return false
-        val close = mins(day.optString("close")) ?: return false
         val cur = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        return cur in open until close
+        return ranges(day).any { (o, c) -> cur in o until c }
     }
 
-    private fun mins(s: String): Int? {
+    /** A day can have several activity windows (breaks in between); old format = one open/close. */
+    fun ranges(day: JSONObject): List<Pair<Int, Int>> {
+        val out = mutableListOf<Pair<Int, Int>>()
+        day.optJSONArray("ranges")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { r ->
+            val o = mins(r.optString("open")); val c = mins(r.optString("close")); if (o != null && c != null && c > o) out += o to c } }
+        if (out.isEmpty()) { val o = mins(day.optString("open")); val c = mins(day.optString("close")); if (o != null && c != null) out += o to c }
+        return out.sortedBy { it.first }
+    }
+
+    fun mins(s: String): Int? {
         val p = s.split(":")
         if (p.size != 2) return null
         return (p[0].toIntOrNull() ?: return null) * 60 + (p[1].toIntOrNull() ?: return null)

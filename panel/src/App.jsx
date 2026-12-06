@@ -15,6 +15,7 @@ import { Automations } from './automations.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
 import { Brands } from './brands.jsx'
 import { Contracts, contractAlerts, ManagerApp } from './business.jsx'
+import { TeacherPage } from './sched.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000
@@ -97,6 +98,8 @@ export default function App() {
     return () => { clearInterval(t); sb.removeChannel(ch) }
   }, [isAdmin, load])
 
+  const teacher = location.hash.match(/^#\/t\/([\w-]{20,})/)
+  if (teacher) return <TeacherPage token={teacher[1]} />
   if (!ready) return null
   if (!session) return <><Landing loginForm={<Login />} /><Banners /></>
   if (needMfa) return <MfaPrompt />
