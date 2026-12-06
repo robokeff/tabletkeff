@@ -452,7 +452,7 @@ function SettingsTab({ draft, set }) {
       </div>
       <Row title="מצב שוכב" desc="המסך מוצג לרוחב"><Sw k="landscape" /></Row>
       {s.landscape !== false && <Row title="כפיית מצב שוכב גם באפליקציות" desc="אפליקציות שנפתחות רק לאורך יסתובבו לרוחב. ברוב הטאבלטים זה עובד; אפליקציה מסוימת עלולה להיראות מתוחה או חתוכה. נדרשת הרשאת נגישות של Tabletkeff."><Sw k="force_landscape" /></Row>}
-      <Row title="קוד יציאה למנהל" desc="לחיצה 5 פעמים על הלוגו בטאבלט ואז הקוד">
+      <Row title="קוד יציאה למנהל" desc="לחיצה על ⚙ בטאבלט ואז הקוד">
         <input value={s.exit_code || ''} onChange={e => set(['settings', 'exit_code'], e.target.value.replace(/\D/g, ''))} style={{ width: 110, textAlign: 'center', fontSize: 18, letterSpacing: 3 }} /></Row>
       <Row title="חסימת אתרים שלא ברשימה" desc="רק אתרים מהפרופיל (במסך הבית או מאושרים) נפתחים"><Sw k="restrict_sites" /></Row>
       {s.restrict_sites && <Row title="דומיינים מותרים נוספים" desc="מופרדים בפסיק, למשל google.com">
