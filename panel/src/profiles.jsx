@@ -478,8 +478,8 @@ function SettingsTab({ draft, set }) {
       <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>
       <Row title="חשבון Google אחרי ההתקנה" desc="מיד אחרי סריקת ה-QR נפתח מסך הוספת חשבון Google (נדרש להתקנת אפליקציות מהחנות). אחרי שמוסיפים – הקיוסק ננעל לבד">
         <Switch on={s.google_account_setup !== false} onChange={v => set(['settings', 'google_account_setup'], v)} /></Row>
-      {s.google_account_setup !== false && <Row title="כתובת Gmail קבועה לכל הטאבלטים" desc="המערכת מקלידה את הכתובת במסך הכניסה של Google ולוחצת 'הבא' – נשאר רק להקליד את הסיסמה. הסיסמה לא נשמרת במערכת.">
-        <input dir="ltr" type="email" placeholder="school.tablets@gmail.com" defaultValue={s.google_email || ''} onBlur={e => set(['settings', 'google_email'], e.target.value.trim())} style={{ maxWidth: 260 }} /></Row>}
+      {s.google_account_setup !== false && <Row title="כתובת Gmail לטאבלטים" desc="מגיעה מההגדרות הכלליות לכל הפרופילים; אפשר לשנות לפרופיל הזה בלבד. הכתובת מוקלדת לבד במסך הכניסה של Google – נשאר רק להקליד סיסמה.">
+        <input dir="ltr" type="email" placeholder="school.tablets@gmail.com" key={s.google_email || ''} defaultValue={s.google_email || ''} onBlur={e => set(['settings', 'google_email'], e.target.value.trim())} style={{ maxWidth: 260 }} /></Row>}
       <Row title="כפתורי ניווט צפים באפליקציות" desc="◀ חזרה · ⌂ דף הבית · ▦ אפליקציות פתוחות · ✕ סגירת הכול – מופיעים כשנכנסים לאפליקציה מהקיוסק">
         <div className="row" style={{ gap: 6 }}>
           {(s.nav_bar !== false) && <select value={s.nav_bar_pos || 'left'} onChange={e => set(['settings', 'nav_bar_pos'], e.target.value)}><option value="left">שמאל</option><option value="center">מרכז</option><option value="right">ימין</option></select>}

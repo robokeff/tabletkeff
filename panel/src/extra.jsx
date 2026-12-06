@@ -400,6 +400,7 @@ export function SettingsTab({ settings, load, toast }) {
       alert_offline_hours: +s.alert_offline_hours || 48, alert_battery: +s.alert_battery || 15,
       sync_interval_sec: Math.max(15, +s.sync_interval_sec || 60),
       rollout_mode: s.rollout_mode || 'all', rollout_wait_min: Math.max(10, +s.rollout_wait_min || 60),
+      google_email: (s.google_email || '').trim(),
     }).eq('id', 1)
     toast(error ? error.message : 'נשמר'); load()
   }
@@ -438,6 +439,9 @@ export function SettingsTab({ settings, load, toast }) {
       </div>
       <div className="card">
         <h2>⚙️ הגדרות מערכת</h2>
+        <div className="field" style={{ marginBottom: 12 }}><label>📧 כתובת Gmail לכל הטאבלטים</label>
+          <input type="email" dir="ltr" placeholder="school.tablets@gmail.com" value={s.google_email || ''} onChange={e => setS({ ...s, google_email: e.target.value })} style={{ maxWidth: 320 }} />
+          <span className="muted" style={{ fontSize: 13 }}>חלה על כל הפרופילים, גם על חדשים. במסך הכניסה של Google הכתובת מוקלדת לבד ונשאר רק להקליד סיסמה בטאבלט. הסיסמה לא נשמרת במערכת.</span></div>
         <div className="row" style={{ gap: 20 }}>
           <div className="field"><label>התראה על מכשיר שלא התחבר (שעות)</label>
             <input type="number" value={s.alert_offline_hours ?? 48} onChange={e => setS({ ...s, alert_offline_hours: e.target.value })} style={{ width: 120 }} /></div>
