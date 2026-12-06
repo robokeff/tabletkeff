@@ -773,3 +773,5 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 }
 .bform input[type=color] { width: 48px; min-width: 48px; height: 36px; padding: 2px; flex: 0 0 auto; }
 @media (max-width: 700px) { body:has(.modal.wide) .fab, body:has(.modal.wide) .fabs { display: none !important; } }
+.btn.share { background: #25D366; color: #fff; border-color: #25D366; }
+.btn.share:hover { filter: brightness(.95); }

@@ -4,6 +4,19 @@ import { sb } from './supabase.js'
 import { protectContent } from './nocopy.js'
 
 const WA = WA_URL
+const SITE = 'https://robokeff.github.io/tabletkeff/'
+const SHARE_TEXT = `📱 Tabletkeff של רובוכיף – פינות טאבלטים שמנהלות את עצמן
+
+מערכת לניהול טאבלטים בבתי ספר ובמרחבים ציבוריים:
+🔒 נעילה במצב קיוסק – רק התכנים שבחרתם
+🧒 סינון תוכן וחסימת רשתות חברתיות
+🎬 ערוץ סרטונים סגור, בלי פרסומות והמלצות
+📲 התקנת אפליקציות ועדכונים אוטומטיים
+🖥️ שליטה מלאה במסך מרחוק, מהנייד
+🎨 מיתוג, לוח זמנים ומצב שיעור לכל בית ספר
+
+לכל היכולות: ${SITE}`
+const SHARE = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 const PHONE = '054-9985605'
 const waMsg = t => 'https://wa.me/972549985605?text=' + encodeURIComponent(t)
 
@@ -240,6 +253,7 @@ export default function Landing({ loginForm }) {
           <div className="row hero-btns">
             <a className="btn pink" href={WA} target="_blank">💬 לשיחה בוואטסאפ</a>
             <a className="btn ghost" href="#features">גלו את כל היכולות ↓</a>
+            <a className="btn share" href={SHARE} target="_blank" rel="noopener">📤 שיתוף בוואטסאפ</a>
           </div>
           <div className="hero-pts">
             <span>✓ עובד גם בלי אינטרנט</span><span>✓ רישום בסריקת QR</span><span>✓ אנדרואיד 11–15</span>
@@ -365,6 +379,7 @@ export default function Landing({ loginForm }) {
         <a href="#" onClick={e => { e.preventDefault(); setPage('privacy') }}>מדיניות פרטיות</a>·
         <a href="#" onClick={e => { e.preventDefault(); setPage('a11y') }}>הצהרת נגישות</a>·
         <a href={`tel:${PHONE.replace(/-/g, '')}`}>📞 {PHONE}</a>·
+        <a href={SHARE} target="_blank" rel="noopener">📤 שיתוף בוואטסאפ</a>·
         <a href="https://robokeff.co.il" target="_blank">robokeff.co.il</a></footer>
       <div className="m-cta"><a href={WA} target="_blank">💬 וואטסאפ</a><a href={`tel:${PHONE.replace(/-/g, '')}`}>📞 התקשרו</a><a href="#contact">✉️ השאירו פרטים</a></div>
       {prog > 0.08 && <button className="to-top" aria-label="חזרה למעלה" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}>↑</button>}
