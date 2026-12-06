@@ -14,6 +14,7 @@ import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
 import { Brands } from './brands.jsx'
+import { Contracts, contractAlerts, ManagerApp } from './business.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000
@@ -46,7 +47,8 @@ export default function App() {
   const [focus, setFocus] = useState(null)
   useMobileTables()
   const [toast, showToast] = useToast()
-  const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null, library: [], brands: [] })
+  const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null, library: [], brands: [], contracts: [] })
+  const [isManager, setIsManager] = useState(null)
 
   useEffect(() => {
     sb.auth.getSession().then(async ({ data }) => {
@@ -63,20 +65,25 @@ export default function App() {
     sb.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
       if (data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2') { setNeedMfa(true); return }
       setNeedMfa(false)
-      sb.rpc('claim_admin').then(({ data, error }) => setIsAdmin(error ? false : !!data))
+      sb.rpc('claim_admin').then(async ({ data, error }) => {
+        const admin = error ? false : !!data
+        if (!admin) { const r = await sb.rpc('manager_overview'); setIsManager(!!r.data) }
+        setIsAdmin(admin)
+      })
     })
   }, [session])
 
   const load = useCallback(async () => {
-    const [d, g, p, s, l, b] = await Promise.all([
+    const [d, g, p, s, l, b, c] = await Promise.all([
       sb.from('devices').select('*').order('enrolled_at', { ascending: false }),
       sb.from('groups').select('*').order('name'),
       sb.from('profiles').select('*').order('name'),
       sb.from('settings_global').select('*').single(),
       sb.from('library').select('*').order('title'),
       sb.from('brands').select('*').order('name'),
+      sb.from('contracts').select('*').order('end_date'),
     ])
-    setData({ devices: d.data || [], groups: g.data || [], profiles: p.data || [], settings: s.data, library: l.data || [], brands: b.data || [] })
+    setData({ devices: d.data || [], groups: g.data || [], profiles: p.data || [], settings: s.data, library: l.data || [], brands: b.data || [], contracts: c.data || [] })
   }, [])
 
   useEffect(() => {
@@ -93,6 +100,7 @@ export default function App() {
   if (!ready) return null
   if (!session) return <><Landing loginForm={<Login />} /><Banners /></>
   if (needMfa) return <MfaPrompt />
+  if (isAdmin === false && isManager) return <><ManagerApp toast={showToast} />{toast && <div className="toast">{toast}</div>}</>
   if (isAdmin === false) return (
     <div className="login card"><img src="/tabletkeff/logo.png" /><p>למשתמש הזה אין הרשאת ניהול.</p>
       <button onClick={() => sb.auth.signOut()}>יציאה</button></div>
@@ -101,7 +109,7 @@ export default function App() {
 
   const ctx = { ...data, load, toast: showToast, focus }
   const pending = data.devices.filter(d => !d.group_id).length
-  const alertCount = computeAlerts(data.devices, data.groups, data.settings).length
+  const alertCount = computeAlerts(data.devices, data.groups, data.settings).length + contractAlerts(data.contracts).length
   return (
     <>
       <div className="top">
@@ -109,7 +117,7 @@ export default function App() {
         <button className="burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
         <div className={`tabs ${menu ? 'open' : ''}`} onClick={() => setMenu(false)}>
           {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
-            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['videos', 'סרטונים'], ['brands', 'מיתוג'],
+            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['videos', 'סרטונים'], ['brands', 'מיתוג'], ['contracts', 'חוזים'],
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
@@ -132,6 +140,7 @@ export default function App() {
         {tab === 'library' && <Library {...ctx} />}
         {tab === 'videos' && <Videos {...ctx} />}
         {tab === 'brands' && <Brands {...ctx} />}
+        {tab === 'contracts' && <Contracts {...ctx} />}
         {tab === 'settings' && <SettingsTab {...ctx} session={session} />}
       </main>
       {toast && <div className="toast">{toast}</div>}

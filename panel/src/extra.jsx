@@ -3,6 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { sb, SUPABASE_URL } from './supabase.js'
 import { shortUrl, normUrl, linkKey } from './profiles.jsx'
+import { ManagersBox, contractAlerts } from './business.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -34,14 +35,19 @@ export function computeAlerts(devices = [], groups = [], s) {
   return out
 }
 
-export function Alerts({ devices, groups, settings, load, toast }) {
+export function Alerts({ devices, groups, settings, load, toast, contracts = [] }) {
   const list = computeAlerts(devices, groups, settings)
+  const ending = contractAlerts(contracts)
   const gName = id => groups.find(g => g.id === id)?.name || ''
   const kinds = { offline: '📴 לא מחובר', battery: '🔋 סוללה חלשה', area: '📍 יצא מהאזור', exit: '🔐 קוד שגוי' }
   return (
     <div className="card">
       <h2>התראות</h2>
       <p className="muted">ההתראות מחושבות כל הזמן. את הספים משנים בלשונית "הגדרות", ואת אזור בית הספר מגדירים בלשונית "קבוצות".</p>
+      {ending.length > 0 && <div className="note" style={{ marginBottom: 12 }}><b>📑 חוזים שמסתיימים:</b> {ending.map(c => {
+        const n = Math.ceil((new Date(c.end_date + 'T23:59:59') - Date.now()) / 864e5)
+        return <span key={c.id} className={`pill ${n < 0 ? 'p-closed' : 'p-pending'}`} style={{ margin: 2 }}>{c.name} · {n < 0 ? `הסתיים לפני ${-n} ימים` : `עוד ${n} ימים`}</span>
+      })}</div>}
       {list.length === 0 ? <p>✅ אין התראות כרגע. הכול תקין.</p> :
         <table><thead><tr><th>סוג</th><th>מכשיר</th><th>קבוצה</th><th>פרטים</th><th></th></tr></thead>
           <tbody>{list.map((a, i) => (
@@ -386,7 +392,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
 }
 
 // ======================= Settings + 2FA =======================
-export function SettingsTab({ settings, load, toast }) {
+export function SettingsTab({ settings, load, toast, groups = [] }) {
   const [s, setS] = useState(settings || {})
   const [factors, setFactors] = useState([])
   const [enroll, setEnroll] = useState(null)
@@ -464,6 +470,7 @@ export function SettingsTab({ settings, load, toast }) {
           </div>
         </div>
       </div>
+      <ManagersBox groups={groups} toast={toast} />
     </>
   )
 }

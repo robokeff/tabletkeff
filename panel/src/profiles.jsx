@@ -679,6 +679,9 @@ function ContentFilter({ s, set }) {
           <label key={v} className={`cf-opt ${lvl === v ? 'on' : ''}`}><input type="radio" name="cf" checked={lvl === v} onChange={() => set(['settings', 'content_filter'], v)} />
             <b>{t}</b><span className="muted">{d}</span></label>))}
       </div>
+      <div className="row" style={{ width: '100%' }}><div style={{ flex: 1, minWidth: 0 }}><b>📵 חסימת פרסומות בכל האפליקציות</b>
+        <div className="muted">פרסומות ומעקב נחסמים בכל הטאבלט – באפליקציות חינמיות, במשחקים ובאתרים (דרך AdGuard DNS, כולל סינון משפחתי). אפליקציה מסוימת עלולה לעבוד פחות טוב בלי הפרסומות שלה.</div></div>
+        <Switch on={!!s.block_ads} onChange={v => set(['settings', 'block_ads'], v)} /></div>
       <div className="row" style={{ width: '100%' }}><div style={{ flex: 1, minWidth: 0 }}><b>🚫 חסימת רשתות חברתיות</b>
         <div className="muted">האתרים נחסמים בדפדפן והאפליקציות מוסתרות מהטאבלט. אתר או אפליקציה שהוספתם בעצמכם לפרופיל לא ייחסמו.</div></div>
         <Switch on={social} onChange={v => set(['settings', 'block_social'], v)} /></div>

@@ -113,7 +113,8 @@ object Filter {
         val level = s.optString("content_filter", "family")
         // 1) private DNS for the whole tablet (all apps, not only our browser)
         runCatching {
-            val host = DNS[level]
+            // "block ads": AdGuard DNS blocks ad and tracker servers in every app (family = also adult content + safe search)
+            val host = if (s.optBoolean("block_ads", false)) (if (level == "off") "dns.adguard-dns.com" else "family.adguard-dns.com") else DNS[level]
             if (host != null) {
                 if (Prefs.dnsHost != host) { val r = d.setGlobalPrivateDnsModeSpecifiedHost(a, host); if (r == 0) Prefs.dnsHost = host }
                 d.addUserRestriction(a, UserManager.DISALLOW_CONFIG_PRIVATE_DNS)
