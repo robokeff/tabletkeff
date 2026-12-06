@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { sb } from './supabase.js'
 import { shortUrl, fav } from './profiles.jsx'
+import { GroupOptions, activateGroup } from './App.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -78,9 +79,9 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
           </div>
           <div className="dinfos">
             <Info icon="🏫" label="קבוצה">
-              <select value={d.group_id || ''} onChange={e => patch({ group_id: e.target.value || null, status: 'active' }, 'assign_group')}>
+              <select value={d.group_id || ''} onChange={async e => { await activateGroup(groups, e.target.value); patch({ group_id: e.target.value || null, status: 'active' }, 'assign_group') }}>
                 <option value="">ממתין לשיוך</option>
-                {groups.filter(x => x.active || x.id === d.group_id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+                <GroupOptions groups={groups} profiles={profiles} />
               </select></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>

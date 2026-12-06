@@ -464,7 +464,7 @@ function ScheduleTab({ draft, set }) {
 // ---------------- Groups ----------------
 function GroupsTab({ draft, groups, devices, load, toast }) {
   const [q, setQ] = useState('')
-  const list = groups.filter(g => g.active && (!q || g.name.includes(q)))
+  const list = groups.filter(g => (g.active || g.profile_id === draft.id) && (!q || g.name.includes(q)))
   async function toggle(g) {
     const on = g.profile_id === draft.id
     await sb.from('groups').update({ profile_id: on ? null : draft.id }).eq('id', g.id)

@@ -276,6 +276,25 @@ object Sync {
     }
 
     private var lastUpdateTry = 0
+    /** Admin menu "update version": check the server now and install a newer Tabletkeff if there is one. */
+    fun updateNow(ctx: Context, done: (String) -> Unit) {
+        exec.execute {
+            val msg = runCatching {
+                val r = JSONObject(Api.rpc("device_sync", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret)
+                    .put("p_info", Telemetry.collect(ctx))))
+                Prefs.lastSync = r
+                val a = r.optJSONObject("agent")
+                val v = a?.optInt("version_code", 0) ?: 0
+                val url = a?.optString("apk_url").orEmpty()
+                if (v > BuildConfig.VERSION_CODE && url.startsWith("https")) {
+                    Installer.installFromUrl(ctx, url)
+                    tr("מוריד ומתקין גרסה ") + v + "…"
+                } else tr("הגרסה מעודכנת ✓") + " (v" + BuildConfig.VERSION_CODE + ")"
+            }.getOrElse { tr("אין חיבור לשרת") + ": " + (it.message ?: "") }
+            mainHandler.post { done(msg) }
+        }
+    }
+
     private fun selfUpdate(ctx: Context, agent: JSONObject?) {
         agent ?: return
         val v = agent.optInt("version_code", 0)

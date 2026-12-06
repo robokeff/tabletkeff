@@ -676,3 +676,5 @@ html.nocopy img { -webkit-user-drag: none; user-drag: none; pointer-events: auto
 @media (max-width: 900px) { .kup .kup-t { display: none; } .kup { padding: 6px 10px; font-size: 18px; } .kup-stats { grid-template-columns: 1fr 1fr; } }
 .wrow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 12px; margin-bottom: 6px; flex-wrap: wrap; }
 .wrow b { flex: 1; min-width: 120px; }
+.gsel { max-width: 200px; padding: 5px 8px; font-size: 14px; border-radius: 10px; }
+.gsel.none { border-color: #f2d48a; background: #fff8e6; }

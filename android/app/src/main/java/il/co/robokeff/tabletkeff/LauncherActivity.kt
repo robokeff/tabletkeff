@@ -207,6 +207,7 @@ class LauncherActivity : Activity() {
             "⚙️ " + tr("הגדרות אנדרואיד"),
             "📶 " + tr("וויי-פיי"),
             "🔄 " + tr("רענון עכשיו"),
+            "⬆️ " + tr("עדכון גרסה") + " (v" + BuildConfig.VERSION_CODE + ")",
             "🛡️ " + tr("הרשאות"),
             "🔐 " + tr("נעילה חזרה למצב קיוסק"),
         )
@@ -218,12 +219,18 @@ class LauncherActivity : Activity() {
                     1 -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     2 -> startActivity(Intent(this, WifiActivity::class.java))
                     3 -> { Sync.now(this); Toast.makeText(this, tr("מתעדכן…"), Toast.LENGTH_SHORT).show() }
-                    4 -> startActivity(Intent(this, PermissionsActivity::class.java))
-                    5 -> relock()
+                    4 -> updateVersion()
+                    5 -> startActivity(Intent(this, PermissionsActivity::class.java))
+                    6 -> relock()
                 }
             }
             .setNegativeButton(tr("סגירה"), null)
             .show()
+    }
+
+    private fun updateVersion() {
+        Toast.makeText(this, tr("בודק אם יש גרסה חדשה…"), Toast.LENGTH_SHORT).show()
+        Sync.updateNow(this) { msg -> if (!isFinishing) Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
     }
 
     /** Every launchable app on the tablet (admin only). */
@@ -389,6 +396,7 @@ class LauncherActivity : Activity() {
             addView(TextView(context).apply { text = tr("מצב מנהל: הקיוסק פתוח  "); textSize = 16f; setTextColor(Brand.NAVY) })
             addView(Button(context).apply { text = tr("נעל חזרה"); setOnClickListener { relock() } })
             addView(Button(context).apply { text = tr("כל האפליקציות"); setOnClickListener { allApps() } })
+            addView(Button(context).apply { text = "⬆️ " + tr("עדכון גרסה"); setOnClickListener { updateVersion() } })
             addView(Button(context).apply { text = tr("תפריט"); setOnClickListener { adminMenu() } })
             addView(Button(context).apply {
                 text = "הרשאות"

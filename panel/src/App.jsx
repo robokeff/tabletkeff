@@ -314,7 +314,15 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
                     <td><input type="checkbox" checked={sel.has(d.id)} onChange={() => toggle(d.id)} /></td>
                     <td><a href="#" onClick={e => { e.preventDefault(); setDetail(d) }}><b>{d.name}</b></a>
                       <div className="muted">{d.manufacturer} {d.model} · אנדרואיד {d.android_version}</div></td>
-                    <td>{gName(d.group_id) || <span className="muted">—</span>}</td>
+                    <td><select className={`gsel ${d.group_id ? '' : 'none'}`} value={d.group_id || ''} title="שיוך לקבוצה" onChange={async e => {
+                      const v = e.target.value || null; await activateGroup(groups, v)
+                      const { error } = await sb.from('devices').update({ group_id: v, status: 'active' }).eq('id', d.id)
+                      if (!error) { await sb.from('audit_log').insert({ action: 'assign_group', details: { devices: [d.id], patch: { group_id: v } } }); await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' }) }
+                      toast(error ? `שגיאה: ${error.message}` : `שויך ל-${gName(v) || 'ללא קבוצה'}`); load()
+                    }}>
+                      <option value="">— ממתין לשיוך —</option>
+                      <GroupOptions groups={groups} profiles={profiles} />
+                    </select></td>
                     <td className="muted">{profOf(d)?.name || '—'}</td>
                     <td><StatePill d={d} /></td>
                     <td><Battery v={d.battery} charging={d.charging} /></td>
@@ -335,9 +343,9 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
         {ids.length > 0 && (
           <div className="actions">
             <b>{ids.length} נבחרו:</b>
-            <select onChange={e => { if (e.target.value) update({ group_id: e.target.value === 'none' ? null : e.target.value, status: 'active' }, 'assign_group'); e.target.value = '' }} defaultValue="">
+            <select onChange={e => { const v = e.target.value; if (v) { activateGroup(groups, v); update({ group_id: v === 'none' ? null : v, status: 'active' }, 'assign_group') } e.target.value = '' }} defaultValue="">
               <option value="">שיוך לקבוצה…</option>
-              {groups.filter(g => g.active).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+              <GroupOptions groups={groups} profiles={profiles} />
               <option value="none">ללא קבוצה</option>
             </select>
             <button className="yellow" onClick={() => setModal({ type: 'message' })}>💬 הודעה</button>
@@ -441,6 +449,19 @@ function Prompt({ title, label, onOk, onCancel, multiline }) {
   )
 }
 
+// group <option>s: active groups first, inactive ones marked; profile shown to tell same-named groups apart
+export function GroupOptions({ groups, profiles = [] }) {
+  const pn = g => profiles.find(p => p.id === g.profile_id)?.name
+  const label = g => `${g.name}${pn(g) ? ` · ${pn(g)}` : ''}${g.active ? '' : ' (לא פעילה)'}`
+  const sorted = [...groups].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'he'))
+  return sorted.map(g => <option key={g.id} value={g.id}>{label(g)}</option>)
+}
+// assigning a device to an inactive group turns the group on
+export async function activateGroup(groups, id) {
+  const g = groups.find(x => x.id === id)
+  if (g && !g.active) await sb.from('groups').update({ active: true }).eq('id', id)
+}
+
 // ======================= Groups =======================
 function Groups({ groups, profiles, devices, load, toast, focus }) {
   const [name, setName] = useState('')
@@ -451,13 +472,16 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
   const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
   async function add() {
     if (!name.trim()) return
-    const { error } = await sb.from('groups').insert({ name: name.trim(), profile_id: profiles[0]?.id || null })
-    toast(error ? error.message : 'הקבוצה נוספה'); setName(''); load()
+    if (groups.some(g => g.name.trim() === name.trim()) && !confirm(`כבר יש קבוצה בשם "${name.trim()}". ליצור עוד אחת?`)) return
+    const { error } = await sb.from('groups').insert({ name: name.trim(), profile_id: profiles[0]?.id || null, active: true })
+    toast(error ? error.message : 'הקבוצה נוספה'); setName(''); if (!error) { setShow('active'); setQ('') } load()
   }
   async function patch(g, p) {
-    await sb.from('groups').update(p).eq('id', g.id)
+    const { error } = await sb.from('groups').update(p).eq('id', g.id)
+    if (error) return toast(`שגיאה: ${error.message}`)
     const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
     if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    toast('profile_id' in p ? `הפרופיל של "${g.name}" עודכן${ids.length ? ` ונשלח ל-${ids.length} מכשירים` : ''}` : 'נשמר ✓')
     load()
   }
   return (
