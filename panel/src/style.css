@@ -756,3 +756,20 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .vpreview-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#1e2b3e;color:#fff}
 .vpreview-bar .btn-l{color:#fff}
 .vpreview iframe{flex:1;border:0;width:100%}
+/* brand editor on phones: never wider than the screen */
+.beditor > * { min-width: 0; }
+.bform .row { flex-wrap: wrap; }
+.bform .field { min-width: 0; }
+.bform input:not([type=color]):not([type=checkbox]):not([type=range]), .bform select, .bform textarea { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 700px) {
+  .modal-bg:has(.modal.wide) { padding: 0; align-items: stretch; }
+  .modal.wide { width: 100%; max-height: none; height: 100%; border-radius: 0; padding: 12px; }
+  .modal.wide > .row:first-child { position: sticky; top: -12px; background: #fff; z-index: 3; padding: 8px 0; }
+  .bside { position: static; }
+  .themes { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .theme { min-width: 0; }
+  .bpb { grid-template-columns: repeat(3, 1fr); }
+  .imgpick { flex-wrap: wrap; }
+}
+.bform input[type=color] { width: 48px; min-width: 48px; height: 36px; padding: 2px; flex: 0 0 auto; }
+@media (max-width: 700px) { body:has(.modal.wide) .fab, body:has(.modal.wide) .fabs { display: none !important; } }
