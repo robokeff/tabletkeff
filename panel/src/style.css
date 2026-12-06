@@ -448,3 +448,27 @@ img, iframe, video { max-width: 100%; }
 .selbar { background: #fff8e8; border: 1.5px solid var(--yellow); position: sticky; top: 130px; z-index: 4; }
 .lrow.picked { outline: 2px solid var(--yellow); }
 .lrow input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* ---- apps tab: mobile ---- */
+.appgrid > * { min-width: 0; }
+.appcard .lmain .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appcard .acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.appcard .store { text-decoration: none; font-size: 18px; padding: 4px; }
+.playbox, .playbox .row { min-width: 0; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 900px) {
+  .appgrid { grid-template-columns: minmax(0, 1fr); }
+  .appcard { flex-wrap: wrap; padding: 10px; gap: 8px; }
+  .appcard img, .appcard .noicon { width: 40px; height: 40px; flex: none; }
+  .appcard .lmain { flex: 1 1 0; }
+  .appcard .lmain b, .appcard .lmain .muted { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .appcard .acts { flex-direction: row; flex-basis: 100%; }
+  .appcard .acts button { flex: 1; }
+  .appcard .acts .pill { flex: 1; text-align: center; }
+  .playbox { padding: 12px; }
+  .playbox .row { flex-wrap: wrap; }
+  .playbox .row > select, .playbox .row > button, .playbox .row > .search { flex: 1 1 100%; min-width: 0; width: 100%; }
+  .playbox .row > span.muted { flex-basis: 100%; }
+  .apps-head { flex-wrap: wrap; }
+  .apps-head h3 { flex: 1; }
+  .apps-head .search { order: 3; flex-basis: 100%; }
+}

@@ -248,6 +248,10 @@ function SitesTab({ draft, set, library, load, toast }) {
 }
 
 // ---------------- Apps ----------------
+function AppIcon({ src }) {
+  const [bad, setBad] = useState(false)
+  return src && !bad ? <img src={src} onError={() => setBad(true)} alt="" /> : <span className="noicon">📱</span>
+}
 function AppsTab({ draft, set, library, load, toast }) {
   const [q, setQ] = useState('')
   const [pq, setPq] = useState('')
@@ -303,7 +307,7 @@ function AppsTab({ draft, set, library, load, toast }) {
         {res && (res.length === 0 ? <p className="muted">לא נמצאו תוצאות.</p> :
           <div className="appgrid" style={{ marginTop: 10 }}>{res.map(r => (
             <div key={r.package} className="appcard">
-              {r.icon_url ? <img src={r.icon_url} /> : <span className="noicon">📱</span>}
+              <AppIcon src={r.icon_url} />
               <div className="lmain"><b>{r.title}</b><span className="muted">{r.developer || r.package}</span>
                 <div className="tags">
                   {r.topic && <span>{r.topic}</span>}
@@ -314,15 +318,15 @@ function AppsTab({ draft, set, library, load, toast }) {
                   {r.ads && <span>פרסומות</span>}
                   {r.in_app_purchases && <span>רכישות בתוך האפליקציה</span>}
                 </div></div>
-              <a className="muted" href={`https://play.google.com/store/apps/details?id=${r.package}`} target="_blank" title="פתיחה בחנות">↗</a>
-              {mine.some(x => x.package === r.package) ? <span className="pill p-open">ברשימה שלי</span> :
-                <div className="col"><button className="green small" onClick={() => addMine(r, true)}>+ לפרופיל</button>
-                  <button className="ghost small" onClick={() => addMine(r, false)}>שמירה בלבד</button></div>}
+              <a className="muted store" href={`https://play.google.com/store/apps/details?id=${r.package}`} target="_blank" title="פתיחה בחנות">↗</a>
+              <div className="acts">{mine.some(x => x.package === r.package) ? <span className="pill p-open">✓ ברשימה שלי</span> : <>
+                <button className="green small" onClick={() => addMine(r, true)}>+ לפרופיל</button>
+                <button className="ghost small" onClick={() => addMine(r, false)}>שמירה בלבד</button></>}</div>
             </div>))}</div>)}
         <p className="muted" style={{ margin: '8px 0 0' }}>אפליקציות מהחנות נשמרות ב"אפליקציות שלי" ואפשר לבחור אותן בכל פרופיל. אפליקציה עם קובץ APK מותקנת כבר עכשיו. אפליקציה מהחנות (כולל אפליקציות בתשלום שנרכשו) תותקן אוטומטית אחרי החיבור ל-Android Management.</p>
       </div>
 
-      <div className="toolbar" style={{ marginTop: 14 }}>
+      <div className="toolbar apps-head" style={{ marginTop: 14 }}>
         <h3 style={{ margin: 0 }}>האפליקציות שלי ({mine.length})</h3>
         <input className="search" placeholder="חיפוש באפליקציות שלי…" value={q} onChange={e => setQ(e.target.value)} />
         <span className="muted">{draft.apps.length} בפרופיל</span>
@@ -331,7 +335,7 @@ function AppsTab({ draft, set, library, load, toast }) {
         <div className="appgrid">{list.map(x => { const on = inProf(x); return (
           <div key={x.id} className={`appcard pick ${on ? 'on' : ''}`} onClick={() => toggle(x)}>
             <input type="checkbox" checked={on} readOnly />
-            {x.icon_url ? <img src={x.icon_url} /> : <span className="noicon">📱</span>}
+            <AppIcon src={x.icon_url} />
             <div className="lmain"><b>{x.title}</b><span className="muted" dir="ltr">{x.package}</span>
               <span className={`pill ${x.apk_url ? 'p-open' : 'p-pending'}`} style={{ alignSelf: 'flex-start' }}>{x.apk_url ? 'APK · מותקן עכשיו' : 'Google Play'}</span></div>
           </div>) })}</div>}
