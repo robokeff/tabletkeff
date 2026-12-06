@@ -795,3 +795,21 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .tstate { font-size: 18px; font-weight: 700; padding: 12px 14px; border-radius: 12px; background: #eef5fb; }
 .tstate.off { background: #fde8ef; color: #b0305c; } .tstate.on { background: #eaf6dd; color: #4c7a1b; }
 @media (max-width: 600px) { .sday-h { min-width: 100%; } }
+/* landing: teachers & schedule */
+.tch { display: grid; grid-template-columns: 340px 1fr; gap: 28px; align-items: center; max-width: 1000px; margin: 0 auto; }
+@media (max-width: 820px) { .tch { grid-template-columns: 1fr; } .tch-phone { margin: 0 auto; } }
+.tch-phone { width: 320px; max-width: 100%; background: #fff; border: 8px solid #1e2b3e; border-radius: 30px; padding: 16px 14px; box-shadow: 0 18px 40px rgba(30,43,62,.18); display: flex; flex-direction: column; gap: 10px; }
+.tch-top b { display: block; font-size: 18px; } .tch-top small { color: #6b7a90; }
+.tch-state { background: #eef5fb; border-radius: 12px; padding: 10px; font-weight: 700; }
+.tch-btns { display: flex; gap: 6px; } .tch-btns span { flex: 1; text-align: center; border-radius: 10px; padding: 8px 4px; font-size: 13px; font-weight: 700; color: #fff; }
+.tch-btns .p { background: var(--pink); } .tch-btns .g { background: var(--green); }
+.tch-day { background: #fafcfe; border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.tch-bar { position: relative; height: 22px; background: #e9eef4; border-radius: 6px; overflow: hidden; }
+.tch-bar i { position: absolute; top: 0; bottom: 0; background: #8eb946; border-radius: 4px; }
+.tch-hours { display: flex; justify-content: space-between; font-size: 10px; color: #6b7a90; }
+.tch-day small { color: #6b7a90; font-size: 11px; }
+.tch-tpls { display: flex; flex-wrap: wrap; gap: 5px; } .tch-tpls span { font-size: 12px; border: 1.5px solid var(--line); border-radius: 999px; padding: 3px 9px; }
+.tch-tpls .on { border-color: var(--blue); background: #eaf5fd; font-weight: 700; }
+.tch-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 560px) { .tch-list { grid-template-columns: 1fr; } }
+.tch-i { display: flex; gap: 10px; background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 4px 14px rgba(30,43,62,.06); }
+.tch-i > span { font-size: 24px; } .tch-i b { display: block; } .tch-i small { color: #6b7a90; }
