@@ -86,6 +86,12 @@ class LauncherActivity : Activity() {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        // draw under the bottom navigation bar, so the sentence ticker can live inside it
+        runCatching {
+            window.setDecorFitsSystemWindows(false)
+            window.navigationBarColor = Color.TRANSPARENT
+            window.isNavigationBarContrastEnforced = false
+        }
         buildUi()
     }
 
@@ -397,6 +403,17 @@ class LauncherActivity : Activity() {
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(col, FrameLayout.LayoutParams(-1, -1))
+        // keep the header below the status bar; the ticker fills the navigation-bar strip at the bottom
+        root.setOnApplyWindowInsetsListener { _, ins ->
+            val bars = ins.getInsets(android.view.WindowInsets.Type.systemBars())
+            col.setPadding(bars.left, bars.top, bars.right, 0)
+            if (::tickerView.isInitialized) {
+                tickerView.minHeight = maxOf(bars.bottom, dp(34))
+                tickerView.setPadding(0, if (bars.bottom > 0) dp(2) else dp(6), 0, if (bars.bottom > 0) dp(2) else dp(6))
+            }
+            if (::grid.isInitialized) grid.setPadding(grid.paddingLeft, grid.paddingTop, grid.paddingRight, dp(24) + maxOf(bars.bottom, dp(34)))
+            ins
+        }
 
         // header
         header = LinearLayout(this).apply {
@@ -500,10 +517,11 @@ class LauncherActivity : Activity() {
         // bottom ticker: running sentences about education, technology, innovation and Israel
         tickerView = TextView(this).apply {
             textSize = 17f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
-            setBackgroundColor(0x991E2B3E.toInt())
+            setBackgroundColor(0xCC1E2B3E.toInt())
             setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
             setPadding(0, dp(6), 0, dp(6))
             isClickable = false
+            gravity = Gravity.CENTER_VERTICAL
             isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
             marqueeRepeatLimit = -1; isSelected = true; isFocusable = false
             setHorizontallyScrolling(true)
