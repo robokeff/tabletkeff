@@ -71,7 +71,7 @@ class LauncherActivity : Activity() {
     private lateinit var weatherView: TextView
     private lateinit var batteryView: TextView
     private lateinit var greetView: TextView
-    private var tileStyle = "solid"
+    private var tileStyle = "icon"
     private var tileText = 18f
     private var iconSize = 64
     private var tileRadius = 24
@@ -162,7 +162,11 @@ class LauncherActivity : Activity() {
         val on = wifiConnected()
         @Suppress("DEPRECATION")
         val ssid = if (on) runCatching { getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" } }.getOrNull() else null
-        wifiBtn.text = if (on) "✓ " + (ssid ?: tr("וויי-פיי")) else "✕ " + tr("וויי-פיי")
+        // small pill: icon + network name (shortened)
+        wifiBtn.text = if (on) "📶 " + (ssid ?: tr("וויי-פיי")) else "✕ " + tr("וויי-פיי")
+        wifiBtn.textSize = 13f
+        wifiBtn.maxWidth = dp(150); wifiBtn.isSingleLine = true; wifiBtn.ellipsize = android.text.TextUtils.TruncateAt.END
+        wifiBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
         wifiBtn.background = rounded(if (on) Brand.GREEN else 0xFFE0565B.toInt(), dp(20).toFloat())
         wifiBtn.contentDescription = if (on) tr("מחובר לוויי-פיי") else tr("לא מחובר לוויי-פיי")
     }
@@ -656,8 +660,16 @@ class LauncherActivity : Activity() {
         // brand sizes
         fun bi(k: String, def: Int) = brand?.optInt(k, def)?.takeIf { it > 0 } ?: def
         brandTitle.textSize = bi("title_size", 24).toFloat()
-        logoView.layoutParams = logoView.layoutParams.apply { height = dp(bi("logo_height", 72)) }
-        header.minimumHeight = dp(bi("header_height", 88))
+        // exact header height from the brand; logo, clock and buttons shrink to fit inside it
+        val hh = bi("header_height", 88).coerceIn(40, 220)
+        logoView.layoutParams = logoView.layoutParams.apply { height = dp(minOf(bi("logo_height", 72), hh - 10)) }
+        header.minimumHeight = 0
+        header.layoutParams = (header.layoutParams ?: LinearLayout.LayoutParams(-1, -2)).apply { height = dp(hh) }
+        header.setPadding(header.paddingLeft, 0, header.paddingRight, 0)
+        val small = hh < 70
+        clock.textSize = if (small) minOf(clock.textSize / resources.displayMetrics.scaledDensity, (hh * 0.32f)) else clock.textSize / resources.displayMetrics.scaledDensity
+        dateView.visibility = if (hh < 60) View.GONE else dateView.visibility
+        brandTitle.textSize = minOf(bi("title_size", 24).toFloat(), hh * 0.34f)
         tileText = bi("tile_text_size", 18).toFloat(); iconSize = bi("icon_size", 64); tileRadius = bi("tile_radius", 24)
         tileColors = brand?.optJSONArray("tile_colors")?.let { a -> IntArray(a.length()) { i -> runCatching { Color.parseColor(a.getString(i)) }.getOrDefault(Brand.TILES[i % 4]) } }
             ?.takeIf { it.isNotEmpty() } ?: Brand.TILES

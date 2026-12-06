@@ -117,6 +117,16 @@ class WebActivity : Activity() {
         val bar = topBar(if (hideBar) "" else url, if (single) null else ({ if (web.canGoBack()) web.goBack() else finish() }))
         val titleView = bar.getChildAt(bar.childCount - 1) as? TextView
         web.webChromeClient = object : android.webkit.WebChromeClient() {
+            // full-screen video (YouTube's ⛶ button, the video channel)
+            private var full: View? = null
+            override fun onShowCustomView(v: View, cb: CustomViewCallback) {
+                full = v
+                (window.decorView as android.widget.FrameLayout).addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
+                v.setBackgroundColor(android.graphics.Color.BLACK)
+            }
+            override fun onHideCustomView() {
+                full?.let { (window.decorView as android.widget.FrameLayout).removeView(it) }; full = null
+            }
             override fun onReceivedTitle(view: WebView, title: String?) {
                 val t = title?.takeIf { it.isNotBlank() && !it.startsWith("http") && !it.contains("://") }
                 titleView?.text = if (hideBar) (t ?: "") else (view.url ?: "")

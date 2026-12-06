@@ -11,7 +11,7 @@ export async function uploadImage(file, folder = 'brand') {
 
 const DEF = { name: 'מיתוג חדש', title: 'ברוכים הבאים', header_color: '#1E2B3E', text_color: '#FFFFFF', wallpaper_url: '', logo_url: '',
   title_size: 24, tile_text_size: 18, icon_size: 64, header_height: 88, logo_height: 72, tile_radius: 24, tile_colors: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'],
-  tile_style: 'solid', widgets: { clock: true, date: true, weather: false, greeting: false, battery: true, wifi: true, ticker: true, clock_size: 26 } }
+  tile_style: 'icon', widgets: { clock: true, date: true, weather: false, greeting: false, battery: true, wifi: true, ticker: true, clock_size: 26 } }
 
 
 // built-in looks: one click sets colors, tile style, sizes and a background picture

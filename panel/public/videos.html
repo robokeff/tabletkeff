@@ -57,6 +57,11 @@
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 0 24px; }
   footer a { color: var(--muted); }
   body.app footer, body.app .ext { display: none; }
+  /* on the tablet the video takes the whole screen */
+  body.app .modal { padding: 0; background: #000; }
+  body.app .player { width: 100vw; height: 100vh; display: flex; flex-direction: column; }
+  body.app .frame { flex: 1; aspect-ratio: auto; border-radius: 0; }
+  body.app .bar { margin: 0; padding: 8px 12px; background: #0f1724; }
   @media (max-width: 700px) {
     header { flex-wrap: wrap; gap: 8px 12px; }
     header img { height: 44px; } header h1 { font-size: 18px; }
@@ -140,7 +145,7 @@ function render() {
 }
 function open(i) {
   playing = i; const v = shown[i]; if (!v) return
-  $('frame').innerHTML = `<div class="sh top"></div><div class="sh logo"></div><div class="pcov" id="pcov"><button id="resume">▶ המשך צפייה</button></div><iframe src="https://www.youtube-nocookie.com/embed/${v.yt_id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=1&hl=he&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen title="${esc(v.title)}"></iframe>`
+  $('frame').innerHTML = `<div class="sh top"></div><div class="sh logo"></div><div class="pcov" id="pcov"><button id="resume">▶ המשך צפייה</button></div><iframe src="https://www.youtube-nocookie.com/embed/${v.yt_id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=1&hl=he&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen title="${esc(v.title)}"></iframe>`
   const f = $('frame').querySelector('iframe')
   $('resume').onclick = () => { $('pcov').classList.remove('on'); f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*') }
   f.onload = () => f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*')
