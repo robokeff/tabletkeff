@@ -73,6 +73,7 @@ class LauncherActivity : Activity() {
     private lateinit var greetView: TextView
     private var tileStyle = "icon"
     private var tileGap = 6
+    private var wasOpen: Boolean? = null
     private var tileText = 18f
     private var iconSize = 64
     private var tileRadius = 24
@@ -101,7 +102,7 @@ class LauncherActivity : Activity() {
         super.onResume()
         applyOrientation(this)
         window.decorView.layoutDirection = if (Lang.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        Sync.onChange = { render() }
+        Sync.onChange = { render(); if (Kiosk.onHome && singlePending == null) maybeSingleApp() }
         Sync.onMessage = { showMessage(it) }
         Sync.onUpdating = { v -> showUpdating(v) }
         checkUpdated()
@@ -312,7 +313,8 @@ class LauncherActivity : Activity() {
         val target = Kiosk.singleTarget() ?: return
         if (Prefs.adminMode || !Schedule.isOpen(Prefs.lastSync)) return
         val r = Runnable {
-            if (!isFinishing && !Prefs.adminMode) {
+            singlePending = null
+            if (!isFinishing && !Prefs.adminMode && Kiosk.onHome) {
                 if (target.startsWith("http")) startActivity(Intent(this, WebActivity::class.java).putExtra("url", target).putExtra("single", true))
                 else packageManager.getLaunchIntentForPackage(target)?.let { startActivity(it) }
             }
@@ -715,6 +717,11 @@ class LauncherActivity : Activity() {
                 list += Tile(a.optString("name").ifBlank { pkg }, Brand.TILES[c++ % 4], pkg = pkg, icon = a.optString("icon_url").takeIf { it.startsWith("http") }, missing = !installed)
             }
         }
+        // panel can put the apps before the links
+        if (profile?.optJSONObject("settings")?.optBoolean("apps_first", false) == true) {
+            val apps = list.filter { it.pkg != null }; val rest = list.filter { it.pkg == null }
+            list.clear(); list.addAll(apps); list.addAll(rest)
+        }
         tiles = list
         // compact grid: column width follows the icon and text size, small gaps → as many tiles as possible
         grid.horizontalSpacing = dp(tileGap); grid.verticalSpacing = dp(tileGap)
@@ -729,6 +736,10 @@ class LauncherActivity : Activity() {
         // schedule
         val open = Prefs.adminMode || Schedule.isOpen(sync)
         closed.visibility = if (open) View.GONE else View.VISIBLE
+        // night / closed hours: turn the screen off when the tablet closes (saves battery)
+        if (wasOpen == true && !open && profile?.optJSONObject("settings")?.optBoolean("sleep_when_closed", true) != false)
+            runCatching { if (Policy.isOwner(this)) Policy.dpm(this).lockNow() }
+        wasOpen = open
         if (!open) {
             // locked from the panel until a set time?
             val dv = sync?.optJSONObject("device")

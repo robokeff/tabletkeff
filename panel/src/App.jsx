@@ -9,6 +9,7 @@ import { Reports } from './reports.jsx'
 import { Videos } from './videos.jsx'
 import { KioskUpdate } from './kioskupdate.jsx'
 import { GroupLock } from './grouplock.jsx'
+import { GroupImport } from './groupimport.jsx'
 import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
@@ -466,11 +467,12 @@ export async function activateGroup(groups, id) {
 }
 
 // ======================= Groups =======================
-function Groups({ groups, profiles, devices, load, toast, focus }) {
+function Groups({ groups, profiles, devices, library = [], load, toast, focus }) {
   const [name, setName] = useState('')
   const [show, setShow] = useState('active')
   const [wifiFor, setWifiFor] = useState(null)
   const [lockFor, setLockFor] = useState(null)
+  const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
   useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all') } } }, [focus?.at])
   const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
@@ -495,13 +497,14 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
       <div className="row" style={{ marginBottom: 14 }}>
         <input placeholder="שם בית הספר / הקבוצה" value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
         <button className="green" onClick={add}>+ קבוצה חדשה</button>
+        <button className="ghost" onClick={() => setImporting(true)}>📥 ייבוא מאקסל</button>
         <div className="spacer" />
         <input placeholder="חיפוש קבוצה…" value={q} onChange={e => setQ(e.target.value)} />
         {[['active', `פעילות (${groups.filter(g => g.active).length})`], ['inactive', `לא פעילות (${groups.filter(g => !g.active).length})`], ['all', `הכול (${groups.length})`]].map(([k, t]) =>
           <button key={k} className={show === k ? 'navy small' : 'ghost small'} onClick={() => setShow(k)}>{t}</button>)}
       </div>
       <table>
-        <thead><tr><th>פעילה</th><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>נעילה וקוד</th><th>וויי-פיי של בית הספר</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
+        <thead><tr><th>פעילה</th><th>שם</th><th>פרופיל</th><th>מכשירים</th><th>נעילה, קוד ושיעור</th><th>וויי-פיי של בית הספר</th><th>קבוצת ניסוי</th><th>אזור בית הספר</th><th></th></tr></thead>
         <tbody>{list.map(g => (
           <tr key={g.id} style={{ opacity: g.active ? 1 : .55 }}>
             <td><button className={g.active ? 'green small' : 'ghost small'} onClick={() => patch(g, { active: !g.active })}>{g.active ? '✓ פעילה' : 'לא פעילה'}</button></td>
@@ -513,7 +516,7 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
             </select></td>
             <td>{devices.filter(d => d.group_id === g.id).length}</td>
             <td><button className={g.exit_code || g.schedule?.enabled || devices.some(d => d.group_id === g.id && d.manual_state) ? 'yellow small' : 'ghost small'} onClick={() => setLockFor(g)}>
-              ⏰ {devices.some(d => d.group_id === g.id && d.manual_state === 'closed') ? 'נעול' : g.schedule?.enabled ? 'שעות' : 'הגדרה'}{g.exit_code ? ' · 🔑' : ''}</button></td>
+              {g.lesson?.target && new Date(g.lesson.until) > new Date() ? '🎯 שיעור' : <>⏰ {devices.some(d => d.group_id === g.id && d.manual_state === 'closed') ? 'נעול' : g.schedule?.enabled ? 'שעות' : 'הגדרה'}</>}{g.exit_code ? ' · 🔑' : ''}</button></td>
             <td><button className={g.wifi_networks?.length ? 'green small' : 'ghost small'} onClick={() => setWifiFor(g)}>
               📶 {g.wifi_networks?.length ? g.wifi_networks.map(n => n.ssid).join(', ') : 'הגדרה'}</button></td>
             <td><input type="checkbox" checked={g.is_test} onChange={e => patch(g, { is_test: e.target.checked })} /></td>
@@ -541,7 +544,8 @@ function Groups({ groups, profiles, devices, load, toast, focus }) {
             }}>מחיקה</button></td>
           </tr>))}</tbody>
       </table>
-      {lockFor && <GroupLock g={groups.find(x => x.id === lockFor.id) || lockFor} devices={devices} profiles={profiles} close={() => setLockFor(null)} load={load} toast={toast} />}
+      {importing && <GroupImport groups={groups} profiles={profiles} close={() => setImporting(false)} load={load} toast={toast} />}
+      {lockFor && <GroupLock g={groups.find(x => x.id === lockFor.id) || lockFor} devices={devices} profiles={profiles} library={library} close={() => setLockFor(null)} load={load} toast={toast} />}
       {wifiFor && <GroupWifi g={wifiFor} devices={devices} close={() => setWifiFor(null)} load={load} toast={toast} />}
     </div>
   )

@@ -71,7 +71,15 @@ object Kiosk {
     fun goodCode() { wrong = 0 }
 
     /** single-app mode target: a link (https://…) or an app package */
-    fun singleTarget(): String? = settings()?.optString("single_target")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    fun singleTarget(): String? {
+        val st = settings() ?: return null
+        // lesson mode from the panel ends at its time even without internet
+        st.optString("lesson_until").takeIf { it.isNotBlank() && it != "null" }?.let { u ->
+            val end = runCatching { java.time.OffsetDateTime.parse(u.replace(" ", "T").let { x -> if (Regex("[+-]\\d\\d$").containsMatchIn(x)) "$x:00" else x }).toInstant().toEpochMilli() }.getOrNull()
+            if (end != null && end < System.currentTimeMillis()) return null
+        }
+        return st.optString("single_target").trim().takeIf { it.isNotEmpty() && it != "null" }
+    }
 
     private val ticker = object : Runnable {
         override fun run() {

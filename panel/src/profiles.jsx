@@ -197,6 +197,7 @@ function SitesTab({ draft, set, library, load, toast }) {
   return (
     <div>
       <ProfileVideos draft={draft} set={set} />
+      <HomeOrder draft={draft} set={set} />
       <div className="toolbar">
         <input className="search" placeholder={`🔍 חיפוש ב-${links.length} אתרים (שם, כתובת, תחום, כיתה)…`} value={q} onChange={e => setQ(e.target.value)} />
         <select value={subj} onChange={e => setSubj(e.target.value)}><option value="all">כל תחומי הדעת</option>{subjects.map(s => <option key={s}>{s}</option>)}</select>
@@ -245,6 +246,42 @@ function SitesTab({ draft, set, library, load, toast }) {
         <span className="muted">עמוד {page + 1} מתוך {Math.ceil(list.length / PER)}</span>
         <button className="ghost small" disabled={(page + 1) * PER >= list.length} onClick={() => setPage(page + 1)}>הבא</button></div>}
 
+    </div>
+  )
+}
+
+/** Order of the tiles on the tablet home screen: drag (computer) or ▲▼ (phone). */
+function HomeOrder({ draft, set }) {
+  const [open, setOpen] = useState(false)
+  const [drag, setDrag] = useState(null)
+  const home = draft.links.filter(l => l.show !== false)
+  const L = home.map(l => ({ k: 'l:' + l.url, t: l.title, kind: 'link', ref: l })), A = draft.apps.map(a => ({ k: 'a:' + a.package, t: a.name, kind: 'app', ref: a }))
+  const items = draft.settings.apps_first ? [...A, ...L] : [...L, ...A]
+  function apply(list) {
+    const links = list.filter(x => x.kind === 'link').map(x => x.ref)
+    set(['links'], [...links, ...draft.links.filter(l => l.show === false)])
+    set(['apps'], list.filter(x => x.kind === 'app').map(x => x.ref))
+    set(['settings', 'apps_first'], list[0]?.kind === 'app')
+  }
+  const move = (i, j) => { if (j < 0 || j >= items.length) return; const a = [...items]; const [x] = a.splice(i, 1); a.splice(j, 0, x); apply(a) }
+  return (
+    <div className="playbox" style={{ marginBottom: 12 }}>
+      <div className="row"><b>↕️ סדר האריחים במסך הבית ({items.length})</b><div className="spacer" />
+        <button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'סגירה' : 'סידור'}</button></div>
+      {open && <>
+        <p className="muted" style={{ margin: '6px 0' }}>גוררים אריח למקום אחר (או ▲▼ בטלפון), ואחר כך שומרים. האפליקציות מוצגות כקבוצה – לפני הקישורים או אחריהם.</p>
+        <div className="row" style={{ gap: 6, marginBottom: 6 }}>
+          <button className="ghost small" onClick={() => apply([...items].sort((a, b) => a.t.localeCompare(b.t, 'he')))}>א-ב</button>
+          <button className="ghost small" onClick={() => apply([...items.filter(x => x.kind === 'app'), ...items.filter(x => x.kind === 'link')])}>אפליקציות קודם</button>
+          <button className="ghost small" onClick={() => apply([...items.filter(x => x.kind === 'link'), ...items.filter(x => x.kind === 'app')])}>קישורים קודם</button>
+        </div>
+        <div className="horder">{items.map((x, i) => (
+          <div key={x.k} className={`ho ${drag === i ? 'drag' : ''}`} draggable onDragStart={() => setDrag(i)} onDragOver={e => e.preventDefault()}
+            onDrop={() => { if (drag != null) move(drag, i); setDrag(null) }} onDragEnd={() => setDrag(null)}>
+            <span className="hn">{i + 1}</span><span className="ht">{x.kind === 'app' ? '📱 ' : ''}{x.t}</span>
+            <button className="icon" onClick={() => move(i, i - 1)}>▲</button><button className="icon" onClick={() => move(i, i + 1)}>▼</button>
+          </div>))}</div>
+      </>}
     </div>
   )
 }
@@ -426,6 +463,8 @@ function SettingsTab({ draft, set }) {
       <Row title="עוצמת קול" desc="-1 = ללא שינוי">
         <input type="range" min="-1" max="100" value={s.volume_level ?? -1} onChange={e => set(['settings', 'volume_level'], +e.target.value)} /> <span className="muted">{(s.volume_level ?? -1) < 0 ? 'ללא שינוי' : s.volume_level + '%'}</span></Row>
       <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>
+      <Row title="כיבוי מסך מחוץ לשעות הפעילות" desc="כשהטאבלט נסגר לפי לוח הזמנים, המסך נכבה וחוסך סוללה">
+        <Switch on={s.sleep_when_closed !== false} onChange={v => set(['settings', 'sleep_when_closed'], v)} /></Row>
       <Row title="חסימת התקנות" desc="אי אפשר להתקין אפליקציות בטאבלט, גם לא מחנות Play. Tabletkeff עדיין מתקין את מה שבפרופיל.">
         <Switch on={s.block_installs !== false} onChange={v => set(['settings', 'block_installs'], v)} /></Row>
       <Row title="יוטיוב בנגן נקי" desc="קישור ליוטיוב נפתח במסך מלא עם הסרטון בלבד: בלי סרטונים דומים, בלי המשך לסרטון אחר ובלי מעבר לאתר יוטיוב">

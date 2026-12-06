@@ -157,8 +157,18 @@ class WebActivity : Activity() {
         web.loadUrl((Filter.safeUrl(first, prof) ?: first).toString())
     }
 
+    // single-app / lesson mode: when the panel ends it, go back to the home screen
+    private val singleWatch = object : Runnable {
+        override fun run() {
+            if (intent.getBooleanExtra("single", false) && !Prefs.adminMode && Kiosk.singleTarget() == null) { finish(); return }
+            mainHandler.postDelayed(this, 15_000)
+        }
+    }
+    override fun onPause() { super.onPause(); mainHandler.removeCallbacks(singleWatch) }
+
     override fun onResume() {
         super.onResume()
+        mainHandler.removeCallbacks(singleWatch); mainHandler.postDelayed(singleWatch, 15_000)
         // schedule closed → back to home (which shows the closed screen)
         if (!Prefs.adminMode && !Schedule.isOpen(Prefs.lastSync)) finish()
     }

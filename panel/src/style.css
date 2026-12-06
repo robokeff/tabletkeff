@@ -739,3 +739,14 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .hs-prev i { background: #fff; border-radius: 30%; display: block; }
 .hs-prev em { color: #fff; font-style: normal; font-weight: 700; white-space: nowrap; }
 .wcur { color: #4d7a1f; font-weight: 600; white-space: nowrap; }
+.lchoices { display: flex; flex-wrap: wrap; gap: 6px; max-height: 170px; overflow: auto; }
+.lchoices button { background: #f6f9fc; color: var(--navy); border: 1.5px solid var(--line); border-radius: 20px; padding: 5px 12px; font-size: 13px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lchoices button.on { background: var(--green); color: #fff; border-color: var(--green); }
+.glock section.lesson-on { border-color: var(--green); background: #f6fbf1; }
+.horder { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; max-height: 420px; overflow: auto; }
+.ho { display: flex; align-items: center; gap: 6px; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px; cursor: grab; }
+.ho.drag { opacity: .4; }
+.ho .hn { background: var(--navy); color: #fff; border-radius: 10px; font-size: 11px; min-width: 22px; text-align: center; }
+.ho .ht { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.ho .icon { padding: 2px 6px; font-size: 12px; }
+.btnlike { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 12px; font-weight: 700; cursor: pointer; color: #fff; background: var(--green); }

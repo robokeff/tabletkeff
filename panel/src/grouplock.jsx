@@ -6,7 +6,7 @@ const pad = n => String(n).padStart(2, '0')
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
 /** Group: exit code for all its tablets, its own opening hours, and lock / open now until a time. */
-export function GroupLock({ g, devices, profiles, close, load, toast }) {
+export function GroupLock({ g, devices, profiles, library = [], close, load, toast }) {
   const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
   const prof = profiles.find(p => p.id === g.profile_id)
   const [code, setCode] = useState(g.exit_code || '')
@@ -37,6 +37,23 @@ export function GroupLock({ g, devices, profiles, close, load, toast }) {
     toast(error ? error.message : state === 'closed' ? `${ids.length} מכשירים ננעלו${untilDate ? ` עד ${hhmm(untilDate)}` : ''}` : state === 'open' ? `${ids.length} מכשירים נפתחו${untilDate ? ` עד ${hhmm(untilDate)}` : ''}` : 'חזרה ללוח הזמנים')
     load()
   }
+  // lesson mode: every tablet in the group opens one site or app until the end of the lesson
+  const lessonOn = g.lesson?.target && new Date(g.lesson.until) > new Date()
+  const [lt, setLt] = useState(g.lesson?.target || '')
+  const [lq, setLq] = useState('')
+  const [lmin, setLmin] = useState(45)
+  const choices = [...(prof?.links || []).map(l => [l.url, '🔗 ' + l.title]), ...(prof?.apps || []).map(a => [a.package, '📱 ' + a.name]),
+    ...library.filter(x => x.kind === 'link' && !(prof?.links || []).some(l => l.url === x.url)).map(x => [x.url, '📋 ' + x.title])]
+  const shownChoices = choices.filter(([v, t]) => !lq || `${t} ${v}`.toLowerCase().includes(lq.toLowerCase())).slice(0, 40)
+  async function lesson(start) {
+    setBusy(true)
+    const val = start ? { target: lt.trim(), until: new Date(Date.now() + lmin * 60e3).toISOString(), started: new Date().toISOString() } : null
+    const { error } = await sb.from('groups').update({ lesson: val }).eq('id', g.id)
+    if (!error) await refresh()
+    setBusy(false)
+    toast(error ? error.message : start ? `מצב שיעור הופעל ל-${lmin} דקות (${ids.length} מכשירים)` : 'מצב שיעור הסתיים')
+    load()
+  }
   const untilDate = () => { const [h, m] = until.split(':').map(Number); const d = new Date(); d.setHours(h, m, 0, 0); if (d <= new Date()) d.setDate(d.getDate() + 1); return d }
   const inMin = m => new Date(Date.now() + m * 60e3)
 
@@ -62,6 +79,22 @@ export function GroupLock({ g, devices, profiles, close, load, toast }) {
           <button className="ghost small" disabled={busy} onClick={() => manual('closed', null)}>🔒 עד שאפתח</button>
           <button className="ghost small" disabled={busy} onClick={() => manual(null, null)}>↩️ חזרה ללוח הזמנים</button>
         </div>
+      </section>
+
+      <section className={lessonOn ? 'lesson-on' : ''}>
+        <h4>🎯 מצב שיעור / מבחן</h4>
+        {lessonOn ? <div className="row" style={{ gap: 8 }}>
+          <b>פעיל עד {hhmm(new Date(g.lesson.until))}</b><span className="muted" dir="ltr" style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 260, whiteSpace: 'nowrap' }}>{g.lesson.target}</span>
+          <button className="pink small" disabled={busy} onClick={() => lesson(false)}>⏹ סיום עכשיו</button>
+        </div> : <>
+          <p className="muted" style={{ margin: '0 0 8px' }}>כל הטאבלטים בקבוצה פותחים אתר או אפליקציה אחת בלבד, בלי מסך הבית, עד סוף הזמן. אחר כך הכול חוזר לבד.</p>
+          <input placeholder="🔍 חיפוש אתר או אפליקציה… או הדבקת כתובת" value={lq} onChange={e => { setLq(e.target.value); if (/^https?:\/\//.test(e.target.value)) setLt(e.target.value.trim()) }} style={{ width: '100%', marginBottom: 6 }} />
+          <div className="lchoices">{shownChoices.map(([v, t]) => <button key={v} className={lt === v ? 'on' : ''} onClick={() => setLt(v)}>{t}</button>)}</div>
+          <div className="row glk" style={{ marginTop: 8 }}>
+            <span>למשך</span>{[20, 45, 90].map(m => <button key={m} className={`small ${lmin === m ? '' : 'ghost'}`} onClick={() => setLmin(m)}>{m} דק׳</button>)}
+            <input type="number" min="5" max="480" value={lmin} onChange={e => setLmin(+e.target.value || 45)} style={{ width: 80 }} />
+            <button className="green" disabled={busy || !lt} onClick={() => lesson(true)}>▶ התחלת שיעור</button>
+          </div></>}
       </section>
 
       <section>

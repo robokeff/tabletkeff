@@ -349,6 +349,7 @@ export function SettingsTab({ settings, load, toast }) {
     const { error } = await sb.from('settings_global').update({
       alert_offline_hours: +s.alert_offline_hours || 48, alert_battery: +s.alert_battery || 15,
       sync_interval_sec: Math.max(15, +s.sync_interval_sec || 60),
+      rollout_mode: s.rollout_mode || 'all', rollout_wait_min: Math.max(10, +s.rollout_wait_min || 60),
     }).eq('id', 1)
     toast(error ? error.message : 'נשמר'); load()
   }
@@ -396,7 +397,18 @@ export function SettingsTab({ settings, load, toast }) {
             <input type="number" value={s.sync_interval_sec ?? 60} onChange={e => setS({ ...s, sync_interval_sec: e.target.value })} style={{ width: 120 }} /></div>
         </div>
         <button onClick={save}>שמירה</button>
-        <p className="muted" style={{ marginTop: 14 }}>גרסת Tabletkeff אחרונה שפורסמה: {settings?.agent_version_code || 'עדיין לא פורסמה'}</p>
+        <p className="muted" style={{ marginTop: 14 }}>גרסת Tabletkeff אחרונה שפורסמה: {settings?.agent_version_code || 'עדיין לא פורסמה'}{settings?.stable_version_code ? ` · גרסה יציבה לבתי הספר: ${settings.stable_version_code}` : ''}</p>
+        <div className="setrow" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, marginTop: 10 }}>
+          <div><b>🧪 עדכונים קודם לקבוצת ניסוי</b>
+            <div className="muted">גרסה חדשה מגיעה מיד רק לקבוצות שמסומנות "קבוצת ניסוי". שאר בתי הספר מקבלים אותה רק אחרי שעבר הזמן שקבעתם – כך באג לא מגיע לכל הטאבלטים בבת אחת.</div></div>
+          <div className="row">
+            <select value={s.rollout_mode || 'all'} onChange={e => setS({ ...s, rollout_mode: e.target.value })}>
+              <option value="all">כולם מקבלים מיד</option><option value="test_first">קודם קבוצת ניסוי</option></select>
+            {s.rollout_mode === 'test_first' && <><span className="muted">שאר בתי הספר אחרי</span>
+              <input type="number" min="10" value={s.rollout_wait_min ?? 60} onChange={e => setS({ ...s, rollout_wait_min: e.target.value })} style={{ width: 90 }} /><span className="muted">דקות</span></>}
+            <button className="small" onClick={save}>שמירה</button>
+          </div>
+        </div>
       </div>
     </>
   )
