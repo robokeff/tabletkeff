@@ -101,6 +101,12 @@ class LauncherActivity : Activity() {
             } else relock()
             render()
         }
+        // first run (or something required is missing): show the permissions screen before locking
+        if (!Prefs.permsDone || !Perms.requiredDone(this)) {
+            Prefs.permsDone = false
+            startActivity(Intent(this, PermissionsActivity::class.java))
+            return
+        }
         if (!Prefs.adminMode) enterKiosk()
         Kiosk.onHome = true
         render()
@@ -282,6 +288,10 @@ class LauncherActivity : Activity() {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             addView(TextView(context).apply { text = tr("מצב מנהל: הקיוסק פתוח  "); textSize = 16f; setTextColor(Brand.NAVY) })
             addView(Button(context).apply { text = tr("נעל חזרה"); setOnClickListener { relock() } })
+            addView(Button(context).apply {
+                text = "הרשאות"
+                setOnClickListener { startActivity(Intent(this@LauncherActivity, PermissionsActivity::class.java)) }
+            })
             addView(Button(context).apply {
                 text = tr("הגדרות")
                 setOnClickListener { startActivity(Intent(Settings.ACTION_SETTINGS)) }

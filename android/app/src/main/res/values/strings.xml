@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tabletkeff</string>
+    <string name="a11y_desc">Tabletkeff שומרת שהתלמידים יישארו רק באתרים ובאפליקציות שאושרו.</string>
     <string name="admin_label">Tabletkeff ניהול מכשיר</string>
     <style name="Theme.Tabletkeff" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>

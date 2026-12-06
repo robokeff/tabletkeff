@@ -81,6 +81,9 @@ object Prefs {
     var ssUrls: String
         get() = sp.getString("ss_urls", "") ?: ""
         set(v) = sp.edit().putString("ss_urls", v).apply()
+    var permsDone: Boolean
+        get() = sp.getBoolean("perms_done", false)
+        set(v) = sp.edit().putBoolean("perms_done", v).apply()
     var lastError: String?
         get() = sp.getString("last_error", null)
         set(v) = sp.edit().putString("last_error", v).apply()

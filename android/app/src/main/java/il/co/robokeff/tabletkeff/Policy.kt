@@ -79,7 +79,7 @@ object Policy {
         if (list != null) for (i in 0 until list.length()) {
             list.optJSONObject(i)?.optString("package")?.takeIf { it.isNotBlank() }?.let { apps += it }
         }
-        if (Prefs.adminMode) apps += "com.android.settings"
+        if (Prefs.adminMode || !Prefs.permsDone) apps += "com.android.settings"
         runCatching { dpm(ctx).setLockTaskPackages(admin(ctx), apps.distinct().toTypedArray()) }
     }
 
