@@ -218,6 +218,7 @@ class KioskAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         Prefs.init(this)
+        runCatching { NavBar.onWindow(this, e.packageName?.toString(), e.className?.toString()) }
         if (Prefs.adminMode || Policy.isOwner(this)) return  // device owner already locks with lock-task
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName || pkg.contains("inputmethod") || pkg.contains("keyboard") || pkg == "android") return

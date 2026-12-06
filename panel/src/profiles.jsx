@@ -465,6 +465,12 @@ function SettingsTab({ draft, set }) {
       <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>
       <Row title="חשבון Google אחרי ההתקנה" desc="מיד אחרי סריקת ה-QR נפתח מסך הוספת חשבון Google (נדרש להתקנת אפליקציות מהחנות). אחרי שמוסיפים – הקיוסק ננעל לבד">
         <Switch on={s.google_account_setup !== false} onChange={v => set(['settings', 'google_account_setup'], v)} /></Row>
+      <Row title="כפתורי ניווט צפים באפליקציות" desc="◀ חזרה · ⌂ דף הבית · ▦ אפליקציות פתוחות · ✕ סגירת הכול – מופיעים כשנכנסים לאפליקציה מהקיוסק">
+        <div className="row" style={{ gap: 6 }}>
+          {(s.nav_bar !== false) && <select value={s.nav_bar_pos || 'left'} onChange={e => set(['settings', 'nav_bar_pos'], e.target.value)}><option value="left">שמאל</option><option value="center">מרכז</option><option value="right">ימין</option></select>}
+          <Switch on={s.nav_bar !== false} onChange={v => set(['settings', 'nav_bar'], v)} /></div></Row>
+      <Row title="אפליקציות פתוחות (החלפה וסגירה)" desc="החלקה מלמטה או ▦ מציגה את האפליקציות הפתוחות – אפשר לעבור ביניהן ולסגור אחת-אחת או את כולן">
+        <Switch on={s.allow_recents !== false} onChange={v => set(['settings', 'allow_recents'], v)} /></Row>
       <Row title="כיבוי מסך מחוץ לשעות הפעילות" desc="כשהטאבלט נסגר לפי לוח הזמנים, המסך נכבה וחוסך סוללה">
         <Switch on={s.sleep_when_closed !== false} onChange={v => set(['settings', 'sleep_when_closed'], v)} /></Row>
       <Row title="חסימת התקנות" desc="אי אפשר להתקין אפליקציות בטאבלט, גם לא מחנות Play. Tabletkeff עדיין מתקין את מה שבפרופיל.">

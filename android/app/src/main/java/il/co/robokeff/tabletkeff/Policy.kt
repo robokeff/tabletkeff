@@ -57,9 +57,12 @@ object Policy {
             d.addPersistentPreferredActivity(a, f, ComponentName(ctx, LauncherActivity::class.java))
         }
         runCatching {
+            // "open apps" (recents) lets students switch and swipe apps closed; can be turned off in the profile
+            val recents = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("allow_recents", true) != false
             d.setLockTaskFeatures(
                 a,
-                DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS
+                DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
+                    (if (recents) DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW else 0)
             )
         }
         lockDown(ctx, !Prefs.adminMode)
@@ -85,6 +88,10 @@ object Policy {
 
     /** Camera, screenshots, brightness and Android system-update window from the profile. */
     fun applyDeviceSettings(ctx: Context, s: org.json.JSONObject) {
+        runCatching {
+            if (isOwner(ctx)) dpm(ctx).setLockTaskFeatures(admin(ctx), DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
+                (if (s.optBoolean("allow_recents", true)) DevicePolicyManager.LOCK_TASK_FEATURE_OVERVIEW else 0))
+        }
         if (!isOwner(ctx)) return
         val d = dpm(ctx); val a = admin(ctx)
         runCatching { d.setCameraDisabled(a, s.optBoolean("block_camera", false)) }
