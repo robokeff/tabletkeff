@@ -94,6 +94,8 @@ class LauncherActivity : Activity() {
         window.decorView.layoutDirection = if (Lang.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         Sync.onChange = { render() }
         Sync.onMessage = { showMessage(it) }
+        Sync.onUpdating = { v -> showUpdating(v) }
+        checkUpdated()
         Sync.onAdminMode = { open ->
             if (open) {
                 Policy.lockDown(this, false)
@@ -317,6 +319,39 @@ class LauncherActivity : Activity() {
             }
             .setNegativeButton(tr("ביטול"), null)
             .show()
+    }
+
+    // ---- version update windows ----
+    private var updDialog: AlertDialog? = null
+    private fun showUpdating(v: Int) {
+        if (isFinishing) return
+        updDialog?.dismiss()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(24), dp(24), dp(16))
+            addView(android.widget.ProgressBar(context), LinearLayout.LayoutParams(dp(56), dp(56)))
+            addView(TextView(context).apply {
+                text = tr("מעדכן את Tabletkeff לגרסה ") + v + "…\n" + tr("זה לוקח בערך דקה. אל תכבו את המכשיר.")
+                textSize = 20f; gravity = Gravity.CENTER; setTextColor(Brand.NAVY); setPadding(0, dp(14), 0, 0)
+            })
+        }
+        updDialog = AlertDialog.Builder(this).setTitle("⬆️ " + tr("עדכון גרסה")).setView(box).setCancelable(false).create().also { it.show() }
+        // if the install did not happen (no network…), close the window after 3 minutes
+        mainHandler.postDelayed({ if (Prefs.updatingTo == v) { updDialog?.dismiss(); Prefs.updatingTo = 0 } }, 180_000)
+    }
+    private fun checkUpdated() {
+        val now = BuildConfig.VERSION_CODE
+        val before = Prefs.lastVersion
+        Prefs.lastVersion = now
+        Prefs.updatingTo = 0
+        if (before in 1 until now) {
+            val d = AlertDialog.Builder(this)
+                .setTitle("✅ " + tr("Tabletkeff עודכן"))
+                .setMessage(tr("הגרסה עודכנה בהצלחה") + "\nv$before → v$now")
+                .setPositiveButton(tr("הבנתי"), null).create()
+            d.show()
+            d.findViewById<TextView>(android.R.id.message)?.textSize = 22f
+            mainHandler.postDelayed({ runCatching { if (d.isShowing) d.dismiss() } }, 8_000)
+        }
     }
 
     fun showMessage(text: String) {

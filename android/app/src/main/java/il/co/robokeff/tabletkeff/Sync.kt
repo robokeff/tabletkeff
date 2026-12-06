@@ -256,6 +256,7 @@ object Sync {
                 "update_agent" -> {
                     val url = Prefs.lastSync?.optJSONObject("agent")?.optString("apk_url").orEmpty()
                     if (url.isEmpty()) throw IllegalStateException("אין קובץ עדכון")
+                    announceUpdate(Prefs.lastSync?.optJSONObject("agent")?.optInt("version_code", 0) ?: 0)
                     Installer.installFromUrl(ctx, url)
                 }
                 else -> { ok = false; result = "פקודה לא מוכרת" }
@@ -276,6 +277,13 @@ object Sync {
     }
 
     private var lastUpdateTry = 0
+    /** Home screen shows a "updating…" window while the new version downloads and installs. */
+    @Volatile var onUpdating: ((Int) -> Unit)? = null
+    private fun announceUpdate(v: Int) {
+        Prefs.updatingTo = v
+        mainHandler.post { onUpdating?.invoke(v) }
+    }
+
     /** Admin menu "update version": check the server now and install a newer Tabletkeff if there is one. */
     fun updateNow(ctx: Context, done: (String) -> Unit) {
         exec.execute {
@@ -287,6 +295,7 @@ object Sync {
                 val v = a?.optInt("version_code", 0) ?: 0
                 val url = a?.optString("apk_url").orEmpty()
                 if (v > BuildConfig.VERSION_CODE && url.startsWith("https")) {
+                    announceUpdate(v)
                     Installer.installFromUrl(ctx, url)
                     tr("מוריד ומתקין גרסה ") + v + "…"
                 } else tr("הגרסה מעודכנת ✓") + " (v" + BuildConfig.VERSION_CODE + ")"
@@ -302,6 +311,7 @@ object Sync {
         if (v > BuildConfig.VERSION_CODE && url.startsWith("https") && v != lastUpdateTry) {
             lastUpdateTry = v
             log("self update to $v")
+            announceUpdate(v)
             runCatching { Installer.installFromUrl(ctx, url) }.onFailure { log("self update failed", it) }
         }
     }
