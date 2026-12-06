@@ -1,71 +1,264 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { FloatingWidgets, InfoPage, WA_URL } from './widgets.jsx'
 
 const WA = WA_URL
+const PHONE = '054-9985605'
+const waMsg = t => 'https://wa.me/972549985605?text=' + encodeURIComponent(t)
+
+// All capabilities, grouped
+const CATS = [
+  { id: 'kiosk', icon: '🔒', name: 'נעילה ואבטחה', color: '#d85984', items: [
+    ['מצב קיוסק מלא', 'הטאבלט נפתח ישר למסך הבית שבחרתם. אין שורת מצב, אין כפתור חזרה, אין יציאה. עובד גם בלי אינטרנט.'],
+    ['קוד מנהל ביציאה', '5 לחיצות על הלוגו וקוד סודי. המנהל נכנס להגדרות, והטאבלט ננעל שוב לבד.'],
+    ['חסימת אתרים לא מאושרים', 'רק האתרים שבפרופיל נפתחים. אתר אחר? הדפדפן נסגר וחוזרים למסך הבית.'],
+    ['חסימת התקנות והסרות', 'התלמידים לא יכולים להתקין או למחוק אפליקציות. רק המערכת מתקינה.'],
+    ['נעילת הגדרות אנדרואיד', 'מצלמה, בלוטות\', וויי-פיי, עוצמת קול, צילומי מסך, איפוס, משתמשים, USB ועוד – הכול בלחיצה.'],
+    ['אימות דו-שלבי ויומן פעולות', 'כניסת מנהל מוגנת בקוד מהנייד, וכל פעולה נשמרת ביומן.'],
+  ] },
+  { id: 'content', icon: '📋', name: 'תכנים ואתרים', color: '#5ab9e9', items: [
+    ['רשימה לבנה מרכזית', 'מאות אתרים לימודיים, עם תמונה, תחום דעת וכיתות. עריכה, מחיקה, חיפוש מתקדם וסינון כפולים.'],
+    ['מסך בית או "מאושר בלבד"', 'לכל אתר בוחרים אם הוא מופיע כאריח במסך הבית, או רק מותר לגלישה מתוך אתר אחר.'],
+    ['בחירה מרובה', 'מסמנים כמה קישורים יחד ומעבירים אותם למסך הבית או לרשימת המאושרים בלחיצה אחת.'],
+    ['דפדפן מאובטח', 'בלי שורת כתובת, ניקוי היסטוריה ביציאה, וחזרה אוטומטית למסך הבית אחרי זמן ללא שימוש.'],
+    ['מצב אפליקציה יחידה', 'הטאבלט פותח אתר או אפליקציה אחת בלבד – מושלם לעמדת משחק או תצוגה.'],
+  ] },
+  { id: 'apps', icon: '📱', name: 'אפליקציות', color: '#8eb946', items: [
+    ['חיפוש בחנות Google Play', 'מחפשים לפי שם או קישור, רואים דירוג, גיל, פרסומות ורכישות, ומוסיפים בלחיצה.'],
+    ['סוכן אפליקציות לבתי ספר', 'סוכן חכם שמוצא אפליקציות חינמיות ומתאימות לכל הגילאים לפי תחום: מתמטיקה, אנגלית, תכנות ועוד.'],
+    ['התקנה שקטה מרחוק', 'קובץ APK מותקן ומתעדכן לבד בכל הטאבלטים, בלי לגעת במכשיר.'],
+    ['"האפליקציות שלי"', 'ספרייה אחת של כל האפליקציות שבחרתם, וכל פרופיל בוחר ממנה.'],
+  ] },
+  { id: 'manage', icon: '🎛️', name: 'שליטה מרחוק', color: '#f2b945', items: [
+    ['פקודות מרחוק', 'אתחול, נעילה, איפוס, ניקוי נתונים, הודעה למסך, צלצול לאיתור, יציאה זמנית מהקיוסק.'],
+    ['פעולות על כמה מכשירים', 'מסמנים עשרות טאבלטים ושולחים פקודה, מעבירים קבוצה או מתקינים אפליקציה – יחד.'],
+    ['דף מכשיר מלא', 'סוללה, אחסון, זיכרון, רשת, דגם, גרסת אנדרואיד, אפליקציות מותקנות, מיקום והיסטוריה.'],
+    ['שינוי שם והעברת קבוצה', 'כל מכשיר מקבל שם ברור ומשויך לבית הספר שלו בלחיצה.'],
+    ['עדכון תוכנה אוטומטי', 'גרסה חדשה של Tabletkeff מגיעה לכל הטאבלטים לבד.'],
+  ] },
+  { id: 'monitor', icon: '📍', name: 'מעקב והתראות', color: '#d85984', items: [
+    ['מפת מכשירים', 'כל טאבלט על המפה, עם גבול גאוגרפי לכל בית ספר.'],
+    ['התראות חכמות', 'סוללה חלשה, מכשיר שלא התחבר, יציאה מאזור בית הספר.'],
+    ['דוחות שימוש', 'כמה זמן השתמשו, באילו אתרים ואפליקציות, לפי שעה, יום ובית ספר. ייצוא לאקסל.'],
+    ['חיפוש גלובלי', 'מוצאים כל מכשיר, קבוצה, פרופיל או אתר מכל מקום במערכת.'],
+  ] },
+  { id: 'auto', icon: '⚡', name: 'אוטומציות וזמנים', color: '#5ab9e9', items: [
+    ['לוח זמנים', 'הטאבלטים נפתחים בשעות הלימודים ונסגרים אחריהן, לפי ימים ושעות.'],
+    ['אוטומציות', '"אם הסוללה מתחת ל-15% – שלח הודעה", "כל יום ב-7:00 – אתחל" ועוד תרחישים.'],
+    ['וויי-פיי לכל בית ספר', 'מגדירים את רשת בית הספר פעם אחת, והטאבלט מתחבר ומתחבר מחדש לבד.'],
+    ['שיוך אוטומטי לפי מיקום', 'טאבלט חדש מזהה באיזה בית ספר הוא נמצא ומצטרף לקבוצה הנכונה.'],
+  ] },
+  { id: 'brand', icon: '🎨', name: 'עיצוב ומיתוג', color: '#8eb946', items: [
+    ['מיתוג לכל בית ספר', 'לוגו, כותרת, צבעים ותמונת רקע. מעלים תמונה ורואים תצוגה מקדימה.'],
+    ['סגנונות אריחים', 'צבעוני, זכוכית, לבן או אייקון בלבד, בגדלים שבוחרים.'],
+    ['וידג\'טים במסך הבית', 'שעון, תאריך, מזג אוויר, ברכת בוקר טוב וסוללה.'],
+    ['שומר מסך', 'תמונות מתחלפות כשהטאבלט לא בשימוש – מעולה למרחבים ציבוריים.'],
+  ] },
+  { id: 'lang', icon: '🌍', name: 'שפות ונגישות', color: '#f2b945', items: [
+    ['עברית, ערבית ואנגלית', 'מסך הטאבלט בשפה של בית הספר, כולל כיווניות נכונה.'],
+    ['פאנל ניהול בעברית', 'מותאם לנייד ולמחשב, עם התקנה כאפליקציה ועדכון אוטומטי.'],
+    ['נגישות', 'כפתור נגישות, ניגודיות, הגדלת טקסט והדגשת קישורים.'],
+  ] },
+]
+
+const AUDIENCE = [
+  ['🏫', 'בתי ספר', 'פינת טאבלטים בכיתה, בספרייה או במסדרון'],
+  ['📚', 'ספריות', 'עמדות חיפוש ולמידה לקהל'],
+  ['🏛️', 'מוזיאונים ומרכזי מבקרים', 'עמדת הסבר ומשחק במצב אפליקציה יחידה'],
+  ['🏘️', 'מתנ"סים ורשויות', 'מרחבי למידה ומשחק לקהילה'],
+  ['🏥', 'חדרי המתנה', 'פינת משחק בטוחה לילדים'],
+  ['🎪', 'אירועים ותערוכות', 'עמדות אינטראקטיביות לזמן מוגבל'],
+]
+
+const STEPS = [
+  ['📷', 'סורקים QR', 'מאפסים טאבלט, מקישים 6 פעמים על מסך הפתיחה וסורקים קוד אחד. כל ההרשאות מאושרות לבד.'],
+  ['🏫', 'משייכים לבית ספר', 'בפאנל בוחרים קבוצה. הטאבלט מקבל פרופיל, וויי-פיי ומיתוג.'],
+  ['🔒', 'הטאבלט ננעל', 'מסך בית צבעוני עם האתרים והאפליקציות שבחרתם, בשעות שקבעתם.'],
+  ['📊', 'מנהלים מכל מקום', 'מהנייד: פקודות, דוחות, התראות ועדכונים.'],
+]
+
+const COMPARE = [
+  ['ממשק בעברית מלאה', true, false],
+  ['רשימת אתרים לימודיים מוכנה לפי תחומי דעת', true, false],
+  ['סוכן אפליקציות לבתי ספר', true, false],
+  ['מסך בית מעוצב לילדים עם מיתוג לכל בית ספר', true, 'חלקי'],
+  ['מסך טאבלט בעברית, ערבית ואנגלית', true, 'חלקי'],
+  ['ליווי, התקנה ותמיכה בישראל', true, false],
+  ['קיוסק, פקודות מרחוק, מיקום ודוחות', true, true],
+]
+
+const FAQ = [
+  ['אילו טאבלטים נתמכים?', 'כל טאבלט אנדרואיד מגרסה 11 ומעלה (עד 15): סמסונג, Blackview, לנובו ועוד. אייפד אינו נתמך כרגע.'],
+  ['צריך לאפס את הטאבלט?', 'לרישום מלא עם QR – כן, פעם אחת. לטאבלטים שכבר בשימוש יש גם מצב מעבר בלי איפוס, עם מעט פחות שליטה.'],
+  ['מה קורה בלי אינטרנט?', 'הטאבלט נשאר נעול ועובד עם מה שכבר הותקן. כשהרשת חוזרת הוא מתעדכן לבד.'],
+  ['ילדים יכולים לצאת מהמערכת?', 'לא. אין כפתור יציאה, ההגדרות חסומות, והיציאה אפשרית רק עם קוד מנהל.'],
+  ['אפשר לשנות תכנים באמצע השנה?', 'כן. משנים בפאנל, והשינוי מגיע לכל הטאבלטים של בית הספר תוך דקה.'],
+  ['כמה טאבלטים אפשר לנהל?', 'מכמה בודדים ועד אלפים, מפאנל אחד.'],
+  ['איך מקבלים הצעת מחיר?', 'שולחים הודעה בוואטסאפ או ממלאים את הטופס למטה, ונחזור אליכם.'],
+]
+
+function Check({ v }) {
+  if (v === true) return <span className="ck yes">✓</span>
+  if (v === false) return <span className="ck no">—</span>
+  return <span className="ck part">{v}</span>
+}
+
+function TabletMock({ style = 'solid' }) {
+  const tiles = [['🔢', 'מתמטיקה', '#5ab9e9'], ['📖', 'קריאה', '#d85984'], ['🤖', 'תכנות', '#8eb946'], ['🌍', 'גאוגרפיה', '#f2b945'], ['🔬', 'מדעים', '#7a6ee0'], ['🎨', 'יצירה', '#ef8a5b'], ['🧩', 'חשיבה', '#3fb59a'], ['🔤', 'אנגלית', '#5ab9e9']]
+  return (
+    <div className="tab-mock" aria-hidden="true">
+      <div className="tm-screen">
+        <div className="tm-head"><img src="/tabletkeff/logo.png" alt="" /><span>בית ספר הדוגמה</span><span className="tm-clock">08:15 · ☀️ 24°</span></div>
+        <div className="tm-greet">בוקר טוב! 👋</div>
+        <div className={`tm-grid ${style}`}>{tiles.map(([i, t, c]) => (
+          <div key={t} className="tm-tile" style={{ '--c': c }}><span>{i}</span><b>{t}</b></div>))}</div>
+      </div>
+    </div>
+  )
+}
 
 export default function Landing({ loginForm }) {
   const [showLogin, setShowLogin] = useState(false)
   const [page, setPage] = useState(null)
-  const features = [
-    ['🔒', 'מצב קיוסק נעול', 'התלמידים רואים רק את מה שבחרתם. אין יציאה, אין הגדרות, אין אתרים שלא אושרו, גם בלי אינטרנט.'],
-    ['📋', 'רשימה לבנה חכמה', 'מאות אתרים לימודיים מאורגנים לפי תחומי דעת וכיתות. בוחרים לכל בית ספר מה יופיע במסך הבית.'],
-    ['📱', 'אפליקציות מהחנות', 'מחפשים אפליקציה, מוסיפים לפרופיל, והיא מותקנת ומתעדכנת לבד בכל הטאבלטים.'],
-    ['🏫', 'פרופיל לכל בית ספר', 'קבוצות, מיתוג, לוגו וצבעים לכל בית ספר. שינוי אחד מתעדכן בכל המכשירים.'],
-    ['🕒', 'לוח זמנים', 'הטאבלטים נפתחים בשעות הלימודים ונסגרים אחריהן, אוטומטית.'],
-    ['📍', 'מיקום, סוללה והתראות', 'רואים כל מכשיר על המפה, מקבלים התראה על סוללה חלשה, ניתוק או יציאה מבית הספר.'],
-    ['🔔', 'שליטה מרחוק', 'הודעה לכל המסכים, צלצול לאיתור טאבלט, אתחול, נעילה ואיפוס, מהנייד.'],
-    ['🔐', 'אבטחה', 'אימות דו-שלבי, יומן פעולות מלא ועדכון אוטומטי של התוכנה בכל המכשירים.'],
-  ]
+  const [cat, setCat] = useState('kiosk')
+  const [menu, setMenu] = useState(false)
+  const [open, setOpen] = useState(0)
+  const [tstyle, setTstyle] = useState('solid')
+  const [f, setF] = useState({ name: '', org: '', count: '', note: '' })
+  const cur = CATS.find(c => c.id === cat)
+  const total = CATS.reduce((n, c) => n + c.items.length, 0)
+
+  useEffect(() => {
+    const els = document.querySelectorAll('.reveal')
+    if (!('IntersectionObserver' in window)) { els.forEach(e => e.classList.add('in')); return }
+    const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), io.unobserve(e.target))), { threshold: 0.12 })
+    els.forEach(e => io.observe(e))
+    return () => io.disconnect()
+  }, [])
+
+  const nav = [['#features', 'יכולות'], ['#screen', 'מסך הטאבלט'], ['#how', 'איך זה עובד'], ['#who', 'למי זה מתאים'], ['#faq', 'שאלות'], ['#contact', 'צרו קשר']]
+  const send = e => {
+    e.preventDefault()
+    const t = `היי, אשמח לשמוע על Tabletkeff\nשם: ${f.name}\nמוסד: ${f.org}\nמספר טאבלטים: ${f.count}${f.note ? `\nהערה: ${f.note}` : ''}`
+    window.open(waMsg(t), '_blank')
+  }
+
   return (
     <div className="landing">
       <header className="l-top">
-        <img src="/tabletkeff/logo.png" alt="Tabletkeff" />
-        <nav>
-          <a href="#features">יכולות</a><a href="#how">איך זה עובד</a><a href="#contact">צרו קשר</a>
+        <a href="#top"><img src="/tabletkeff/logo.png" alt="Tabletkeff" /></a>
+        <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
+          {nav.map(([h, t]) => <a key={h} href={h}>{t}</a>)}
           <button onClick={() => setShowLogin(true)}>כניסת מנהל</button>
         </nav>
+        <button className="l-burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}</button>
       </header>
 
-      <section className="hero">
-        <span className="badge">✨ עמדות משחק ולמידה למרחבים ציבוריים</span>
-        <h1>פינות טאבלטים לבית הספר<br /><span className="grad">שמנהלים את עצמן</span></h1>
-        <p>Tabletkeff היא מערכת ניהול מכשירים של רובוכיף: טאבלטים נעולים לתכנים לימודיים, אתרים ואפליקציות שבוחרים לכל בית ספר, ושליטה מלאה מכל מקום.</p>
-        <div className="row" style={{ justifyContent: 'center' }}>
-          <a className="btn pink" href={WA} target="_blank">💬 צרו קשר בוואטסאפ</a>
-          <a className="btn ghost" href="https://tablkefflink.lovable.app/" target="_blank">📋 דף הקישורים הלימודיים ↗</a>
+      <section id="top" className="hero hero2">
+        <div className="hero-text">
+          <span className="badge">✨ עמדות משחק ולמידה למרחבים ציבוריים</span>
+          <h1>פינות טאבלטים<br /><span className="grad">שמנהלות את עצמן</span></h1>
+          <p>Tabletkeff של רובוכיף נועלת כל טאבלט לתכנים לימודיים שבחרתם – אתרים, אפליקציות ומיתוג לכל בית ספר – ונותנת לכם שליטה מלאה מהנייד.</p>
+          <div className="row hero-btns">
+            <a className="btn pink" href={WA} target="_blank">💬 לשיחה בוואטסאפ</a>
+            <a className="btn ghost" href="#features">גלו את כל היכולות ↓</a>
+          </div>
+          <div className="hero-pts">
+            <span>✓ עובד גם בלי אינטרנט</span><span>✓ רישום בסריקת QR</span><span>✓ אנדרואיד 11–15</span>
+          </div>
         </div>
-        <div className="hero-stats">
-          <div><b>1,000+</b>קישורים לימודיים</div>
-          <div><b>120+</b>בתי ספר וקבוצות</div>
-          <div><b>24/7</b>שליטה מרחוק</div>
-        </div>
+        <TabletMock />
       </section>
 
-      <section id="features" className="l-sec">
-        <h2>כל מה שפינת טאבלטים צריכה</h2>
-        <div className="fgrid">{features.map(([i, t, d], k) => (
-          <div key={k} className="fcard" style={{ '--c': ['#5ab9e9', '#d85984', '#8eb946', '#f2b945'][k % 4] }}>
-            <span className="ficon">{i}</span><h3>{t}</h3><p>{d}</p></div>))}</div>
+      <section className="l-stats">
+        <div><b>1,000+</b>קישורים לימודיים</div>
+        <div><b>120+</b>בתי ספר וקבוצות</div>
+        <div><b>{total}+</b>יכולות ניהול</div>
+        <div><b>24/7</b>שליטה מרחוק</div>
       </section>
 
-      <section id="how" className="l-sec alt">
+      <section id="features" className="l-sec reveal">
+        <h2>כל היכולות, במקום אחד</h2>
+        <p className="l-sub">בחרו תחום כדי לראות מה המערכת יודעת לעשות</p>
+        <div className="cat-tabs" role="tablist">{CATS.map(c => (
+          <button key={c.id} role="tab" aria-selected={cat === c.id} className={cat === c.id ? 'on' : ''} style={{ '--c': c.color }} onClick={() => setCat(c.id)}>
+            <span>{c.icon}</span>{c.name}</button>))}</div>
+        <div className="fgrid" key={cat}>{cur.items.map(([t, d], k) => (
+          <div key={t} className="fcard pop" style={{ '--c': cur.color, animationDelay: k * 50 + 'ms' }}>
+            <span className="ficon">{cur.icon}</span><h3>{t}</h3><p>{d}</p></div>))}</div>
+      </section>
+
+      <section id="screen" className="l-sec alt reveal">
+        <h2>ככה זה נראה בטאבלט</h2>
+        <p className="l-sub">מסך בית צבעוני לילדים, עם הלוגו והצבעים של בית הספר. בחרו סגנון:</p>
+        <div className="seg-l">{[['solid', 'צבעוני'], ['glass', 'זכוכית'], ['white', 'לבן'], ['icon', 'אייקונים']].map(([v, t]) => (
+          <button key={v} className={tstyle === v ? 'on' : ''} onClick={() => setTstyle(v)}>{t}</button>))}</div>
+        <div className="screen-wrap"><TabletMock style={tstyle} />
+          <ul className="screen-pts">
+            <li>🕒 שעון, תאריך ומזג אוויר</li><li>👋 ברכה לפי שעות היום</li><li>🔋 מצב סוללה</li><li>📶 כפתור וויי-פיי (אפשר להסתיר)</li><li>🖼️ שומר מסך עם תמונות</li><li>🌍 עברית, ערבית או אנגלית</li>
+          </ul></div>
+      </section>
+
+      <section id="how" className="l-sec reveal">
         <h2>איך זה עובד?</h2>
-        <div className="steps">
-          {[['סורקים QR', 'מאפסים טאבלט וסורקים קוד אחד. הוא נרשם לבד.'], ['משייכים לבית ספר', 'בפאנל בוחרים קבוצה, והטאבלט מקבל את הפרופיל ונועל את עצמו.'], ['התלמידים לומדים', 'מסך בית צבעוני עם האתרים והאפליקציות שבחרתם, בשעות שקבעתם.']].map(([t, d], k) => (
-            <div key={k} className="step"><span>{k + 1}</span><h3>{t}</h3><p>{d}</p></div>))}
+        <div className="steps steps4">{STEPS.map(([i, t, d], k) => (
+          <div key={k} className="step"><span>{k + 1}</span><div className="step-ic">{i}</div><h3>{t}</h3><p>{d}</p></div>))}</div>
+      </section>
+
+      <section id="who" className="l-sec alt reveal">
+        <h2>למי זה מתאים?</h2>
+        <div className="aud">{AUDIENCE.map(([i, t, d]) => (
+          <div key={t} className="aud-c"><span>{i}</span><b>{t}</b><small>{d}</small></div>))}</div>
+      </section>
+
+      <section className="l-sec reveal">
+        <h2>למה Tabletkeff?</h2>
+        <div className="cmp-wrap"><table className="cmp">
+          <thead><tr><th></th><th className="us">Tabletkeff</th><th>מערכת ניהול כללית</th></tr></thead>
+          <tbody>{COMPARE.map(([t, a, b]) => <tr key={t}><td>{t}</td><td className="us"><Check v={a} /></td><td><Check v={b} /></td></tr>)}</tbody>
+        </table></div>
+        <div className="devices">
+          <b>טאבלטים נתמכים:</b><span>Samsung</span><span>Blackview</span><span>Lenovo</span><span>Teclast</span><span>כל אנדרואיד 11–15</span>
         </div>
       </section>
 
-      <section id="contact" className="l-sec cta">
-        <h2>רוצים פינת טאבלטים בבית הספר?</h2>
-        <p>התקנה, ליווי ותכנים לפי תחומי דעת. דברו איתנו.</p>
-        <div className="row" style={{ justifyContent: 'center' }}><a className="btn pink big" href={WA} target="_blank">💬 וואטסאפ</a><a className="btn ghost big" href="tel:0549985605">📞 054-9985605</a></div>
+      <section className="l-sec alt reveal">
+        <h2>מה מקבלים מאיתנו</h2>
+        <div className="fgrid three">
+          {[['🛠️', 'התקנה והקמה', 'רישום הטאבלטים, הגדרת וויי-פיי ומיתוג לכל בית ספר.', '#5ab9e9'],
+            ['📚', 'תכנים לימודיים', 'רשימת אתרים ואפליקציות לפי תחומי דעת וכיתות, מתעדכנת כל הזמן.', '#d85984'],
+            ['🤝', 'ליווי ותמיכה', 'זמינים בוואטסאפ ובטלפון, ומטפלים מרחוק בלי להגיע לבית הספר.', '#8eb946']].map(([i, t, d, c]) => (
+            <div key={t} className="fcard" style={{ '--c': c }}><span className="ficon">{i}</span><h3>{t}</h3><p>{d}</p></div>))}
+        </div>
       </section>
+
+      <section id="faq" className="l-sec reveal">
+        <h2>שאלות נפוצות</h2>
+        <div className="faq">{FAQ.map(([q, a], k) => (
+          <div key={k} className={`faq-i ${open === k ? 'open' : ''}`}>
+            <button onClick={() => setOpen(open === k ? -1 : k)} aria-expanded={open === k}>{q}<span>{open === k ? '−' : '+'}</span></button>
+            {open === k && <p>{a}</p>}
+          </div>))}</div>
+      </section>
+
+      <section id="contact" className="l-sec cta reveal">
+        <h2>רוצים פינת טאבלטים?</h2>
+        <p>השאירו פרטים וההודעה תישלח אלינו בוואטסאפ.</p>
+        <form className="l-form" onSubmit={send}>
+          <input required placeholder="שם מלא" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+          <input required placeholder="בית ספר / מוסד" value={f.org} onChange={e => setF({ ...f, org: e.target.value })} />
+          <input placeholder="כמה טאבלטים?" inputMode="numeric" value={f.count} onChange={e => setF({ ...f, count: e.target.value })} />
+          <input placeholder="הערה (לא חובה)" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} />
+          <button className="btn pink big" type="submit">💬 שליחה בוואטסאפ</button>
+        </form>
+        <div className="row" style={{ justifyContent: 'center', marginTop: 14 }}><a className="btn ghost" href={`tel:${PHONE.replace(/-/g, '')}`}>📞 {PHONE}</a>
+          <a className="btn ghost" href="https://tablkefflink.lovable.app/" target="_blank">📋 דף הקישורים הלימודיים ↗</a></div>
+      </section>
+
       <footer className="l-foot">© רובוכיף · Tabletkeff ·
         <a href="#" onClick={e => { e.preventDefault(); setPage('terms') }}>תקנון</a>·
         <a href="#" onClick={e => { e.preventDefault(); setPage('privacy') }}>מדיניות פרטיות</a>·
         <a href="#" onClick={e => { e.preventDefault(); setPage('a11y') }}>הצהרת נגישות</a>·
-        <a href="tel:0549985605">📞 054-9985605</a>·
+        <a href={`tel:${PHONE.replace(/-/g, '')}`}>📞 {PHONE}</a>·
         <a href="https://robokeff.co.il" target="_blank">robokeff.co.il</a></footer>
       <FloatingWidgets onOpenPage={setPage} />
       {page && <InfoPage page={page} onClose={() => setPage(null)} />}
