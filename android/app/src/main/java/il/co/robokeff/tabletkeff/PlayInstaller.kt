@@ -45,7 +45,7 @@ object PlayInstaller {
         if (KioskAccessibilityService.instance == null) { missing.forEach { status[it] = "waiting: accessibility off" }; return }
         // not while a student is in the middle of something, and not in admin mode
         // without the "draw over apps" permission there is no cover → wait for a longer quiet time
-        val quiet = if (Settings.canDrawOverlays(ctx)) 20 else 120
+        val quiet = if (Settings.canDrawOverlays(ctx)) 20 else 45
         // from the panel ("install from store") it starts right away; otherwise wait for a quiet moment on the home screen
         if (!force) {
             val why = when {
