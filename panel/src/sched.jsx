@@ -36,7 +36,7 @@ export function ScheduleEditor({ value, onChange, closedText = 'סגור כל ה
   return (
     <div className="sched">
       <div className="tpls">{TEMPLATES.map(t =>
-        <button key={t.k} type="button" className="tpl" onClick={() => onChange(applyTemplate(t))}><b>{t.name}</b><span>{t.desc}</span></button>)}</div>
+        <button key={t.k} type="button" className="tpl" onClick={() => onChange(applyTemplate(t))}><b>{t.name}</b><span>{t.desc.replace(/(\d{1,2}(:\d\d)?–\d{1,2}(:\d\d)?)/g, '\u2066$1\u2069')}</span></button>)}</div>
       <div className="sdays">{DAY_NAMES.map((n, i) => {
         const rs = rangesOf(sch.days?.[i])
         return <div key={i} className={`sday ${rs.length ? 'on' : ''}`}>
