@@ -703,7 +703,7 @@ class LauncherActivity : Activity() {
         if (!Prefs.adminMode && !Schedule.isOpen(Prefs.lastSync)) return
         Usage.add(if (t.link != null) "link" else "app", t.title, t.link ?: t.pkg ?: "")
         when {
-            t.link != null -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", t.link))
+            t.link != null -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", t.link).putExtra("title", t.title))
             t.pkg != null -> packageManager.getLaunchIntentForPackage(t.pkg)?.let { startActivity(it) }
                 ?: Toast.makeText(this, tr("האפליקציה לא מותקנת"), Toast.LENGTH_SHORT).show()
         }

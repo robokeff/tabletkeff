@@ -49,6 +49,7 @@ class WebActivity : Activity() {
     private lateinit var web: WebView
     private val allowed = mutableSetOf<String>()
     private var restrict = false
+    private var ytMode = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +83,8 @@ class WebActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val host = req.url.host?.removePrefix("www.") ?: return true
                 if (req.url.scheme !in listOf("http", "https")) return true
+                // clean YouTube player: nothing may navigate away (logo, title, "watch on YouTube", suggestions)
+                if (ytMode && req.isForMainFrame) return true
                 val profile = Prefs.lastSync?.optJSONObject("profile")
                 // video channel: students stay in the curated player, never jump to youtube.com
                 if ((view.url ?: "").contains("/tabletkeff/videos") && Regex("(^|\\.)(youtube\\.com|youtu\\.be|youtube-nocookie\\.com)$").containsMatchIn(host)) {
@@ -134,6 +137,13 @@ class WebActivity : Activity() {
         val first = Uri.parse(url)
         val prof = Prefs.lastSync?.optJSONObject("profile")
         Filter.blockReason(first, prof)?.let { Toast.makeText(this, it, Toast.LENGTH_SHORT).show(); finish(); return }
+        // YouTube: only the video, in a clean full-window player
+        if (YouTube.isYouTube(first) && YouTube.playable(url) && settings?.optBoolean("youtube_clean", true) != false) {
+            ytMode = true
+            web.setBackgroundColor(android.graphics.Color.BLACK)
+            web.loadDataWithBaseURL(YouTube.BASE, YouTube.html(url, intent.getStringExtra("title").orEmpty()), "text/html", "utf-8", null)
+            return
+        }
         web.loadUrl((Filter.safeUrl(first, prof) ?: first).toString())
     }
 

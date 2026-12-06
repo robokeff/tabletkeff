@@ -415,6 +415,8 @@ function SettingsTab({ draft, set }) {
       <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>
       <Row title="חסימת התקנות" desc="אי אפשר להתקין אפליקציות בטאבלט, גם לא מחנות Play. Tabletkeff עדיין מתקין את מה שבפרופיל.">
         <Switch on={s.block_installs !== false} onChange={v => set(['settings', 'block_installs'], v)} /></Row>
+      <Row title="יוטיוב בנגן נקי" desc="קישור ליוטיוב נפתח במסך מלא עם הסרטון בלבד: בלי סרטונים דומים, בלי המשך לסרטון אחר ובלי מעבר לאתר יוטיוב">
+        <Switch on={s.youtube_clean !== false} onChange={v => set(['settings', 'youtube_clean'], v)} /></Row>
       <Row title="אתר לא מאושר מחזיר למסך הבית" desc="כשמנסים להיכנס לאתר שלא ברשימה, הדפדפן נסגר וחוזרים למסך הבית">
         <Switch on={s.blocked_go_home !== false} onChange={v => set(['settings', 'blocked_go_home'], v)} /></Row>
       <ContentFilter s={s} set={set} />

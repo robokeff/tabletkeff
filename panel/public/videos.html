@@ -41,6 +41,12 @@
   .player { width: min(1100px, 100%); }
   .frame { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 16px; overflow: hidden; }
   .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .frame .sh { position: absolute; z-index: 3; }
+  .frame .sh.top { top: 0; left: 0; right: 0; height: 60px; }
+  .frame .sh.logo { bottom: 0; right: 0; width: 150px; height: 56px; }
+  .pcov { position: absolute; inset: 0; z-index: 4; display: none; align-items: center; justify-content: center; background: rgba(10,16,28,.9); }
+  .pcov.on { display: flex; }
+  .pcov button { font-size: 24px; border: 0; border-radius: 40px; padding: 16px 32px; background: var(--pink); color: #fff; font-weight: 700; font-family: inherit; cursor: pointer; }
   .bar { display: flex; align-items: center; gap: 10px; color: #fff; margin-top: 12px; }
   .bar b { flex: 1; font-size: 18px; }
   .bar button { border: 0; background: #ffffff22; color: #fff; font-size: 17px; font-family: inherit; padding: 10px 16px; border-radius: 12px; cursor: pointer; }
@@ -134,8 +140,9 @@ function render() {
 }
 function open(i) {
   playing = i; const v = shown[i]; if (!v) return
-  $('frame').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.yt_id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=1&hl=he&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen title="${esc(v.title)}"></iframe>`
+  $('frame').innerHTML = `<div class="sh top"></div><div class="sh logo"></div><div class="pcov" id="pcov"><button id="resume">▶ המשך צפייה</button></div><iframe src="https://www.youtube-nocookie.com/embed/${v.yt_id}?autoplay=1&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&fs=1&hl=he&enablejsapi=1&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen title="${esc(v.title)}"></iframe>`
   const f = $('frame').querySelector('iframe')
+  $('resume').onclick = () => { $('pcov').classList.remove('on'); f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*') }
   f.onload = () => f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*')
   $('ptitle').textContent = v.title || ''
   $('prev').disabled = i <= 0; $('next').disabled = i >= shown.length - 1
@@ -148,7 +155,13 @@ $('next').onclick = () => open(playing + 1)
 $('modal').onclick = e => { if (e.target.id === 'modal') close() }
 addEventListener('keydown', e => { if ($('modal').hidden) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') open(playing + 1); if (e.key === 'ArrowRight') open(playing - 1) })
 // when a video ends, play the next one
-addEventListener('message', e => { try { const d = JSON.parse(e.data); if (d.event === 'onStateChange' && d.info === 0 && playing < shown.length - 1) open(playing + 1) } catch (_) {} })
+addEventListener('message', e => { try {
+  const d = JSON.parse(e.data)
+  const st = d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' && d.info && 'playerState' in d.info ? d.info.playerState : null
+  if (st === 2) $('pcov')?.classList.add('on')          // paused: cover YouTube's "more videos"
+  if (st === 1) $('pcov')?.classList.remove('on')
+  if (st === 0) { if (playing < shown.length - 1) open(playing + 1); else $('pcov')?.classList.add('on') }
+} catch (_) {} })
 let t; $('q').oninput = () => { clearTimeout(t); t = setTimeout(() => { limit = 48; render() }, 200) }
 // no copying of content from the page
 ;(() => {
