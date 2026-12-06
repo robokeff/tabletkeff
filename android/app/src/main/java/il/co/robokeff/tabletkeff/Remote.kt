@@ -47,7 +47,7 @@ object Remote {
                     val r = JSONObject(Api.rpc("device_remote", body))
                     val was = active
                     active = r.optBoolean("active")
-                    if (active && !was) log("remote: session started")
+                    if (active && !was) { log("remote: session started"); autoEnableA11y(app) }
                     lastQuality = r.optInt("quality", 50).coerceIn(20, 90)
                     r.optJSONArray("events")?.let { evs ->
                         // works even before the accessibility service is on
@@ -63,13 +63,37 @@ object Remote {
     }
     @Volatile private var lastQuality = 50
 
+    /**
+     * Turns our accessibility service on by itself – possible only if the tablet granted
+     * WRITE_SECURE_SETTINGS once (adb). Android does not let a device owner do it otherwise.
+     */
+    fun autoEnableA11y(ctx: Context): Boolean {
+        if (KioskAccessibilityService.instance != null) return true
+        if (ctx.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        return runCatching {
+            val me = android.content.ComponentName(ctx, KioskAccessibilityService::class.java).flattenToString()
+            val cur = android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            if (!cur.split(':').contains(me)) android.provider.Settings.Secure.putString(ctx.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, if (cur.isBlank()) me else "$cur:$me")
+            android.provider.Settings.Secure.putInt(ctx.contentResolver, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            true
+        }.getOrDefault(false)
+    }
+
     fun openA11y(ctx: Context) {
+        if (autoEnableA11y(ctx)) return
         Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
         mainHandler.post {
             ctx.startActivity(android.content.Intent(ctx, LauncherActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             mainHandler.postDelayed({
                 Sync.onAdminMode?.invoke(true)
-                mainHandler.postDelayed({ runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }, 800)
+                mainHandler.postDelayed({
+                    val comp = android.content.ComponentName(ctx, KioskAccessibilityService::class.java)
+                    val direct = if (android.os.Build.VERSION.SDK_INT >= 33) android.content.Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                        .putExtra(android.content.Intent.EXTRA_COMPONENT_NAME, comp.flattenToString()).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) else null
+                    runCatching { ctx.startActivity(direct ?: throw IllegalStateException()) }.onFailure {
+                        runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }, 800)
             }, 600)
         }
     }
