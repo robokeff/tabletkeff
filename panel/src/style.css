@@ -658,3 +658,19 @@ html.nocopy img { -webkit-user-drag: none; user-drag: none; pointer-events: auto
   .l-top nav a.on::after { display: none; }
 }
 @media (max-width: 420px) { .safe-grid { grid-template-columns: 1fr; } }
+
+/* kiosk update button in the main menu */
+.kup { position: relative; display: inline-flex; align-items: center; gap: 6px; background: #eef7fd; color: var(--navy); border: 1.5px solid #cfe7f6; border-radius: 22px; padding: 6px 12px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+.kup:hover { background: #e2f1fb; }
+.kup.has { background: #fff3d6; border-color: #f2d48a; }
+.kup b { position: absolute; top: -7px; left: -7px; background: var(--pink); color: #fff; border-radius: 10px; font-size: 11px; min-width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+.kup-m { display: grid; gap: 10px; width: min(520px, 94vw); background: #fff; border-radius: 18px; padding: 18px; }
+.kup-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.kup-stats div { background: #f6f9fc; border-radius: 12px; padding: 10px 6px; text-align: center; display: flex; flex-direction: column; }
+.kup-stats b { font-size: 22px; } .kup-stats span { font-size: 12px; color: var(--muted); }
+.kup-stats .g b { color: #4d7a1f; } .kup-stats .r b { color: #c2414b; }
+.kup-acts { display: grid; gap: 8px; }
+.kup-acts button { width: 100%; }
+.kup-list { display: grid; gap: 4px; max-height: 180px; overflow: auto; margin-top: 6px; }
+.kup-list div { display: flex; gap: 8px; align-items: center; } .kup-list .muted { margin-inline-start: auto; }
+@media (max-width: 900px) { .kup .kup-t { display: none; } .kup { padding: 6px 10px; font-size: 18px; } .kup-stats { grid-template-columns: 1fr 1fr; } }

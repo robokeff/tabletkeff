@@ -7,6 +7,7 @@ import Landing from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
 import { Reports } from './reports.jsx'
 import { Videos } from './videos.jsx'
+import { KioskUpdate } from './kioskupdate.jsx'
 import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
@@ -112,6 +113,7 @@ export default function App() {
         </div>
         <GlobalSearch {...data} onPick={r => { setFocus({ ...r, at: Date.now() }); setTab({ device: 'devices', group: 'groups', profile: 'profiles', library: 'library' }[r.type]); window.scrollTo(0, 0) }} />
         <div className="spacer" />
+        <KioskUpdate {...ctx} />
         <span className="muted hide-m">{session.user.email}</span>
         <button className="ghost small" onClick={() => sb.auth.signOut()}>יציאה</button>
       </div>
