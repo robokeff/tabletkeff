@@ -72,6 +72,7 @@ class LauncherActivity : Activity() {
     private lateinit var batteryView: TextView
     private lateinit var greetView: TextView
     private var tileStyle = "icon"
+    private var tileGap = 6
     private var tileText = 18f
     private var iconSize = 64
     private var tileRadius = 24
@@ -546,10 +547,10 @@ class LauncherActivity : Activity() {
         grid = GridView(this).apply {
             numColumns = GridView.AUTO_FIT
             columnWidth = dp(170)
-            horizontalSpacing = dp(18)
-            verticalSpacing = dp(18)
+            horizontalSpacing = dp(6)
+            verticalSpacing = dp(6)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            setPadding(dp(24), dp(24), dp(24), dp(72))
+            setPadding(dp(10), dp(10), dp(10), dp(72))
             clipToPadding = false
             adapter = TileAdapter()
             // many links: the whole grid scrolls (with a visible scrollbar and fast-scroll thumb)
@@ -655,7 +656,7 @@ class LauncherActivity : Activity() {
         greetView.visibility = if (w?.optBoolean("greeting", false) == true) View.VISIBLE else View.GONE
         greetView.text = w?.optString("greeting_text")?.takeIf { it.isNotBlank() && it != "null" } ?: when (hr) {
             in 5..11 -> tr("בוקר טוב") + " ☀️"; in 12..16 -> tr("צהריים טובים") + " 🌤️"; in 17..20 -> tr("ערב טוב") + " 🌇"; else -> tr("לילה טוב") + " 🌙" }
-        tileStyle = brand?.optString("tile_style", "solid")?.takeIf { it != "null" && it.isNotBlank() } ?: "solid"
+        tileStyle = brand?.optString("tile_style", "icon")?.takeIf { it != "null" && it.isNotBlank() } ?: "icon"
 
         // brand sizes
         fun bi(k: String, def: Int) = brand?.optInt(k, def)?.takeIf { it > 0 } ?: def
@@ -671,6 +672,12 @@ class LauncherActivity : Activity() {
         dateView.visibility = if (hh < 60) View.GONE else dateView.visibility
         brandTitle.textSize = minOf(bi("title_size", 24).toFloat(), hh * 0.34f)
         tileText = bi("tile_text_size", 18).toFloat(); iconSize = bi("icon_size", 64); tileRadius = bi("tile_radius", 24)
+        // the profile's "home screen sizes" (settings) win over the brand
+        profile?.optJSONObject("settings")?.let { ps ->
+            ps.optInt("home_text_size", 0).takeIf { it in 8..40 }?.let { tileText = it.toFloat() }
+            ps.optInt("home_icon_size", 0).takeIf { it in 24..200 }?.let { iconSize = it }
+            ps.optInt("home_gap", -1).takeIf { it in 0..60 }?.let { tileGap = it }
+        }
         tileColors = brand?.optJSONArray("tile_colors")?.let { a -> IntArray(a.length()) { i -> runCatching { Color.parseColor(a.getString(i)) }.getOrDefault(Brand.TILES[i % 4]) } }
             ?.takeIf { it.isNotEmpty() } ?: Brand.TILES
         val lf = File(filesDir, "brand_logo.img")
@@ -709,8 +716,9 @@ class LauncherActivity : Activity() {
             }
         }
         tiles = list
-        val size = profile?.optJSONObject("settings")?.optString("tile_size", "medium") ?: "medium"
-        grid.columnWidth = dp(when (size) { "small" -> 130; "large" -> 230; else -> 170 })
+        // compact grid: column width follows the icon and text size, small gaps → as many tiles as possible
+        grid.horizontalSpacing = dp(tileGap); grid.verticalSpacing = dp(tileGap)
+        grid.columnWidth = dp(if (tileStyle == "icon") maxOf(iconSize + 24, (tileText * 5.2f).toInt()) else maxOf(iconSize + 56, (tileText * 6.5f).toInt()))
         (grid.adapter as BaseAdapter).notifyDataSetChanged()
 
         // empty / waiting state
@@ -807,8 +815,7 @@ class LauncherActivity : Activity() {
                     else -> rounded(color, dp(tileRadius).toFloat())
                 }
                 elevation = if (tileStyle == "icon") 0f else dp(4).toFloat()
-                minimumHeight = dp(150)
-                setPadding(dp(12), dp(16), dp(12), dp(16))
+                setPadding(dp(4), dp(if (tileStyle == "icon") 4 else 10), dp(4), dp(if (tileStyle == "icon") 4 else 10))
             }
             val icon = if (t.pkg != null) runCatching { packageManager.getApplicationIcon(t.pkg) }.getOrNull() else null
             val circle = tileStyle == "icon" || tileStyle == "white"
@@ -835,12 +842,13 @@ class LauncherActivity : Activity() {
             box.addView(TextView(this@LauncherActivity).apply {
                 text = if (t.missing) "⬇ " + t.title + "\n" + tr("(להתקנה)") else t.title; textSize = tileText; setTextColor(if (tileStyle == "white") Brand.NAVY else Color.WHITE); gravity = Gravity.CENTER
                 if (tileStyle == "icon") setShadowLayer(8f, 0f, 2f, 0xCC000000.toInt())
-                typeface = Typeface.DEFAULT_BOLD; maxLines = 2
-                setPadding(0, dp(8), 0, 0)
+                typeface = Typeface.DEFAULT_BOLD; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(4), 0, 0)
             })
             val sz = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("tile_size", "medium")
             if (t.missing) box.alpha = 0.7f
-            box.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(when (sz) { "small" -> 120; "large" -> 210; else -> 160 }))
+            // height = icon + two lines of text + a little padding
+            box.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(iconSize + (tileText * 2.9f).toInt() + (if (tileStyle == "icon") 14 else 28)))
             return box
         }
     }

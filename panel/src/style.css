@@ -732,3 +732,9 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
   .rmt-side > button span { display: none; }
   .rmt-type { flex-basis: 100%; }
 }
+.hs-row { display: grid; grid-template-columns: 130px 1fr 40px; align-items: center; gap: 10px; }
+.hs-row b { text-align: center; }
+.hs-prev { display: flex; flex-wrap: wrap; background: linear-gradient(160deg, #1d2a63, #0b1330); border-radius: 12px; padding: 8px; }
+.hs-prev span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hs-prev i { background: #fff; border-radius: 30%; display: block; }
+.hs-prev em { color: #fff; font-style: normal; font-weight: 700; white-space: nowrap; }

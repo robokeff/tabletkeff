@@ -387,6 +387,19 @@ function SettingsTab({ draft, set }) {
         <select value={s.language || 'he'} onChange={e => set(['settings', 'language'], e.target.value)}>
           <option value="he">עברית</option><option value="ar">ערבית (العربية)</option><option value="en">אנגלית (English)</option>
         </select></Row>
+      <div className="setrow homesize" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+        <div><b>📐 גדלים במסך הבית</b><div className="muted">אייקונים ומלל קטנים יותר ורווח קטן = יותר קישורים ואפליקציות במסך. גובר על המיתוג.</div></div>
+        {[['home_icon_size', 'גודל האייקונים', 32, 140, 64, 'px'], ['home_text_size', 'גודל המלל', 10, 28, 16, 'pt'], ['home_gap', 'רווח בין האריחים', 0, 30, 6, 'px']].map(([k, t, mn, mx, df, u]) => (
+          <label key={k} className="hs-row"><span>{t}</span>
+            <input type="range" min={mn} max={mx} value={s[k] ?? df} onChange={e => set(['settings', k], +e.target.value)} />
+            <b>{s[k] ?? df}{u === 'px' ? '' : ''}</b></label>))}
+        <div className="row" style={{ gap: 6 }}><span className="muted">מהיר:</span>
+          <button className="ghost small" onClick={() => { set(['settings', 'home_icon_size'], 44); set(['settings', 'home_text_size'], 12); set(['settings', 'home_gap'], 2) }}>צפוף מאוד</button>
+          <button className="ghost small" onClick={() => { set(['settings', 'home_icon_size'], 56); set(['settings', 'home_text_size'], 14); set(['settings', 'home_gap'], 4) }}>צפוף</button>
+          <button className="ghost small" onClick={() => { set(['settings', 'home_icon_size'], 72); set(['settings', 'home_text_size'], 17); set(['settings', 'home_gap'], 8) }}>רגיל</button>
+          <button className="ghost small" onClick={() => { set(['settings', 'home_icon_size'], 96); set(['settings', 'home_text_size'], 20); set(['settings', 'home_gap'], 12) }}>גדול</button></div>
+        <div className="hs-prev">{Array.from({ length: 12 }, (_, i) => <span key={i} style={{ width: (s.home_icon_size ?? 64) * .6 + 20, margin: (s.home_gap ?? 6) * .3 }}><i style={{ width: (s.home_icon_size ?? 64) * .6, height: (s.home_icon_size ?? 64) * .6 }} /><em style={{ fontSize: (s.home_text_size ?? 16) * .6 }}>קישור {i + 1}</em></span>)}</div>
+      </div>
       <Row title="מצב שוכב" desc="המסך מוצג לרוחב"><Sw k="landscape" /></Row>
       <Row title="קוד יציאה למנהל" desc="לחיצה 5 פעמים על הלוגו בטאבלט ואז הקוד">
         <input value={s.exit_code || ''} onChange={e => set(['settings', 'exit_code'], e.target.value.replace(/\D/g, ''))} style={{ width: 110, textAlign: 'center', fontSize: 18, letterSpacing: 3 }} /></Row>
