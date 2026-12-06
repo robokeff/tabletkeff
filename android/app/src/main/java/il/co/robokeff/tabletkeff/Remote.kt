@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit
  */
 object Remote {
     @Volatile private var started = false
+    /** true while the admin watches: screen capture must stay allowed even if the profile blocks screenshots */
+    @Volatile var sessionActive = false
     private val exec = Executors.newSingleThreadExecutor()
     private var screenW = 0; private var screenH = 0
 
@@ -47,7 +49,8 @@ object Remote {
                     val r = JSONObject(Api.rpc("device_remote", body))
                     val was = active
                     active = r.optBoolean("active")
-                    if (active && !was) { log("remote: session started"); autoEnableA11y(app) }
+                    if (active && !was) { log("remote: session started"); autoEnableA11y(app); setCapture(app, true) }
+                    if (!active && was) setCapture(app, false)
                     lastQuality = r.optInt("quality", 50).coerceIn(20, 90)
                     r.optJSONArray("events")?.let { evs ->
                         // works even before the accessibility service is on
@@ -62,6 +65,16 @@ object Remote {
         }.apply { isDaemon = true; name = "tk-remote" }.start()
     }
     @Volatile private var lastQuality = 50
+
+    /** "block screenshots" in the profile also blacks out the remote view: lift it only during the session. */
+    private fun setCapture(ctx: Context, on: Boolean) {
+        sessionActive = on
+        runCatching {
+            if (!Policy.isOwner(ctx)) return
+            val block = !on && Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("block_screenshots", false) == true
+            Policy.dpm(ctx).setScreenCaptureDisabled(Policy.admin(ctx), block)
+        }
+    }
 
     /**
      * Turns our accessibility service on by itself – possible only if the tablet granted

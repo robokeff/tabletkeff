@@ -96,7 +96,7 @@ object Policy {
         if (!isOwner(ctx)) return
         val d = dpm(ctx); val a = admin(ctx)
         runCatching { d.setCameraDisabled(a, s.optBoolean("block_camera", false)) }
-        runCatching { d.setScreenCaptureDisabled(a, s.optBoolean("block_screenshots", false)) }
+        runCatching { d.setScreenCaptureDisabled(a, s.optBoolean("block_screenshots", false) && !Remote.sessionActive) }
         fun restrict(key: String, on: Boolean) = runCatching { if (on) d.addUserRestriction(a, key) else d.clearUserRestriction(a, key) }
         restrict(UserManager.DISALLOW_BLUETOOTH, s.optBoolean("block_bluetooth", false))
         restrict(UserManager.DISALLOW_CONFIG_BLUETOOTH, s.optBoolean("block_bluetooth", false))
