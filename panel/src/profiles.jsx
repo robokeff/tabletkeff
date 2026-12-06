@@ -53,6 +53,18 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
     path.slice(0, -1).forEach(k => { o[k] = o[k] ?? {}; o = o[k] }); o[path.at(-1)] = v; return n
   })
   const groupsOf = id => groups.filter(g => g.profile_id === id)
+  // real numbers: groups that have tablets, tablets, and tablets that synced after the last profile change
+  const stats = p => {
+    const gs = groupsOf(p.id), ids = new Set(gs.map(g => g.id))
+    const ds = devices.filter(d => ids.has(d.group_id))
+    const t = p.updated_at ? new Date(p.updated_at).getTime() : 0
+    return {
+      groups: new Set(ds.map(d => d.group_id)).size, allGroups: gs.length, devs: ds.length,
+      synced: ds.filter(d => d.last_seen && new Date(d.last_seen).getTime() >= t).length,
+      online: ds.filter(d => d.last_seen && Date.now() - new Date(d.last_seen).getTime() < 10 * 60e3).length,
+    }
+  }
+  const statLine = st => `🏫 ${st.groups} קבוצות פעילות${st.allGroups > st.groups ? ` (מתוך ${st.allGroups})` : ''} · 📟 ${st.devs} מכשירים · ✅ ${st.synced} מסונכרנים`
 
   async function create(from, keepName) {
     const base = from ? { ...JSON.parse(JSON.stringify(from)), name: keepName ? from.name : `${from.name} (העתק)` } : emptyProfile()
@@ -97,7 +109,8 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
                 <button className="icon" title="שכפול פרופיל" onClick={e => { e.stopPropagation(); const n = prompt('שם לפרופיל החדש:', `${p.name} (העתק)`); if (n) create({ ...p, name: n }, true) }}>⧉</button>
                 <button className="icon" title="מחיקה" onClick={e => { e.stopPropagation(); remove(p) }}>🗑</button>
               </div>
-              <div className="muted">🔗 {p.links.length} · 📱 {p.apps.length} · 🏫 {groupsOf(p.id).length} קבוצות</div>
+              <div className="muted">🔗 {p.links.length} · 📱 {p.apps.length}</div>
+              <div className="muted" style={{ fontSize: 12 }} title="קבוצות פעילות = קבוצות שיש בהן טאבלטים · מסונכרנים = טאבלטים שקיבלו את הגרסה האחרונה של הפרופיל">{statLine(stats(p))}</div>
             </div>))}
         </div>
       </aside>
@@ -110,7 +123,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
               <span className="pill p-open">🏠 {home} במסך הבית</span>
               <span className="pill p-pending">🔓 {allow} מותר בלבד</span>
               <span className="pill" style={{ background: '#eef2f6' }}>📱 {draft.apps.length} אפליקציות</span>
-              <span className="pill" style={{ background: '#eef2f6' }}>🏫 {groupsOf(draft.id).length} קבוצות</span>
+              {(() => { const st = stats(cur || draft); return <span className={`pill ${st.devs && st.synced < st.devs ? 'p-pending' : 'p-open'}`} title={`${st.online} מחוברים עכשיו · קבוצות פעילות = קבוצות שיש בהן טאבלטים`}>{statLine(st)}</span> })()}
               <button className="ghost small" onClick={() => { if (dirty && !confirm('יש שינויים שלא נשמרו – השכפול יכלול אותם. להמשיך?')) return; const n = prompt('שם לפרופיל החדש:', `${draft.name} (העתק)`); if (n) create({ ...draft, name: n }, true) }}>⧉ שכפול פרופיל</button>
             </div>
           </div>
