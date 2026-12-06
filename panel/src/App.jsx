@@ -569,28 +569,34 @@ function Enroll({ settings, groups = [], load, toast }) {
   const [pass, setPass] = useState('')
   const [sec, setSec] = useState('WPA')
   const [img, setImg] = useState('')
+  const [full, setFull] = useState(false)
+  const [compact, setCompact] = useState(true)
   const payload = useMemo(() => {
     if (!settings) return null
     const p = {
       'android.app.extra.PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME': ADMIN_COMPONENT,
-      'android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION': APK_URL,
+      'android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION': compact ? 'https://robokeff.github.io/tabletkeff/t.apk' : APK_URL,
       'android.app.extra.PROVISIONING_DEVICE_ADMIN_SIGNATURE_CHECKSUM': settings.agent_checksum,
       'android.app.extra.PROVISIONING_LEAVE_ALL_SYSTEM_APPS_ENABLED': true,
-      'android.app.extra.PROVISIONING_SKIP_ENCRYPTION': true,
       'android.app.extra.PROVISIONING_SKIP_EDUCATION_SCREENS': true,
+      'android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE': { enroll_secret: settings.enroll_secret },
+    }
+    // the short code leaves out what the tablet sets by itself (language is chosen on the welcome screen, time zone by Tabletkeff)
+    if (!compact) Object.assign(p, {
+      'android.app.extra.PROVISIONING_SKIP_ENCRYPTION': true,
       'android.app.extra.PROVISIONING_LOCALE': 'iw_IL',
       'android.app.extra.PROVISIONING_TIME_ZONE': 'Asia/Jerusalem',
       'android.app.extra.PROVISIONING_USE_MOBILE_DATA': false,
-      'android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE': { enroll_secret: settings.enroll_secret },
-    }
+    })
     if (ssid) {
       p['android.app.extra.PROVISIONING_WIFI_SSID'] = ssid
       p['android.app.extra.PROVISIONING_WIFI_SECURITY_TYPE'] = pass ? sec : 'NONE'
       if (pass) p['android.app.extra.PROVISIONING_WIFI_PASSWORD'] = pass
     }
     return JSON.stringify(p)
-  }, [settings, ssid, pass, sec])
-  useEffect(() => { payload && QRCode.toDataURL(payload, { width: 420, margin: 1, errorCorrectionLevel: 'M' }).then(setImg) }, [payload])
+  }, [settings, ssid, pass, sec, compact])
+  // low error correction = fewer, bigger squares; a wide white border helps the camera lock on
+  useEffect(() => { payload && QRCode.toDataURL(payload, { width: 720, margin: 4, errorCorrectionLevel: 'L' }).then(setImg) }, [payload])
 
   return (
     <div className="grid2" style={{ gridTemplateColumns: '1fr 460px' }}>
@@ -617,7 +623,7 @@ function Enroll({ settings, groups = [], load, toast }) {
         </div>
         <p className="muted" style={{ marginTop: 18 }}>קוד רישום ידני (לבדיקות בלי איפוס): <code>{settings?.enroll_secret}</code></p>
         <h3>✅ אישורים בהתקנה</h3>
-        <p className="muted">בסריקת ה-QR, Tabletkeff הופכת למנהלת המכשיר ומקבלת לבד את כל ההרשאות: מיקום, טלפון, התקנה והסרה של אפליקציות, נעילה ואיפוס. הקוד גם מדלג על מסכי ההסבר של גוגל וקובע שפה עברית ואזור זמן ישראל, כך שבמכשיר נשארים רק אישור התנאים של גוגל ומסך "המכשיר הזה שייך לארגון".</p>
+        <p className="muted">בסריקת ה-QR, Tabletkeff הופכת למנהלת המכשיר ומקבלת לבד את כל ההרשאות: מיקום, טלפון, התקנה והסרה של אפליקציות, נעילה ואיפוס. הקוד גם מדלג על מסכי ההסבר של גוגל, ו-Tabletkeff קובעת לבד אזור זמן ישראל, כך שבמכשיר נשארים רק אישור התנאים של גוגל ומסך "המכשיר הזה שייך לארגון".</p>
         <div className="note" style={{ marginTop: 18 }}>
           <b>🔄 מעבר מסקייל פיוז'ן בלי איפוס (מצב ביניים)</b>
           <p style={{ margin: '6px 0' }}>אפשר לשלוח את Tabletkeff דרך סקייל פיוז'ן ולהגדיר אותה שם כאפליקציית הקיוסק. כך הטאבלט מציג את מסך הבית של Tabletkeff עם הקישורים, לוח הזמנים, ההודעות והמיתוג, ומדווח סוללה ומיקום, עוד לפני איפוס.</p>
@@ -635,8 +641,14 @@ function Enroll({ settings, groups = [], load, toast }) {
         </div>
       </div>
       <div className="card" style={{ textAlign: 'center' }}>
-        {img ? <div className="qr"><img src={img} width={400} alt="QR" /></div> : <p>טוען…</p>}
-        <p><button className="ghost" onClick={() => { const a = document.createElement('a'); a.href = img; a.download = 'tabletkeff-qr.png'; a.click() }}>הורדת הקוד כתמונה</button></p>
+        {img ? <div className="qr" onClick={() => setFull(true)} style={{ cursor: 'zoom-in' }}><img src={img} alt="QR" style={{ width: '100%', maxWidth: 420, imageRendering: 'pixelated' }} /></div> : <p>טוען…</p>}
+        <p className="muted" style={{ fontSize: 13, margin: '6px 0' }}>{payload?.length} תווים בקוד{ssid ? ' · הוויי-פיי מוסיף צפיפות' : ''}</p>
+        <div className="row" style={{ justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button className="green" onClick={() => setFull(true)}>⛶ מסך מלא לסריקה</button>
+          <button className="ghost" onClick={() => { const a = document.createElement('a'); a.href = img; a.download = 'tabletkeff-qr.png'; a.click() }}>הורדת הקוד כתמונה</button></div>
+        <label className="row" style={{ justifyContent: 'center', gap: 6, marginTop: 10 }}><input type="checkbox" style={{ width: 'auto' }} checked={compact} onChange={e => setCompact(e.target.checked)} /> קוד קצר ופחות צפוף (מומלץ)</label>
+        <p className="muted" style={{ fontSize: 12 }}>טיפים לסריקה: בהירות מסך מלאה, מרחק של כ-20–30 ס״מ, בלי השתקפות. וויי-פיי בתוך הקוד הופך אותו לצפוף יותר – אפשר גם להתחבר ידנית לפני הסריקה.</p>
+        {full && <div className="qrfull" onClick={() => setFull(false)}><img src={img} alt="QR" /><span>לחיצה לסגירה</span></div>}
       </div>
     </div>
   )

@@ -118,7 +118,9 @@ object Policy {
         s.optJSONObject("restrictions")?.let { r -> r.keys().forEach { k -> restrict(k, r.optBoolean(k)) } }
         runCatching { d.setDeviceOwnerLockScreenInfo(a, s.optString("lockscreen_message").takeIf { it.isNotBlank() && it != "null" }) }
         runCatching { d.setGlobalSetting(a, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, if (s.optBoolean("stay_on_charging", false)) "7" else "0") }
-        s.optString("timezone").takeIf { it.isNotBlank() && it != "null" }?.let { tz -> runCatching { d.setTimeZone(a, tz) } }
+        // the short enrollment QR no longer carries a time zone: Israel unless the profile says otherwise
+        (s.optString("timezone").takeIf { it.isNotBlank() && it != "null" } ?: "Asia/Jerusalem").let { tz ->
+            if (java.util.TimeZone.getDefault().id != tz) runCatching { d.setTimeZone(a, tz) } }
         val vol = s.optInt("volume_level", -1)
         if (vol >= 0) runCatching {
             val am = ctx.getSystemService(android.media.AudioManager::class.java)

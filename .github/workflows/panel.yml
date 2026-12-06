@@ -29,6 +29,8 @@ jobs:
       - name: Build
         working-directory: panel
         run: npm install && npm run build
+      - name: Short APK link for the enrollment QR (t.apk)
+        run: curl -fsSL --retry 3 -o panel/dist/t.apk https://github.com/robokeff/tabletkeff/releases/latest/download/tabletkeff.apk && ls -l panel/dist/t.apk
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
