@@ -451,6 +451,7 @@ function SettingsTab({ draft, set }) {
         <div className="hs-prev">{Array.from({ length: 12 }, (_, i) => <span key={i} style={{ width: (s.home_icon_size ?? 64) * .6 + 20, margin: (s.home_gap ?? 6) * .3 }}><i style={{ width: (s.home_icon_size ?? 64) * .6, height: (s.home_icon_size ?? 64) * .6 }} /><em style={{ fontSize: (s.home_text_size ?? 16) * .6 }}>קישור {i + 1}</em></span>)}</div>
       </div>
       <Row title="מצב שוכב" desc="המסך מוצג לרוחב"><Sw k="landscape" /></Row>
+      {s.landscape !== false && <Row title="כפיית מצב שוכב גם באפליקציות" desc="אפליקציות שנפתחות רק לאורך יסתובבו לרוחב. ברוב הטאבלטים זה עובד; אפליקציה מסוימת עלולה להיראות מתוחה או חתוכה. נדרשת הרשאת נגישות של Tabletkeff."><Sw k="force_landscape" /></Row>}
       <Row title="קוד יציאה למנהל" desc="לחיצה 5 פעמים על הלוגו בטאבלט ואז הקוד">
         <input value={s.exit_code || ''} onChange={e => set(['settings', 'exit_code'], e.target.value.replace(/\D/g, ''))} style={{ width: 110, textAlign: 'center', fontSize: 18, letterSpacing: 3 }} /></Row>
       <Row title="חסימת אתרים שלא ברשימה" desc="רק אתרים מהפרופיל (במסך הבית או מאושרים) נפתחים"><Sw k="restrict_sites" /></Row>
