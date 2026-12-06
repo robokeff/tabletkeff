@@ -101,7 +101,7 @@ async function load() {
     groups = await get(`video_groups?select=id,name,icon&order=sort${gf}`)
     const all = []
     for (let from = 0; ; from += 1000) {
-      const r = await fetch(URL_ + `videos?select=id,group_id,yt_id,title,thumb,pinned&order=pinned.desc,sort,created_at${ONLY.length ? `&group_id=in.(${ONLY.join(',')})` : ''}`, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, Range: `${from}-${from + 999}` } })
+      const r = await fetch(URL_ + `videos?select=id,group_id,yt_id,title,thumb,pinned&order=pinned.desc,sort,created_at,id${ONLY.length ? `&group_id=in.(${ONLY.join(',')})` : ''}`, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, Range: `${from}-${from + 999}` } })
       const part = await r.json()
       all.push(...part); if (part.length < 1000) break
     }

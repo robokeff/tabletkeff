@@ -35,7 +35,15 @@ export function Videos({ toast }) {
     const [g, s, v] = await Promise.all([
       sb.from('video_groups').select('*').order('sort'),
       sb.from('video_sources').select('*').order('created_at'),
-      sb.from('videos').select('*').order('pinned', { ascending: false }).order('sort').order('created_at').range(0, 9999),
+      (async () => {
+        // Supabase returns at most 1,000 rows per request: read in pages
+        const all = []
+        for (let from = 0; ; from += 1000) {
+          const { data } = await sb.from('videos').select('*').order('pinned', { ascending: false }).order('sort').order('created_at').order('id').range(from, from + 999)
+          all.push(...(data || [])); if (!data || data.length < 1000) break
+        }
+        return { data: all }
+      })(),
     ])
     setGroups(g.data || []); setSources(s.data || []); setVideos(v.data || [])
     if (!gid && g.data?.length) setGid(g.data[0].id)
@@ -44,7 +52,7 @@ export function Videos({ toast }) {
   useEffect(() => {
     load().then(async s => {
       // first visit: pull videos for channels / playlists that were never synced
-      const todo = s.filter(x => !x.synced_at && x.kind !== 'video').map(x => x.id)
+      const todo = s.filter(x => !x.synced_at).map(x => x.id)
       const stale = s.filter(x => x.kind !== 'video' && x.synced_at && Date.now() - new Date(x.synced_at) > 24 * 3600e3).map(x => x.id)
       const ids = [...todo, ...stale]
       if (!ids.length) return

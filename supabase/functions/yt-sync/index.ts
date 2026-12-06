@@ -94,8 +94,11 @@ Deno.serve(async req => {
   for (const s of sources || []) {
     try {
       const vids = await fetchSource(s.kind, s.ref);
-      const { data: have } = await sb.from("videos").select("yt_id").eq("group_id", s.group_id);
+      const { data: have } = await sb.from("videos").select("id,yt_id,title").eq("group_id", s.group_id).range(0, 9999);
       const known = new Set((have || []).map((x: any) => x.yt_id));
+      // fill missing titles of videos we already have
+      const byId = new Map(vids.map(v => [v.id, v.title]));
+      for (const h of (have || []).filter((x: any) => !x.title && byId.get(x.yt_id))) await sb.from("videos").update({ title: byId.get(h.yt_id) }).eq("id", h.id);
       const fresh = vids.filter(v => !known.has(v.id)).map((v, i) => ({ group_id: s.group_id, source_id: s.id, yt_id: v.id, title: v.title, thumb: thumb(v.id), hidden: !s.auto_show, sort: 1000 + i }));
       if (fresh.length) await sb.from("videos").upsert(fresh, { onConflict: "group_id,yt_id", ignoreDuplicates: true });
       await sb.from("video_sources").update({ synced_at: new Date().toISOString(), error: vids.length ? null : "לא נמצאו סרטונים", thumb: s.thumb || (vids[0] ? thumb(vids[0].id) : null) }).eq("id", s.id);
