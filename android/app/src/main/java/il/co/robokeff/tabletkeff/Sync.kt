@@ -217,7 +217,7 @@ object Sync {
     }
 
     // ---------- commands from the panel ----------
-    private fun runCommand(ctx: Context, cmd: JSONObject) {
+    internal fun runCommand(ctx: Context, cmd: JSONObject) {
         val id = cmd.getLong("id")
         val p = cmd.optJSONObject("payload") ?: JSONObject()
         val d = Policy.dpm(ctx)

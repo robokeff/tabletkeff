@@ -74,7 +74,7 @@ object Live {
                 val j = runCatching { JSONObject(msg) }.getOrNull() ?: continue
                 if (j.optString("event") == "broadcast" && j.optString("topic") == topic) {
                     val t = j.optJSONObject("payload")?.optJSONObject("payload")?.optString("t")
-                    if (t == "remote") Remote.poke(ctx) else { log("live: wake ($t)"); Sync.now(ctx) }
+                    if (t == "remote") Remote.poke(ctx) else { log("live: wake ($t)"); Quick.run(ctx) }
                 }
                 if (j.optString("event") == "phx_close" || j.optString("event") == "phx_error") throw IllegalStateException("closed")
             }
