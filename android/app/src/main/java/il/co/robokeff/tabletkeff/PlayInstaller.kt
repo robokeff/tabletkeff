@@ -34,7 +34,7 @@ object PlayInstaller {
     fun ready(ctx: Context) = KioskAccessibilityService.instance != null
 
     /** called after every sync: start installing what is missing */
-    fun check(ctx: Context, profile: JSONObject) {
+    fun check(ctx: Context, profile: JSONObject, force: Boolean = false) {
         if (running) return
         val apps = profile.optJSONArray("apps") ?: return
         val missing = (0 until apps.length()).mapNotNull { apps.optJSONObject(it) }
@@ -46,7 +46,15 @@ object PlayInstaller {
         // not while a student is in the middle of something, and not in admin mode
         // without the "draw over apps" permission there is no cover → wait for a longer quiet time
         val quiet = if (Settings.canDrawOverlays(ctx)) 20 else 120
-        if (Prefs.adminMode || !Kiosk.onHome || Kiosk.idleSec() < quiet) return
+        // from the panel ("install from store") it starts right away; otherwise wait for a quiet moment on the home screen
+        if (!force) {
+            val why = when {
+                !Kiosk.onHome -> "waiting: someone is using the tablet"
+                Kiosk.idleSec() < quiet -> "waiting: quiet moment"
+                else -> null
+            }
+            if (why != null) { missing.forEach { if (status[it] == null || status[it]!!.startsWith("waiting")) status[it] = why }; return }
+        }
         running = true
         Thread { try { installAll(ctx.applicationContext, missing) } finally { running = false } }.start()
     }

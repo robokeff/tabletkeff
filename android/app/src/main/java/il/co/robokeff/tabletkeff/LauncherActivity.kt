@@ -249,7 +249,7 @@ class LauncherActivity : Activity() {
                     1 -> startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     2 -> startActivity(Intent(this, WifiActivity::class.java))
                     3 -> { Sync.now(this); Toast.makeText(this, tr("מתעדכן…"), Toast.LENGTH_SHORT).show() }
-                    4 -> if (PlayInstaller.ready(this) && missingApps().isNotEmpty()) { relock(); PlayInstaller.retryFailed(); mainHandler.postDelayed({ Prefs.lastSync?.optJSONObject("profile")?.let { PlayInstaller.check(this, it) } }, 25_000); Toast.makeText(this, tr("מתקין אפליקציות…"), Toast.LENGTH_LONG).show() }
+                    4 -> if (PlayInstaller.ready(this) && missingApps().isNotEmpty()) { relock(); PlayInstaller.retryFailed(); mainHandler.postDelayed({ Prefs.lastSync?.optJSONObject("profile")?.let { p -> Thread { PlayInstaller.check(this, p, force = true) }.start() } }, 2_000); Toast.makeText(this, tr("מתקין אפליקציות…"), Toast.LENGTH_LONG).show() }
                     else missingApps().firstOrNull()?.let { installFromPlay(it) } ?: Toast.makeText(this, tr("כל האפליקציות מותקנות ✓"), Toast.LENGTH_SHORT).show()
                     5 -> PlayInstaller.openAddAccount(this).also { if (PlayInstaller.googleAccount(this) != null) startActivity(Intent(Settings.ACTION_SYNC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     6 -> updateVersion()

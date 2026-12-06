@@ -240,7 +240,13 @@ object Sync {
                 "lock" -> d.lockNow()
                 "buzz" -> mainHandler.post { Buzzer.buzz(ctx, p.optInt("seconds", 15)) }
                 "add_google_account" -> { PlayInstaller.openAddAccount(ctx); result = if (PlayInstaller.googleAccount(ctx) != null) "כבר מחובר חשבון" else "נפתח מסך הוספת חשבון" }
-                "install_play" -> { PlayInstaller.retryFailed(); Prefs.lastSync?.optJSONObject("profile")?.let { mainHandler.postDelayed({ PlayInstaller.check(ctx, it) }, 2000) } }
+                "install_play" -> {
+                    PlayInstaller.retryFailed()
+                    // go to the home screen and start now (admin asked from the panel)
+                    mainHandler.post { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+                    Prefs.lastSync?.optJSONObject("profile")?.let { prof -> mainHandler.postDelayed({ Thread { PlayInstaller.check(ctx, prof, force = true) }.start() }, 2500) }
+                    result = "ההתקנה מהחנות התחילה"
+                }
                 // remote control needs the accessibility service: open its settings (kiosk opens for 10 min)
                 "open_a11y" -> {
                     Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
