@@ -118,6 +118,37 @@ class LauncherActivity : Activity() {
         mainHandler.removeCallbacks(saverTick)
         mainHandler.postDelayed(saverTick, 5_000)
         Sync.now(this)
+        watchWifi(true)
+    }
+
+    // ---- Wi-Fi button: green when connected to Wi-Fi ----
+    private var netCb: android.net.ConnectivityManager.NetworkCallback? = null
+    private fun watchWifi(on: Boolean) {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        netCb?.let { runCatching { cm.unregisterNetworkCallback(it) } }; netCb = null
+        if (on) {
+            val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(n: android.net.Network) { mainHandler.post { updateWifiBtn() } }
+                override fun onLost(n: android.net.Network) { mainHandler.post { updateWifiBtn() } }
+                override fun onCapabilitiesChanged(n: android.net.Network, c: android.net.NetworkCapabilities) { mainHandler.post { updateWifiBtn() } }
+            }
+            val req = android.net.NetworkRequest.Builder().addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI).build()
+            runCatching { cm.registerNetworkCallback(req, cb); netCb = cb }
+        }
+        updateWifiBtn()
+    }
+    private fun wifiConnected(): Boolean {
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+    }
+    private fun updateWifiBtn() {
+        if (!::wifiBtn.isInitialized) return
+        val on = wifiConnected()
+        @Suppress("DEPRECATION")
+        val ssid = if (on) runCatching { getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" } }.getOrNull() else null
+        wifiBtn.text = if (on) "✓ " + (ssid ?: tr("וויי-פיי")) else "✕ " + tr("וויי-פיי")
+        wifiBtn.background = rounded(if (on) Brand.GREEN else 0xFFE0565B.toInt(), dp(20).toFloat())
+        wifiBtn.contentDescription = if (on) tr("מחובר לוויי-פיי") else tr("לא מחובר לוויי-פיי")
     }
 
     override fun onUserInteraction() { super.onUserInteraction(); Kiosk.touched() }
@@ -147,6 +178,7 @@ class LauncherActivity : Activity() {
         Kiosk.onHome = false
         Kiosk.touched()
         mainHandler.removeCallbacks(ticker)
+        watchWifi(false)
     }
 
     @Deprecated("kiosk: back does nothing on home")

@@ -55,6 +55,19 @@ const CATS = [
     ['וידג\'טים במסך הבית', 'שעון, תאריך, מזג אוויר, ברכת בוקר טוב וסוללה.'],
     ['שומר מסך', 'תמונות מתחלפות כשהטאבלט לא בשימוש – מעולה למרחבים ציבוריים.'],
   ] },
+  { id: 'safe', icon: '🧒', name: 'בטיחות ילדים', color: '#3fb59a', items: [
+    ['סינון תוכן בכל הטאבלט', 'חסימת תוכן למבוגרים, הימורים ואתרי עקיפה – בדפדפן ובכל האפליקציות, גם בחיפוש.'],
+    ['חסימת רשתות חברתיות', 'פייסבוק, אינסטגרם, טיקטוק, וואטסאפ, טלגרם, רובלוקס ועוד – האתרים נחסמים והאפליקציות מוסתרות.'],
+    ['חיפוש בטוח ויוטיוב מוגבל', 'גוגל ובינג בחיפוש בטוח, ויוטיוב במצב מוגבל, אוטומטית.'],
+    ['רשימות חסימה משלכם', 'אתרים, מילים ואפליקציות נוספים שתרצו לחסום – לכל בית ספר בנפרד.'],
+    ['פרטיות בין תלמידים', 'היסטוריה, עוגיות והתחברויות נמחקות ביציאה מכל אתר.'],
+  ] },
+  { id: 'video', icon: '🎬', name: 'ערוץ סרטונים', color: '#ef8a5b', items: [
+    ['ערוץ יוטיוב סגור', 'רק הסרטונים שאישרתם מופיעים. בלי המלצות של יוטיוב, בלי תגובות ובלי יציאה ליוטיוב.'],
+    ['ערוצים ופלייליסטים', 'מוסיפים ערוץ או פלייליסט שלם, והסרטונים החדשים מגיעים לבד – או מחכים לאישור שלכם.'],
+    ['קטגוריות לפי נושא', 'תנ"ך, חגים, אנגלית, חלל, רובוטיקה ועוד. בכל בית ספר בוחרים אילו קטגוריות יוצגו.'],
+    ['נגן נקי לילדים', 'מסך מלא, הבא והקודם, וניגון אוטומטי של הסרטון הבא.'],
+  ] },
   { id: 'lang', icon: '🌍', name: 'שפות ונגישות', color: '#f2b945', items: [
     ['עברית, ערבית ואנגלית', 'מסך הטאבלט בשפה של בית הספר, כולל כיווניות נכונה.'],
     ['פאנל ניהול בעברית', 'מותאם לנייד ולמחשב, עם התקנה כאפליקציה ועדכון אוטומטי.'],
@@ -95,6 +108,8 @@ const FAQ = [
   ['ילדים יכולים לצאת מהמערכת?', 'לא. אין כפתור יציאה, ההגדרות חסומות, והיציאה אפשרית רק עם קוד מנהל.'],
   ['אפשר לשנות תכנים באמצע השנה?', 'כן. משנים בפאנל, והשינוי מגיע לכל הטאבלטים של בית הספר תוך דקה.'],
   ['כמה טאבלטים אפשר לנהל?', 'מכמה בודדים ועד אלפים, מפאנל אחד.'],
+  ['איך חוסמים תוכן לא ראוי ורשתות חברתיות?', 'זה מופעל כברירת מחדל: סינון משפחתי לכל הטאבלט, חיפוש בטוח, יוטיוב מוגבל וחסימת רשתות חברתיות. אפשר להוסיף חסימות לכל בית ספר.'],
+  ['הילדים יכולים לראות כל סרטון ביוטיוב?', 'לא. בערוץ הסרטונים מופיעים רק סרטונים שאישרתם, בנגן שלא מאפשר לצאת ליוטיוב.'],
   ['איך מקבלים הצעת מחיר?', 'שולחים הודעה בוואטסאפ או ממלאים את הטופס למטה, ונחזור אליכם.'],
 ]
 
@@ -148,9 +163,31 @@ export default function Landing({ loginForm }) {
   const cur = CATS.find(c => c.id === cat)
   const total = CATS.reduce((n, c) => n + c.items.length, 0)
   // live numbers from the system (fallback until loaded)
-  const [st, setSt] = useState({ links: 1000, apps: 6, schools: 45 })
+  const [st, setSt] = useState({ links: 1000, apps: 6, schools: 45, videos: 1000 })
   useEffect(() => protectContent(), [])
-  useEffect(() => { sb.rpc('public_stats').then(({ data }) => data && setSt(data)) }, [])
+  useEffect(() => { sb.rpc('public_stats').then(({ data }) => data && typeof data === 'object' && setSt(data)) }, [])
+  // a few real videos from the channel for the preview
+  const [vids, setVids] = useState([])
+  const [vcats, setVcats] = useState([])
+  useEffect(() => {
+    sb.from('video_groups').select('id,name,icon').order('sort').then(({ data }) => setVcats(Array.isArray(data) ? data : []))
+    sb.from('videos').select('yt_id,title,thumb').not('title', 'is', null).order('pinned', { ascending: false }).order('sort').limit(60)
+      .then(({ data }) => { const seen = new Set(); setVids((Array.isArray(data) ? data : []).filter(v => v.title && !seen.has(v.yt_id) && seen.add(v.yt_id)).sort(() => Math.random() - .5).slice(0, 8)) })
+  }, [])
+  // scroll progress, back-to-top and active menu item
+  const [prog, setProg] = useState(0)
+  const [active, setActive] = useState('')
+  useEffect(() => {
+    const on = () => {
+      const h = document.documentElement
+      setProg(h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight))
+      let cur = ''
+      document.querySelectorAll('.landing section[id]').forEach(sec => { if (sec.getBoundingClientRect().top < 140) cur = sec.id })
+      setActive(cur)
+    }
+    on(); addEventListener('scroll', on, { passive: true })
+    return () => removeEventListener('scroll', on)
+  }, [])
 
   useEffect(() => {
     const els = document.querySelectorAll('.reveal')
@@ -160,7 +197,7 @@ export default function Landing({ loginForm }) {
     return () => io.disconnect()
   }, [])
 
-  const nav = [['#features', 'יכולות'], ['#screen', 'מסך הטאבלט'], ['#how', 'איך זה עובד'], ['#who', 'למי זה מתאים'], ['#faq', 'שאלות'], ['#contact', 'צרו קשר']]
+  const nav = [['#features', 'יכולות'], ['#safety', 'בטיחות'], ['#videos', 'סרטונים'], ['#screen', 'מסך הטאבלט'], ['#how', 'איך זה עובד'], ['#who', 'למי זה מתאים'], ['#faq', 'שאלות'], ['#contact', 'צרו קשר']]
   const send = e => {
     e.preventDefault()
     const t = `היי, אשמח לשמוע על Tabletkeff\nשם: ${f.name}\nמוסד: ${f.org}\nמספר טאבלטים: ${f.count}${f.note ? `\nהערה: ${f.note}` : ''}`
@@ -169,10 +206,11 @@ export default function Landing({ loginForm }) {
 
   return (
     <div className="landing">
+      <div className="l-prog" style={{ transform: `scaleX(${prog})` }} />
       <header className="l-top">
         <a href="#top"><img src="/tabletkeff/logo.png" alt="Tabletkeff" /></a>
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
-          {nav.map(([h, t]) => <a key={h} href={h}>{t}</a>)}
+          {nav.map(([h, t]) => <a key={h} href={h} className={active === h.slice(1) ? 'on' : ''}>{t}</a>)}
           <button onClick={() => setShowLogin(true)}>כניסת מנהל</button>
         </nav>
         <button className="l-burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}</button>
@@ -180,6 +218,7 @@ export default function Landing({ loginForm }) {
 
       <section id="top" className="hero hero2">
         <div className="hero-text">
+          <a className="l-new" href="#videos"><b>חדש</b> ערוץ סרטונים סגור + סינון תוכן לילדים ←</a>
           <span className="badge">✨ עמדות משחק ולמידה למרחבים ציבוריים</span>
           <h1>פינות טאבלטים<br /><span className="grad">שמנהלות את עצמן</span></h1>
           <p>Tabletkeff של רובוכיף נועלת כל טאבלט לתכנים לימודיים שבחרתם – אתרים, אפליקציות ומיתוג לכל בית ספר – ונותנת לכם שליטה מלאה מהנייד.</p>
@@ -196,9 +235,9 @@ export default function Landing({ loginForm }) {
 
       <section className="l-stats">
         <div><Count to={st.links} />קישורים לימודיים</div>
-        <div><Count to={st.apps} />אפליקציות לימודיות</div>
-        <div><Count to={st.schools} />בתי ספר פעילים</div>
         <div><Count to={total} />יכולות ניהול</div>
+        <div><Count to={st.videos} />סרטונים מאושרים</div>
+        <div><Count to={st.schools} />בתי ספר פעילים</div>
       </section>
 
       <section id="features" className="l-sec reveal">
@@ -212,7 +251,34 @@ export default function Landing({ loginForm }) {
             <span className="ficon">{cur.icon}</span><h3>{t}</h3><p>{d}</p></div>))}</div>
       </section>
 
-      <section id="screen" className="l-sec alt reveal">
+      <section id="safety" className="l-sec safe reveal">
+        <h2>בטוח לילדים. באמת.</h2>
+        <p className="l-sub">שכבות הגנה שעובדות יחד – גם בלי שמישהו משגיח על המסך</p>
+        <div className="safe-grid">
+          {[['🔒', 'נעילה מלאה', 'אין יציאה מהמערכת, אין הגדרות ואין התקנות'],
+            ['🧒', 'סינון תוכן', 'תוכן למבוגרים, הימורים ו-VPN חסומים בכל הטאבלט'],
+            ['🚫', 'בלי רשתות חברתיות', 'טיקטוק, אינסטגרם, וואטסאפ ועוד – חסומים'],
+            ['🔍', 'חיפוש בטוח', 'גוגל בחיפוש בטוח ויוטיוב במצב מוגבל'],
+            ['🎬', 'רק סרטונים מאושרים', 'ערוץ סגור בלי המלצות ובלי יציאה ליוטיוב'],
+            ['🧹', 'פרטיות', 'כל תלמיד מתחיל נקי – בלי היסטוריה של הקודם']].map(([i, t, d]) => (
+            <div key={t} className="safe-c"><span>{i}</span><b>{t}</b><small>{d}</small></div>))}
+        </div>
+      </section>
+
+      <section id="videos" className="l-sec alt reveal">
+        <h2>🎬 ערוץ סרטונים סגור</h2>
+        <p className="l-sub">כמו יוטיוב – רק עם הסרטונים שבחרתם. {st.videos ? `${st.videos.toLocaleString('en-US')} סרטונים` : ''}{st.video_groups ? ` ב-${st.video_groups} קטגוריות` : ''}</p>
+        {vcats.length > 0 && <div className="vc-chips">{vcats.slice(0, 12).map(c => <span key={c.id}>{c.icon} {c.name}</span>)}</div>}
+        <div className="vprev">{(vids.length ? vids : Array.from({ length: 8 }, () => null)).map((v, i) => (
+          v ? <a key={v.yt_id} className="vp" href="/tabletkeff/videos.html" target="_blank">
+            <span className="vp-th"><img src={v.thumb || `https://i.ytimg.com/vi/${v.yt_id}/hqdefault.jpg`} alt="" loading="lazy" /></span>
+            <span className="vp-t">{v.title}</span></a>
+            : <span key={i} className="vp sk" />))}</div>
+        <div className="row" style={{ justifyContent: 'center', marginTop: 22 }}>
+          <a className="btn pink" href="/tabletkeff/videos.html" target="_blank">▶ לצפייה בערוץ</a></div>
+      </section>
+
+      <section id="screen" className="l-sec reveal">
         <h2>ככה זה נראה בטאבלט</h2>
         <p className="l-sub">מסך בית צבעוני לילדים, עם הלוגו והצבעים של בית הספר. בחרו סגנון:</p>
         <div className="seg-l">{[['solid', 'צבעוני'], ['glass', 'זכוכית'], ['white', 'לבן'], ['icon', 'אייקונים']].map(([v, t]) => (
@@ -223,19 +289,19 @@ export default function Landing({ loginForm }) {
           </ul></div>
       </section>
 
-      <section id="how" className="l-sec reveal">
+      <section id="how" className="l-sec alt reveal">
         <h2>איך זה עובד?</h2>
         <div className="steps steps4">{STEPS.map(([i, t, d], k) => (
           <div key={k} className="step"><span>{k + 1}</span><div className="step-ic">{i}</div><h3>{t}</h3><p>{d}</p></div>))}</div>
       </section>
 
-      <section id="who" className="l-sec alt reveal">
+      <section id="who" className="l-sec reveal">
         <h2>למי זה מתאים?</h2>
         <div className="aud">{AUDIENCE.map(([i, t, d]) => (
           <div key={t} className="aud-c"><span>{i}</span><b>{t}</b><small>{d}</small></div>))}</div>
       </section>
 
-      <section className="l-sec reveal">
+      <section className="l-sec alt reveal">
         <h2>למה Tabletkeff?</h2>
         <div className="cmp-wrap"><table className="cmp">
           <thead><tr><th></th><th className="us">Tabletkeff</th><th>מערכת ניהול כללית</th></tr></thead>
@@ -246,7 +312,7 @@ export default function Landing({ loginForm }) {
         </div>
       </section>
 
-      <section className="l-sec alt reveal">
+      <section className="l-sec reveal">
         <h2>מה מקבלים מאיתנו</h2>
         <div className="fgrid three">
           {[['🛠️', 'התקנה והקמה', 'רישום הטאבלטים, הגדרת וויי-פיי ומיתוג לכל בית ספר.', '#5ab9e9'],
@@ -256,7 +322,7 @@ export default function Landing({ loginForm }) {
         </div>
       </section>
 
-      <section id="faq" className="l-sec reveal">
+      <section id="faq" className="l-sec alt reveal">
         <h2>שאלות נפוצות</h2>
         <div className="faq">{FAQ.map(([q, a], k) => (
           <div key={k} className={`faq-i ${open === k ? 'open' : ''}`}>
@@ -285,6 +351,8 @@ export default function Landing({ loginForm }) {
         <a href="#" onClick={e => { e.preventDefault(); setPage('a11y') }}>הצהרת נגישות</a>·
         <a href={`tel:${PHONE.replace(/-/g, '')}`}>📞 {PHONE}</a>·
         <a href="https://robokeff.co.il" target="_blank">robokeff.co.il</a></footer>
+      <div className="m-cta"><a href={WA} target="_blank">💬 וואטסאפ</a><a href={`tel:${PHONE.replace(/-/g, '')}`}>📞 התקשרו</a><a href="#contact">✉️ השאירו פרטים</a></div>
+      {prog > 0.08 && <button className="to-top" aria-label="חזרה למעלה" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}>↑</button>}
       <FloatingWidgets onOpenPage={setPage} />
       {page && <InfoPage page={page} onClose={() => setPage(null)} />}
 
