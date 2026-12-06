@@ -81,6 +81,12 @@ object Prefs {
     var ssUrls: String
         get() = sp.getString("ss_urls", "") ?: ""
         set(v) = sp.edit().putString("ss_urls", v).apply()
+    var wifiSaved: org.json.JSONArray
+        get() = sp.getString("wifi_saved", null)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() } ?: org.json.JSONArray()
+        set(v) = sp.edit().putString("wifi_saved", v.toString()).apply()
+    var wifiPending: org.json.JSONArray
+        get() = sp.getString("wifi_pending", null)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() } ?: org.json.JSONArray()
+        set(v) = sp.edit().putString("wifi_pending", v.toString()).apply()
     var dnsHost: String
         get() = sp.getString("dns_host", "") ?: ""
         set(v) = sp.edit().putString("dns_host", v).apply()

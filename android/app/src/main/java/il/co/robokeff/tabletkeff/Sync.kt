@@ -74,11 +74,16 @@ object Sync {
                 log("enrolled ${Prefs.deviceId}")
             }
             val fails = Prefs.exitFails
+            val learned = Prefs.wifiPending
             val resp = JSONObject(Api.rpc("device_sync", JSONObject()
                 .put("p_device_id", Prefs.deviceId)
                 .put("p_secret", Prefs.deviceSecret)
-                .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails))))
+                .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails).put("wifi_learned", learned))))
             if (fails > 0) Prefs.exitFails = (Prefs.exitFails - fails).coerceAtLeast(0)
+            // Wi-Fi networks learned on the tablet are now saved on the server (tablet + school)
+            if (learned.length() > 0) Prefs.wifiPending = org.json.JSONArray()
+            // keep the server copy locally too, so it works even after the app data is cleared
+            resp.optJSONObject("device")?.optJSONArray("saved_wifi")?.let { Prefs.wifiSaved = Wifi.merge(Prefs.wifiSaved, it) }
             // extra details (storage, memory, IP…) every sync, installed apps every 6 hours or on request
             runCatching {
                 val wantApps = forceApps || System.currentTimeMillis() - lastAppsAt > 6 * 3600_000L
@@ -491,5 +496,21 @@ object Icons {
         // tiny favicons (16px) look broken: treat as missing
         if (b.width < 24) return null
         mem.put(url, b); return b
+    }
+}
+
+
+/** Wi-Fi networks + passwords remembered on the tablet. */
+object Wifi {
+    fun merge(a: org.json.JSONArray, b: org.json.JSONArray): org.json.JSONArray {
+        val m = LinkedHashMap<String, JSONObject>()
+        for (arr in listOf(a, b)) for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { n -> n.optString("ssid").trim().takeIf { it.isNotEmpty() }?.let { m[it] = JSONObject().put("ssid", it).put("password", n.optString("password")) } }
+        return org.json.JSONArray(m.values.toList())
+    }
+    /** Called after a successful manual connection: remember here and report to the panel. */
+    fun learn(ssid: String, password: String) {
+        val one = org.json.JSONArray().put(JSONObject().put("ssid", ssid).put("password", password))
+        Prefs.wifiSaved = merge(Prefs.wifiSaved, one)
+        Prefs.wifiPending = merge(Prefs.wifiPending, one)
     }
 }

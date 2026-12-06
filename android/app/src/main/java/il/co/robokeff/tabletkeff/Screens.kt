@@ -224,6 +224,20 @@ class WifiActivity : Activity() {
 
     private fun pick(r: ScanResult) {
         if (!secured(r)) return connect(r.SSID, "")
+        // a remembered network: connect with the saved password, no typing
+        val known = (0 until Prefs.wifiSaved.length()).mapNotNull { Prefs.wifiSaved.optJSONObject(it) }.firstOrNull { it.optString("ssid") == r.SSID }
+            ?: Prefs.lastSync?.optJSONObject("device")?.optJSONArray("group_wifi")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("ssid") == r.SSID } }
+        if (known != null && known.optString("password").isNotEmpty()) {
+            AlertDialog.Builder(this).setTitle(r.SSID).setMessage(tr("רשת שמורה – להתחבר עם הסיסמה השמורה?"))
+                .setPositiveButton(tr("התחבר")) { _, _ -> connect(r.SSID, known.optString("password")) }
+                .setNeutralButton(tr("סיסמה אחרת")) { _, _ -> askPass(r) }
+                .setNegativeButton(tr("ביטול"), null).show()
+            return
+        }
+        askPass(r)
+    }
+
+    private fun askPass(r: ScanResult) {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             hint = tr("סיסמה")
@@ -234,6 +248,8 @@ class WifiActivity : Activity() {
     }
 
     private fun connect(ssid: String, pass: String) {
+        // replace an older saved copy of this network (the password may have changed)
+        runCatching { wm.configuredNetworks?.filter { it.SSID.trim('"') == ssid }?.forEach { wm.removeNetwork(it.networkId) } }
         val conf = WifiConfiguration().apply {
             SSID = "\"$ssid\""
             if (pass.isEmpty()) allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE)
@@ -245,6 +261,14 @@ class WifiActivity : Activity() {
         }
         wm.disconnect(); wm.enableNetwork(id, true); wm.reconnect()
         Toast.makeText(this, tr("מתחבר ל-") + ssid + "…", Toast.LENGTH_SHORT).show()
-        mainHandler.postDelayed({ refresh(); Sync.now(this) }, 5000)
+        // once really connected: remember the network + password (tablet and school)
+        fun check(left: Int) {
+            val info = wm.connectionInfo
+            val ok = info != null && info.supplicantState == android.net.wifi.SupplicantState.COMPLETED && info.ssid?.trim('"') == ssid
+            if (ok) { Wifi.learn(ssid, pass); Toast.makeText(this, tr("הרשת נשמרה ✓"), Toast.LENGTH_SHORT).show(); refresh(); Sync.now(this) }
+            else if (left > 0) mainHandler.postDelayed({ check(left - 1) }, 3000)
+            else refresh()
+        }
+        mainHandler.postDelayed({ check(6) }, 3000)
     }
 }

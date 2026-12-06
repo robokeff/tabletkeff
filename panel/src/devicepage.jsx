@@ -114,10 +114,11 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
 
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="tabs2" style={{ padding: '0 14px' }}>
-          {[['overview', '🏠 מסך הבית'], ['actions', '⚡ פעולות'], ['apps', `📦 אפליקציות מותקנות${d.installed_apps ? ` (${d.installed_apps.length})` : ''}`], ['history', '🕘 היסטוריית פקודות'], ['usage', '📊 שימוש']].map(([k, t]) =>
+          {[['overview', '🏠 מסך הבית'], ['actions', '⚡ פעולות'], ['apps', `📦 אפליקציות מותקנות${d.installed_apps ? ` (${d.installed_apps.length})` : ''}`], ['wifi', `📶 רשתות שמורות${d.wifi_saved?.length ? ` (${d.wifi_saved.length})` : ''}`], ['history', '🕘 היסטוריית פקודות'], ['usage', '📊 שימוש']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
         <div style={{ padding: '4px 18px 18px' }}>
+          {tab === 'wifi' && <SavedWifi d={d} g={g} load={load} toast={toast} />}
           {tab === 'overview' && (!p ? <p className="muted">המכשיר לא משויך לקבוצה עם פרופיל, ולכן מוצג בו מסך "ממתין לשיוך".</p> :
             <div className="preview">
               <div className="phead" style={{ background: brand?.header_color || '#fff', color: brand?.text_color || '#1e2b3e' }}>
@@ -174,6 +175,35 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
                 <td className="muted" dir="ltr">{u.kind === 'link' ? shortUrl(u.target, 40) : u.target}</td></tr>)}</tbody></table>)}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Wi-Fi networks the tablet connected to (remembered with password) + the school's networks. */
+function SavedWifi({ d, g, load, toast }) {
+  const [show, setShow] = React.useState({})
+  const saved = d.wifi_saved || []
+  const school = g?.wifi_networks || []
+  async function remove(ssid) {
+    if (!confirm(`להסיר את "${ssid}" מהרשתות השמורות של הטאבלט?`)) return
+    await sb.from('devices').update({ wifi_saved: saved.filter(n => n.ssid !== ssid) }).eq('id', d.id)
+    toast('הוסר'); load()
+  }
+  const Row = ({ n, k, onDel }) => (
+    <div className="wrow">
+      <span>📶</span><b>{n.ssid}</b>
+      <span className="muted" dir="ltr">{n.password ? (show[k] ? n.password : '••••••••') : 'פתוחה'}</span>
+      {n.password && <button className="ghost small" onClick={() => setShow({ ...show, [k]: !show[k] })}>{show[k] ? 'הסתרה' : 'הצגה'}</button>}
+      {n.password && <button className="ghost small" onClick={() => { navigator.clipboard?.writeText(n.password); toast('הסיסמה הועתקה') }}>העתקה</button>}
+      {onDel && <button className="ghost small" onClick={onDel}>🗑️</button>}
+    </div>)
+  return (
+    <div>
+      <p className="muted">כשמתחברים לרשת בטאבלט (מכפתור הוויי־פיי), הרשת והסיסמה נשמרות אוטומטית – בטאבלט וגם בקבוצה שלו, כך שכל הטאבלטים בבית הספר יתחברו אליה לבד.</p>
+      <h4>רשתות שהטאבלט התחבר אליהן ({saved.length})</h4>
+      {saved.length ? saved.map((n, i) => <Row key={'s' + i} n={n} k={'s' + i} onDel={() => remove(n.ssid)} />) : <p className="muted">עוד אין.</p>}
+      {g?.id && <><h4>רשתות של הקבוצה "{g.name}" ({school.length})</h4>
+        {school.length ? school.map((n, i) => <Row key={'g' + i} n={n} k={'g' + i} />) : <p className="muted">עוד אין. אפשר להוסיף בדף הקבוצות.</p>}</>}
     </div>
   )
 }

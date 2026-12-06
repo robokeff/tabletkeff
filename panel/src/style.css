@@ -674,3 +674,5 @@ html.nocopy img { -webkit-user-drag: none; user-drag: none; pointer-events: auto
 .kup-list { display: grid; gap: 4px; max-height: 180px; overflow: auto; margin-top: 6px; }
 .kup-list div { display: flex; gap: 8px; align-items: center; } .kup-list .muted { margin-inline-start: auto; }
 @media (max-width: 900px) { .kup .kup-t { display: none; } .kup { padding: 6px 10px; font-size: 18px; } .kup-stats { grid-template-columns: 1fr 1fr; } }
+.wrow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.wrow b { flex: 1; min-width: 120px; }
