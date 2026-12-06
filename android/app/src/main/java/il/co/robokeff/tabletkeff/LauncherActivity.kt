@@ -55,6 +55,10 @@ class LauncherActivity : Activity() {
     private lateinit var info: LinearLayout
     private lateinit var closed: LinearLayout
     private lateinit var closedText: TextView
+    private lateinit var closedLogo: View
+    private lateinit var subBox: LinearLayout
+    private lateinit var subText: TextView
+    private lateinit var subPhone: TextView
     private lateinit var adminBar: LinearLayout
     private lateinit var header: LinearLayout
     private lateinit var logoView: ImageView
@@ -603,7 +607,8 @@ class LauncherActivity : Activity() {
             gravity = Gravity.CENTER
             setBackgroundColor(Brand.NAVY)
             isClickable = true
-            addView(ImageView(context).apply {
+            closedLogo = ImageView(context)
+            addView((closedLogo as ImageView).apply {
                 setImageResource(R.drawable.logo); adjustViewBounds = true
                 background = rounded(Color.WHITE, dp(24).toFloat())
                 setPadding(dp(20), dp(20), dp(20), dp(20))
@@ -614,6 +619,22 @@ class LauncherActivity : Activity() {
                 setPadding(0, dp(30), 0, 0)
             }
             addView(closedText)
+            // subscription ended: a friendly card instead of "closed"
+            subBox = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; visibility = View.GONE
+                background = rounded(Color.WHITE, dp(28).toFloat())
+                setPadding(dp(36), dp(28), dp(36), dp(28)); elevation = dp(8).toFloat()
+                addView(ImageView(context).apply { setImageResource(R.drawable.logo); adjustViewBounds = true }, LinearLayout.LayoutParams(-2, dp(110)))
+                addView(TextView(context).apply { text = "🔒  " + tr("המנוי של בית הספר הסתיים"); textSize = 30f; setTextColor(0xFFD85984.toInt()); gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, dp(14), 0, dp(8)) })
+                subText = TextView(context).apply { textSize = 20f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(16)) }
+                addView(subText)
+                addView(TextView(context).apply { text = "💳  " + tr("נא להסדיר את התשלום מול רובוכיף"); textSize = 20f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER; background = rounded(0xFFF3F8FC.toInt(), dp(14).toFloat()); setPadding(dp(18), dp(10), dp(18), dp(10)) })
+                subPhone = TextView(context).apply { textSize = 22f; setTextColor(0xFF2B8A3E.toInt()); gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setPadding(0, dp(14), 0, 0) }
+                addView(subPhone)
+                addView(TextView(context).apply { text = "✨ " + tr("אחרי החידוש הטאבלטים נפתחים מחדש לבד"); textSize = 15f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) })
+                setOnClickListener { onLogoTap() }
+            }
+            addView(subBox, LinearLayout.LayoutParams(dp(620), -2))
         }
         root.addView(closed, FrameLayout.LayoutParams(-1, -1))
         saver = ImageView(this).apply {
@@ -758,6 +779,24 @@ class LauncherActivity : Activity() {
                 tr("ייפתח ב-") + t.atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5)
             }.getOrNull() }
             closedText.text = tr("המכשיר סגור כרגע") + "\n" + (untilTxt ?: nextOpenText(profile))
+        }
+        val sub = sync?.optJSONObject("subscription")
+        val blocked = !open && Schedule.subBlocked(sync)
+        subBox.visibility = if (blocked) View.VISIBLE else View.GONE
+        closedText.visibility = if (blocked) View.GONE else View.VISIBLE
+        closedLogo.visibility = if (blocked) View.GONE else View.VISIBLE
+        closed.setBackgroundColor(if (blocked) 0xFFEAF2F8.toInt() else Brand.NAVY)
+        if (blocked) { subText.text = sub?.optString("text").orEmpty(); subPhone.text = "📞  " + sub?.optString("phone").orEmpty() }
+        // "warn": the tablets keep working; a reminder pops up once a day
+        if (open && !Prefs.adminMode && sub?.optBoolean("expired") == true && sub.optString("action") == "warn") {
+            val today = java.time.LocalDate.now().toString()
+            val sp = getSharedPreferences("tk_sub", MODE_PRIVATE)
+            if (sp.getString("warned", "") != today) {
+                sp.edit().putString("warned", today).apply()
+                runCatching { android.app.AlertDialog.Builder(this).setTitle("🔔 " + tr("המנוי של בית הספר הסתיים"))
+                    .setMessage(sub.optString("text") + "\n\n💳 " + tr("נא להסדיר את התשלום מול רובוכיף") + "\n📞 " + sub.optString("phone"))
+                    .setPositiveButton(tr("הבנתי"), null).show() }
+            }
         }
     }
 

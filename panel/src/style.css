@@ -851,3 +851,7 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .qrfull { position: fixed; inset: 0; z-index: 300; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: zoom-out; }
 .qrfull img { width: min(92vw, 88vh); height: auto; image-rendering: pixelated; }
 .qrfull span { color: #6b7a90; }
+.billing { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 12px; align-items: start; } @media (max-width: 760px) { .billing { grid-template-columns: 1fr; } }
+.subprev { background: #eaf2f8; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.subprev img { height: 54px; } .subprev b { color: var(--pink); font-size: 19px; } .subprev p { margin: 0; color: var(--navy); }
+.subprev .pay { background: #fff; border-radius: 10px; padding: 6px 12px; } .subprev .ph { color: #2b8a3e; font-weight: 700; font-size: 18px; } .subprev small { color: #6b7a90; }

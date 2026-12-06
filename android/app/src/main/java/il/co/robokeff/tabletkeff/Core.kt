@@ -150,6 +150,8 @@ object Api {
 /** Opening hours: manual override from the panel wins, otherwise the profile schedule. */
 object Schedule {
     fun isOpen(sync: JSONObject?, now: Calendar = Calendar.getInstance()): Boolean {
+        // school subscription ended (contract set to block): closed until it is renewed
+        if (subBlocked(sync)) return false
         val dev = sync?.optJSONObject("device")
         // a timed lock/unlock that already ended counts as no override (works offline too)
         val ended = dev?.optString("manual_until")?.takeIf { it.isNotBlank() && it != "null" }?.let { u ->
@@ -177,6 +179,8 @@ object Schedule {
         if (out.isEmpty()) { val o = mins(day.optString("open")); val c = mins(day.optString("close")); if (o != null && c != null) out += o to c }
         return out.sortedBy { it.first }
     }
+
+    fun subBlocked(sync: JSONObject?) = sync?.optJSONObject("subscription")?.let { it.optBoolean("expired") && it.optString("action") == "block" } == true
 
     fun mins(s: String): Int? {
         val p = s.split(":")

@@ -12,8 +12,54 @@ export function contractAlerts(contracts = []) {
   return contracts.filter(c => { const n = daysLeft(c.end_date); return n != null && n <= (c.remind_days ?? 30) })
 }
 
+// Hebrew school years: תשפ"ז = Sep 2026 – Aug 2027
+const HEB_YEARS = { 2026: 'תשפ״ז', 2027: 'תשפ״ח', 2028: 'תשפ״ט', 2029: 'תש״צ', 2030: 'תשצ״א' }
+function periodPresets() {
+  const now = new Date(); const y0 = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1
+  const iso = d => d.toISOString().slice(0, 10)
+  const today = iso(now), addM = m => { const d = new Date(now); d.setMonth(d.getMonth() + m); d.setDate(d.getDate() - 1); return iso(d) }
+  const out = []
+  for (let k = 0; k < 3; k++) { const y = y0 + k; out.push({ t: `שנת לימודים ${HEB_YEARS[y] || y + '/' + (y + 1)}`, s: `${y}-09-01`, e: `${y + 1}-08-31` }) }
+  out.push({ t: `3 שנים (${HEB_YEARS[y0] || y0}–${HEB_YEARS[y0 + 2] || y0 + 2})`, s: `${y0}-09-01`, e: `${y0 + 3}-08-31` })
+  out.push({ t: 'שנה מהיום', s: today, e: addM(12) }, { t: 'חצי שנה', s: today, e: addM(6) }, { t: 'חודש', s: today, e: addM(1) })
+  return out
+}
+const ACTIONS = [['block', '🔒 חסימת הטאבלטים', 'בסיום החוזה הטאבלטים של הקבוצה מציגים חלון "המנוי הסתיים – נא להסדיר תשלום"'], ['warn', '🔔 תזכורת בלבד', 'הטאבלטים ממשיכים לעבוד, ופעם ביום קופצת תזכורת'], ['none', '— בלי פעולה', 'רק התראה אצלך בפאנל']]
+
+function SubPreview({ text, phone }) {
+  return <div className="subprev">
+    <img src="/tabletkeff/logo.png" alt="" />
+    <b>🔒 המנוי של בית הספר הסתיים</b>
+    <p>{text || 'כדי להמשיך ליהנות מעמדת הטאבלטים, מהתכנים ומערוץ הסרטונים – נא לחדש את המנוי.'}</p>
+    <span className="pay">💳 נא להסדיר את התשלום מול רובוכיף</span>
+    <span className="ph">📞 {phone || '054-9985605'}</span>
+    <small>✨ אחרי החידוש הטאבלטים נפתחים מחדש לבד</small>
+  </div>
+}
+
+export function BillingBox({ settings, load, toast }) {
+  const [t, setT] = useState(settings?.billing_text || '')
+  const [ph, setPh] = useState(settings?.billing_phone || '054-9985605')
+  const [open, setOpen] = useState(false)
+  async function save() {
+    const { error } = await sb.from('settings_global').update({ billing_text: t.trim() || null, billing_phone: ph.trim() || null }).eq('id', 1)
+    toast(error ? error.message : 'נשמר'); load()
+  }
+  return <div className="card">
+    <div className="row"><h3 style={{ margin: 0, flex: 1 }}>💳 חלון "המנוי הסתיים" בטאבלט</h3><button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'סגירה' : 'עריכה ותצוגה'}</button></div>
+    {open && <div className="billing">
+      <div>
+        <div className="field"><label>הנוסח</label><textarea rows="3" value={t} onChange={e => setT(e.target.value)} placeholder="כדי להמשיך ליהנות מעמדת הטאבלטים, מהתכנים ומערוץ הסרטונים – נא לחדש את המנוי." /></div>
+        <div className="field"><label>טלפון לתשלום</label><input dir="ltr" value={ph} onChange={e => setPh(e.target.value)} /></div>
+        <button className="green" onClick={save}>שמירה</button>
+      </div>
+      <SubPreview text={t} phone={ph} />
+    </div>}
+  </div>
+}
+
 // ======================= Contracts & licenses =======================
-export function Contracts({ contracts = [], groups = [], devices = [], load, toast }) {
+export function Contracts({ contracts = [], groups = [], devices = [], settings, load, toast }) {
   const [edit, setEdit] = useState(null)
   const [q, setQ] = useState('')
   const gName = id => groups.find(g => g.id === id)?.name || '—'
@@ -25,7 +71,7 @@ export function Contracts({ contracts = [], groups = [], devices = [], load, toa
     if (!edit.name?.trim()) return toast('צריך שם לחוזה')
     const row = { name: edit.name.trim(), group_id: edit.group_id || null, start_date: edit.start_date || null, end_date: edit.end_date || null,
       tablets: edit.tablets === '' || edit.tablets == null ? null : +edit.tablets, price: edit.price === '' || edit.price == null ? null : +edit.price,
-      notes: edit.notes || null, remind_days: +edit.remind_days || 30 }
+      notes: edit.notes || null, remind_days: +edit.remind_days || 30, expire_action: edit.expire_action || 'block', grace_days: +edit.grace_days || 0 }
     const { error } = edit.id ? await sb.from('contracts').update(row).eq('id', edit.id) : await sb.from('contracts').insert(row)
     if (error) return toast(error.message)
     setEdit(null); toast('נשמר'); load()
@@ -48,10 +94,11 @@ export function Contracts({ contracts = [], groups = [], devices = [], load, toa
           <h2 style={{ margin: 0 }}>📑 חוזים ורישיונות</h2>
           <div className="spacer" />
           <input className="search" placeholder="חיפוש חוזה או בית ספר…" value={q} onChange={e => setQ(e.target.value)} />
-          <button className="green" onClick={() => setEdit({ name: '', remind_days: 30 })}>+ חוזה חדש</button>
+          <button className="green" onClick={() => setEdit({ name: '', remind_days: 30, expire_action: 'block', grace_days: 7 })}>+ חוזה חדש</button>
         </div>
-        <p className="muted" style={{ margin: 0 }}>לכל בית ספר: תאריכים, מספר טאבלטים ומחיר. לפני שחוזה מסתיים מופיעה התראה בפעמון ובדף ההתראות.</p>
+        <p className="muted" style={{ margin: 0 }}>לכל בית ספר: תקופה, מספר טאבלטים ומחיר. לפני שחוזה מסתיים מופיעה התראה בפאנל, וכשהוא מסתיים – הטאבלטים של הקבוצה מציגים חלון "המנוי הסתיים".</p>
       </div>
+      <BillingBox settings={settings} load={load} toast={toast} />
       <div className="stats">
         <div className="stat" style={{ background: 'var(--navy)' }}>חוזים<b>{contracts.length}</b></div>
         <div className="stat" style={{ background: 'var(--pink)' }}>מסתיימים בקרוב<b>{soon.length}</b></div>
@@ -69,7 +116,7 @@ export function Contracts({ contracts = [], groups = [], devices = [], load, toa
                 <td>{fmtDate(c.start_date)} – {fmtDate(c.end_date)}</td>
                 <td>{c.tablets ?? '—'}{inGroup != null && c.tablets != null && inGroup !== c.tablets && <div className="muted" style={{ fontSize: 12 }}>רשומים בפועל: {inGroup}</div>}</td>
                 <td>{c.price != null ? `₪${(+c.price).toLocaleString('he-IL')}` : '—'}</td>
-                <td>{status(c)}</td>
+                <td>{status(c)}<div className="muted" style={{ fontSize: 12 }}>{c.group_id ? ACTIONS.find(a => a[0] === (c.expire_action || 'block'))?.[1] : 'לא מקושר לקבוצה'}</div></td>
                 <td style={{ whiteSpace: 'nowrap' }}><button className="ghost small" onClick={() => setEdit({ ...c })}>✏️</button> <button className="ghost small" onClick={() => del(c)}>🗑</button></td>
               </tr>
             })}</tbody></table>}
@@ -79,6 +126,8 @@ export function Contracts({ contracts = [], groups = [], devices = [], load, toa
         <div className="field"><label>שם החוזה</label><input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} placeholder="למשל: עמדת טאבלטים – שנת תשפ״ז" autoFocus /></div>
         <div className="field"><label>בית ספר (קבוצה)</label><select value={edit.group_id || ''} onChange={e => setEdit({ ...edit, group_id: e.target.value })}>
           <option value="">— בלי קבוצה —</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
+        <div className="field"><label>תקופה מהירה</label><div className="tpick" style={{ marginTop: 0 }}>{periodPresets().map(x =>
+          <button key={x.t} type="button" className={edit.start_date === x.s && edit.end_date === x.e ? 'on' : ''} onClick={() => setEdit({ ...edit, start_date: x.s, end_date: x.e, name: edit.name || `${groups.find(g => g.id === edit.group_id)?.name || 'עמדת טאבלטים'} – ${x.t}` })}>{x.t}</button>)}</div></div>
         <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
           <div className="field"><label>תחילה</label><input type="date" value={edit.start_date || ''} onChange={e => setEdit({ ...edit, start_date: e.target.value })} /></div>
           <div className="field"><label>סיום</label><input type="date" value={edit.end_date || ''} onChange={e => setEdit({ ...edit, end_date: e.target.value })} /></div>
@@ -88,6 +137,10 @@ export function Contracts({ contracts = [], groups = [], devices = [], load, toa
           <div className="field"><label>מספר טאבלטים</label><input type="number" value={edit.tablets ?? ''} onChange={e => setEdit({ ...edit, tablets: e.target.value })} style={{ width: 110 }} /></div>
           <div className="field"><label>מחיר (₪)</label><input type="number" value={edit.price ?? ''} onChange={e => setEdit({ ...edit, price: e.target.value })} style={{ width: 130 }} /></div>
         </div>
+        <div className="field"><label>כשהחוזה מסתיים</label><div className="cf-opts">{ACTIONS.map(([k, t, d]) =>
+          <label key={k} className={`cf-opt ${(edit.expire_action || 'block') === k ? 'on' : ''}`}><input type="radio" checked={(edit.expire_action || 'block') === k} onChange={() => setEdit({ ...edit, expire_action: k })} /><b>{t}</b><span className="muted">{d}</span></label>)}</div>
+          {!edit.group_id && <span className="muted" style={{ fontSize: 13 }}>⚠️ כדי שהחוזה ישלוט בטאבלטים, בחרו למעלה את הקבוצה.</span>}</div>
+        {(edit.expire_action || 'block') !== 'none' && <div className="field"><label>ימי חסד אחרי הסיום</label><input type="number" min="0" value={edit.grace_days ?? 0} onChange={e => setEdit({ ...edit, grace_days: e.target.value })} style={{ width: 90 }} /></div>}
         <div className="field"><label>הערות</label><textarea rows="2" value={edit.notes || ''} onChange={e => setEdit({ ...edit, notes: e.target.value })} /></div>
         <div className="row"><button className="green" onClick={save}>שמירה</button><button className="ghost" onClick={() => setEdit(null)}>ביטול</button></div>
       </div></div>}
