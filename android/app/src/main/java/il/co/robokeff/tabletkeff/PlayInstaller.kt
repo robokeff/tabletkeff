@@ -171,6 +171,41 @@ object PlayInstaller {
             }, 700)
         }
     }
+    /**
+     * The admin can set the school's Gmail address in the profile: on the Google sign-in screen we type it and press
+     * "Next", so only the password is left to type on each tablet. (The password is never stored in Tabletkeff.)
+     */
+    @Volatile private var emailFilledAt = 0L
+    fun fillEmail(svc: android.accessibilityservice.AccessibilityService) {
+        if (!Prefs.accountPending || System.currentTimeMillis() - emailFilledAt < 20_000) return
+        val email = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("google_email", "")?.trim().orEmpty()
+        if (!email.contains("@")) return
+        for (delay in listOf(800L, 2000L, 3500L, 5500L, 8000L)) mainHandler.postDelayed({ tryFill(svc, email) }, delay)
+    }
+    private fun tryFill(svc: android.accessibilityservice.AccessibilityService, email: String) {
+        if (System.currentTimeMillis() - emailFilledAt < 20_000) return
+        val root = svc.rootInActiveWindow ?: return
+        if (root.packageName?.toString() != "com.google.android.gms") return
+        val fields = mutableListOf<android.view.accessibility.AccessibilityNodeInfo>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?) {
+            if (n == null) return
+            if (n.isEditable && !n.isPassword) fields += n
+            for (i in 0 until n.childCount) walk(n.getChild(i))
+        }
+        walk(root)
+        val f = fields.firstOrNull() ?: return
+        f.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS)
+        f.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
+            putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, email) })
+        emailFilledAt = System.currentTimeMillis()
+        mainHandler.postDelayed({
+            val r = svc.rootInActiveWindow ?: return@postDelayed
+            for (label in listOf("הבא", "Next", "التالي")) {
+                val b = r.findAccessibilityNodeInfosByText(label).firstOrNull { it.isClickable || it.parent?.isClickable == true } ?: continue
+                (if (b.isClickable) b else b.parent).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); break
+            }
+        }, 700)
+    }
     /** once the account exists: lock the kiosk again */
     fun checkAccountDone(ctx: Context) {
         if (!Prefs.accountPending) return
