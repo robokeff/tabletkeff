@@ -19,6 +19,7 @@ import android.widget.TextView
  */
 object Overlay {
     private var black: View? = null
+    private val LINES = listOf("עיניים למורה – מקשיבים 🙂", "רגע של הקשבה 🤫", "מניחים את הטאבלט ומקשיבים 🙏", "עכשיו מדברים ביחד – בלי מסכים 💬", "מרימים יד לפני שמדברים ✋")
     private var msg: View? = null
     private fun sp(ctx: Context) = ctx.getSharedPreferences("tk_overlay", Context.MODE_PRIVATE)
     private fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
@@ -38,7 +39,7 @@ object Overlay {
             if (!want) { black?.let { v -> runCatching { (svc ?: ctx).getSystemService(WindowManager::class.java).removeView(v) } }; black = null; return@post }
             if (black != null) return@post
             if (svc == null) { runCatching { if (Policy.isOwner(ctx)) Policy.dpm(ctx).lockNow() }; return@post }
-            val t = sp(ctx).getString("black_text", "").orEmpty().ifBlank { tr("עיניים למורה – מקשיבים 🙂") }
+            val t = sp(ctx).getString("black_text", "").orEmpty().ifBlank { tr(LINES.random()) }
             val v = LinearLayout(svc).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setBackgroundColor(0xF20B1220.toInt()); isClickable = true; isFocusable = true

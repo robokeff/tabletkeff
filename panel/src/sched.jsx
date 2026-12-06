@@ -101,6 +101,15 @@ export function TeacherLinkBox({ g, toast }) {
   )
 }
 
+/** ready sentences for the "screens off" screen */
+export const BLACKOUT_LINES = [
+  'עיניים למורה – מקשיבים 🙂', 'עיניים אליי 👀', 'רגע של הקשבה 🤫', 'מניחים את הטאבלט ומקשיבים 🙏',
+  'עכשיו מדברים ביחד – בלי מסכים 💬', 'זמן לחשוב: מה למדנו עד עכשיו? 🤔', 'מרימים יד לפני שמדברים ✋',
+  'הפסקה קצרה – נושמים עמוק 🌬️', 'עבודה בזוגות: מדברים עם החבר שלידכם 👫', 'מתכוננים למשימה הבאה 🚀',
+  'כל הכבוד על העבודה! עכשיו מסכמים ביחד 🏆', 'הלוח מחכה לכם – מסתכלים קדימה 📋', 'סדר וניקיון: מסדרים את השולחן 🧹',
+  'עוד רגע ממשיכים – תודה על הסבלנות ⏳', 'שאלה לכיתה: מי יודע? 🙋',
+]
+
 const TABS = [['control', '🎛️ שליטה', 'power'], ['lesson', '🎯 שידור', 'lesson'], ['links', '🔗 קישורים לכיתה', 'links'], ['hours', '🕒 שעות', 'schedule']]
 
 /** Public page for teachers: #/t/<token>[/links] */
@@ -152,7 +161,8 @@ export function TeacherPage({ token, start }) {
           <button className="tbig dark" disabled={busy} onClick={() => cmd('blackout', { on: true, text: btext.trim(), minutes: 60 }, '🌙 המסכים כבויים – על המסכים מופיע "עיניים למורה"')}>🌙<span>כיבוי מסכים</span></button>
           <button className="tbig" disabled={busy} onClick={() => cmd('wake', {}, '☀️ המסכים הודלקו')}>☀️<span>הדלקת מסכים</span></button>
         </div>
-        <input style={{ marginTop: 8, width: '100%' }} placeholder='טקסט על המסך הכבוי (רשות) – למשל: "עיניים אליי 👀"' value={btext} onChange={e => setBtext(e.target.value)} />
+        <input style={{ marginTop: 8, width: '100%' }} placeholder='טקסט על המסך הכבוי (רשות) – או בחרו משפט מוכן' value={btext} onChange={e => setBtext(e.target.value)} />
+        <div className="tpick" style={{ maxHeight: 170 }}>{BLACKOUT_LINES.map(l => <button key={l} className={btext === l ? 'on' : ''} onClick={() => setBtext(btext === l ? '' : l)}>{l}</button>)}</div>
         <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>במסך הכבוי התלמידים רואים מסך כהה עם ההודעה ולא יכולים ללחוץ על כלום, עד ש"הדלקת מסכים" (או אחרי שעה).</p>
         <h3>נעילת הכיתה</h3>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
