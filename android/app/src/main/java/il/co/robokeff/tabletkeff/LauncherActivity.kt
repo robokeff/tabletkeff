@@ -63,9 +63,10 @@ class LauncherActivity : Activity() {
     private lateinit var saver: ImageView
     private var saverIdx = 0
     private val saverTick = object : Runnable {
-        override fun run() { checkSaver(); mainHandler.postDelayed(this, 5_000) }
+        override fun run() { checkSaver(); updateWifiBtn(); mainHandler.postDelayed(this, 5_000) }
     }
     private lateinit var dateView: TextView
+    private lateinit var ticker: TextView
     private lateinit var weatherView: TextView
     private lateinit var batteryView: TextView
     private lateinit var greetView: TextView
@@ -131,7 +132,7 @@ class LauncherActivity : Activity() {
         if (on) {
             val cb = object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(n: android.net.Network) { mainHandler.post { updateWifiBtn() } }
-                override fun onLost(n: android.net.Network) { mainHandler.post { updateWifiBtn() } }
+                override fun onLost(n: android.net.Network) { mainHandler.post { updateWifiBtn() }; mainHandler.postDelayed({ updateWifiBtn() }, 1500) }
                 override fun onCapabilitiesChanged(n: android.net.Network, c: android.net.NetworkCapabilities) { mainHandler.post { updateWifiBtn() } }
             }
             val req = android.net.NetworkRequest.Builder().addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI).build()
@@ -139,8 +140,14 @@ class LauncherActivity : Activity() {
         }
         updateWifiBtn()
     }
+    @Suppress("DEPRECATION")
     private fun wifiConnected(): Boolean {
-        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        // the real Wi-Fi association state (a lost network can linger in ConnectivityManager for a while)
+        val wm = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java) ?: return false
+        if (!wm.isWifiEnabled) return false
+        val info = wm.connectionInfo ?: return false
+        if (info.networkId == -1 || info.supplicantState != android.net.wifi.SupplicantState.COMPLETED) return false
+        val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return true
         return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
     }
     private fun updateWifiBtn() {
@@ -321,6 +328,25 @@ class LauncherActivity : Activity() {
             .show()
     }
 
+    // ---- bottom ticker ----
+    private var tickerText = ""
+    private fun renderTicker(profile: JSONObject?, w: JSONObject?) {
+        if (!::ticker.isInitialized) return
+        val on = w?.optBoolean("ticker", true) != false && profile?.optJSONObject("settings")?.optBoolean("ticker", true) != false
+        if (!on) { ticker.visibility = View.GONE; return }
+        val custom = profile?.optJSONObject("settings")?.optJSONArray("ticker_lines")
+        val lines = if (custom != null && custom.length() > 0) (0 until custom.length()).map { custom.optString(it) }.filter { it.isNotBlank() } else Ticker.lines()
+        val key = (custom?.toString() ?: "default") + Lang.code
+        ticker.visibility = View.VISIBLE
+        if (key != tickerText) {
+            tickerText = key
+            val t = lines.shuffled().joinToString("        ✦        ")
+            // long gap at the start so each round starts from the edge
+            ticker.text = "          $t          "
+            ticker.isSelected = true
+        }
+    }
+
     // ---- version update windows ----
     private var updDialog: AlertDialog? = null
     private fun showUpdating(v: Int) {
@@ -471,6 +497,17 @@ class LauncherActivity : Activity() {
         }
         col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
+        // bottom ticker: running sentences about education, technology, innovation and Israel
+        ticker = TextView(this).apply {
+            textSize = 19f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            setBackgroundColor(0xE61E2B3E.toInt())
+            setPadding(0, dp(10), 0, dp(10))
+            isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            marqueeRepeatLimit = -1; isSelected = true; isFocusable = false
+            setHorizontallyScrolling(true)
+        }
+        col.addView(ticker, LinearLayout.LayoutParams(-1, -2))
+
         // waiting / info panel
         info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -526,6 +563,7 @@ class LauncherActivity : Activity() {
         brandTitle.setTextColor(fg); status.setTextColor(fg); clock.setTextColor(fg); dateView.setTextColor(fg); batteryView.setTextColor(fg); weatherView.setTextColor(fg)
         // home-screen widgets from the brand
         val w = brand?.optJSONObject("widgets")
+        renderTicker(profile, w)
         val cal = java.util.Calendar.getInstance()
         clock.visibility = if (w?.optBoolean("clock", true) != false) View.VISIBLE else View.GONE
         clock.textSize = (w?.optInt("clock_size", 26) ?: 26).toFloat()

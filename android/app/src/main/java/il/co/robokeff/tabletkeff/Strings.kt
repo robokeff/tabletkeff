@@ -157,3 +157,44 @@ object WifiKeeper {
         }.onFailure { log("wifi keeper", it) }
     }
 }
+
+
+/** Default bottom-ticker sentences (original texts). Arabic / English when the tablet is set to those languages. */
+object Ticker {
+    private val he = listOf(
+        "💡 כל שאלה היא תחילתה של המצאה",
+        "🚀 ישראל – אומת הסטארט־אפ, ואתם הדור הבא שלה",
+        "🤖 טכנולוגיה היא כלי – הדמיון שלכם הוא המנוע",
+        "📚 מי שלומד כל יום, מגלה עולם חדש כל יום",
+        "🧠 טעות היא עוד צעד בדרך לפתרון",
+        "🌍 ממציאים ישראלים שינו את העולם – גם אתם יכולים",
+        "🔬 סקרנות היא הכוח החזק ביותר של המדען",
+        "🛰️ מהכיתה ועד החלל – הכול מתחיל ברעיון אחד",
+        "💻 לתכנת זה ללמד את המחשב לחלום",
+        "🤝 רעיונות גדולים נולדים מעבודת צוות",
+        "🇮🇱 בישראל ממציאים, חולמים ומגשימים",
+        "🎨 יצירתיות + טכנולוגיה = חדשנות",
+        "📐 מתמטיקה היא השפה של הטבע",
+        "🌱 כל ממציא גדול היה פעם ילד סקרן",
+        "⚡ אל תפחדו לנסות – כך נולדות המצאות",
+        "🦾 רובוטים עושים מה שתכנתנו – אנחנו מחליטים מה לחלום",
+        "📖 קריאה פותחת דלתות לכל מקום בעולם",
+        "🔭 תסתכלו רחוק, תחשבו גדול, תתחילו היום",
+        "🧩 כל בעיה היא חידה שמחכה לפתרון שלכם",
+        "🏆 ההצלחה הכי גדולה: ללמוד משהו חדש היום",
+    )
+    private val ar = listOf(
+        "💡 كل سؤال هو بداية اختراع", "🤖 التكنولوجيا أداة – وخيالكم هو المحرّك", "📚 من يتعلم كل يوم يكتشف عالمًا جديدًا كل يوم",
+        "🧠 الخطأ خطوة أخرى نحو الحل", "🔬 الفضول هو أقوى قوة لدى العالِم", "💻 البرمجة هي تعليم الحاسوب أن يحلم",
+        "🤝 الأفكار الكبيرة تولد من العمل الجماعي", "🎨 الإبداع + التكنولوجيا = الابتكار", "🌱 كل مخترع عظيم كان طفلًا فضوليًا",
+        "🧩 كل مشكلة لغز ينتظر حلّكم",
+    )
+    private val en = listOf(
+        "💡 Every question is the start of an invention", "🚀 Israel – the start-up nation, and you are its next generation",
+        "🤖 Technology is a tool – your imagination is the engine", "📚 Learn something every day, discover a new world every day",
+        "🧠 A mistake is one more step toward the solution", "🔬 Curiosity is a scientist's greatest power",
+        "💻 Coding is teaching a computer to dream", "🤝 Big ideas are born from teamwork", "🎨 Creativity + technology = innovation",
+        "🌱 Every great inventor was once a curious child",
+    )
+    fun lines(): List<String> = when (Lang.code) { "ar" -> ar; "en" -> en; else -> he }
+}

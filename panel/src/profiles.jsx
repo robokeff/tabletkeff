@@ -486,6 +486,19 @@ function GroupsTab({ draft, groups, devices, load, toast }) {
 }
 
 // ---------------- Kiosk ----------------
+function TickerBox({ s, set }) {
+  const on = s.ticker !== false
+  return (
+    <div className="setrow" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+      <div className="row"><div style={{ flex: 1 }}><b>📰 פס משפטים רץ בתחתית מסך הבית</b>
+        <div className="muted">משפטים על חינוך, טכנולוגיה, חדשנות וישראל. מופיע רק במסך הבית ונעלם כשנכנסים לאתר או לאפליקציה.</div></div>
+        <Switch on={on} onChange={v => set(['settings', 'ticker'], v)} /></div>
+      {on && <label className="cf-field"><b>משפטים משלכם (לא חובה)</b><span className="muted">משפט בכל שורה. ריק = 20 המשפטים המובנים (בעברית, ערבית או אנגלית לפי שפת הטאבלט).</span>
+        <textarea rows="4" defaultValue={(s.ticker_lines || []).join('\n')} onBlur={e => set(['settings', 'ticker_lines'], e.target.value.split('\n').map(x => x.trim()).filter(Boolean))} /></label>}
+    </div>
+  )
+}
+
 function KioskTab({ draft, set, toast }) {
   const s = draft.settings
   const single = !!s.single_target
@@ -494,6 +507,7 @@ function KioskTab({ draft, set, toast }) {
   const targets = [...draft.links.map(l => [l.url, '🔗 ' + l.title]), ...draft.apps.map(a => [a.package, '📱 ' + a.name])]
   return (
     <div className="setlist">
+      <TickerBox s={s} set={set} />
       <div className="kmodes">
         <div className={`kmode ${!single ? 'on' : ''}`} onClick={() => set(['settings', 'single_target'], '')}>
           <span>▦</span><b>מסך בית עם אריחים</b><p>התלמידים בוחרים מבין האתרים והאפליקציות שבפרופיל.</p></div>

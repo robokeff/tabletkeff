@@ -11,7 +11,7 @@ export async function uploadImage(file, folder = 'brand') {
 
 const DEF = { name: 'מיתוג חדש', title: 'ברוכים הבאים', header_color: '#1E2B3E', text_color: '#FFFFFF', wallpaper_url: '', logo_url: '',
   title_size: 24, tile_text_size: 18, icon_size: 64, header_height: 88, logo_height: 72, tile_radius: 24, tile_colors: ['#5AB9E9', '#D85984', '#8EB946', '#F2B945'],
-  tile_style: 'solid', widgets: { clock: true, date: true, weather: false, greeting: false, battery: true, wifi: true, clock_size: 26 } }
+  tile_style: 'solid', widgets: { clock: true, date: true, weather: false, greeting: false, battery: true, wifi: true, ticker: true, clock_size: 26 } }
 
 function ImagePick({ label, value, onChange, toast }) {
   const [busy, setBusy] = useState(false)
@@ -60,6 +60,7 @@ export function BrandPreview({ b, links = ['ויקידס', 'מתמטיקה', 'ס
             <span style={{ width: b.icon_size * s, height: b.icon_size * s, fontSize: b.icon_size * s * .5, background: circle ? c : '#ffffff44', borderRadius: circle ? '50%' : '30%', color: '#fff' }}>{t[0]}</span>{t}
           </div>) })}
       </div>
+      {b.widgets?.ticker !== false && <div className="bpticker"><span>💡 כל שאלה היא תחילתה של המצאה ✦ 🚀 ישראל – אומת הסטארט־אפ ✦ 🤖 טכנולוגיה היא כלי – הדמיון הוא המנוע</span></div>}
     </div>
   )
 }
@@ -93,7 +94,7 @@ export function BrandEditor({ brand, onClose, load, toast }) {
             <div className="tstyles">{[['solid', 'צבעוני', 'אריח בצבע מלא'], ['glass', 'שקוף', 'צבע שקוף על הרקע'], ['white', 'לבן', 'כרטיס לבן ואייקון בעיגול'], ['icon', 'אייקונים', 'רק אייקון עגול על הרקע']].map(([k, t, d]) =>
               <div key={k} className={`tstyle ${(f.tile_style || 'solid') === k ? 'on' : ''}`} onClick={() => set('tile_style', k)}><b>{t}</b><span className="muted">{d}</span></div>)}</div>
             <h3>תוספים במסך הבית</h3>
-            <div className="wchecks">{[['clock', '🕒 שעון'], ['date', '📅 תאריך ויום'], ['weather', '☀️ מזג אוויר'], ['greeting', '👋 ברכה (בוקר טוב…)'], ['battery', '🔋 סוללה'], ['wifi', '📶 כפתור וויי-פיי']].map(([k, t]) => {
+            <div className="wchecks">{[['clock', '🕒 שעון'], ['date', '📅 תאריך ויום'], ['weather', '☀️ מזג אוויר'], ['greeting', '👋 ברכה (בוקר טוב…)'], ['battery', '🔋 סוללה'], ['wifi', '📶 כפתור וויי-פיי'], ['ticker', '📰 פס משפטים רץ למטה']].map(([k, t]) => {
               const on = k === 'weather' || k === 'greeting' ? !!f.widgets?.[k] : f.widgets?.[k] !== false
               return <label key={k} className={`wcheck ${on ? 'on' : ''}`}><input type="checkbox" checked={on} onChange={e => set('widgets', { ...(f.widgets || {}), [k]: e.target.checked })} />{t}</label> })}</div>
             {f.widgets?.greeting && <div className="field"><label>טקסט הברכה (ריק = לפי שעה ביום)</label><input value={f.widgets?.greeting_text || ''} onChange={e => set('widgets', { ...f.widgets, greeting_text: e.target.value })} placeholder="למשל: ברוכים הבאים לפינת הטאבלטים!" /></div>}

@@ -370,7 +370,8 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after 
 .actbtn { background: #fff; color: var(--navy); border: 1.5px solid var(--line); display: flex; align-items: center; gap: 10px; padding: 14px; text-align: right; font-size: 15px; }
 .actbtn span { font-size: 22px; }
 .actbtn:hover { border-color: var(--blue); background: #f3f9fe; filter: none; }
-.actbtn.danger { color: var(--red); }
+.actbtn.danger, button.actbtn.danger { color: #b3261e; background: #fff4f4; border-color: #f3c4c8; }
+button.actbtn.danger:hover { background: #ffe9ea; border-color: var(--red); }
 
 .playbox.agent { background: linear-gradient(135deg, #eef7e6, #eef7fd); margin-bottom: 12px; }
 .playbox + .playbox { margin-top: 0; }
@@ -678,3 +679,7 @@ html.nocopy img { -webkit-user-drag: none; user-drag: none; pointer-events: auto
 .wrow b { flex: 1; min-width: 120px; }
 .gsel { max-width: 200px; padding: 5px 8px; font-size: 14px; border-radius: 10px; }
 .gsel.none { border-color: #f2d48a; background: #fff8e6; }
+.bpticker { background: #1e2b3ee6; color: #fff; font-size: 10px; font-weight: 700; padding: 4px 0; overflow: hidden; white-space: nowrap; }
+.bpticker span { display: inline-block; padding-inline-start: 100%; animation: tick 14s linear infinite; }
+@keyframes tick { to { transform: translateX(100%); } }
+html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
