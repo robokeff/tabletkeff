@@ -509,7 +509,6 @@ function KioskTab({ draft, set, toast }) {
       <Row title="גודל האריחים במסך הבית">
         <div className="seg">{[['small', 'קטן'], ['medium', 'בינוני'], ['large', 'גדול']].map(([k, t]) =>
           <button key={k} className={(s.tile_size || 'medium') === k ? 'on' : ''} onClick={() => set(['settings', 'tile_size'], k)}>{t}</button>)}</div></Row>
-      <Row title="נעילה אחרי קוד שגוי" desc="אחרי 5 ניסיונות שגויים חלון הקוד ננעל ל-5 דקות, ונשלחת התראה לפאנל"><span className="pill p-open">פעיל תמיד</span></Row>
     </div>
   )
 }

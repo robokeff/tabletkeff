@@ -66,8 +66,8 @@ object Kiosk {
     fun touched() { lastTouch = System.currentTimeMillis() }
 
     /** true = the code may be checked; counts wrong tries and locks for 5 minutes after 5 */
-    fun canTryCode() = System.currentTimeMillis() > exitLockedUntil
-    fun wrongCode() { if (++wrong >= 5) { wrong = 0; exitLockedUntil = System.currentTimeMillis() + 5 * 60_000 } }
+    fun canTryCode() = true          // no lockout after wrong codes
+    fun wrongCode() { wrong++ }
     fun goodCode() { wrong = 0 }
 
     /** single-app mode target: a link (https://…) or an app package */

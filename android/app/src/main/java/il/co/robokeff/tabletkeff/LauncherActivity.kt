@@ -212,9 +212,7 @@ class LauncherActivity : Activity() {
             .setPositiveButton(tr("כניסה")) { _, _ ->
                 if (input.text.toString() == code) { Kiosk.goodCode(); exitKiosk() }
                 else {
-                    Kiosk.wrongCode()
-                    Prefs.exitFails = Prefs.exitFails + 1
-                    Sync.now(this)
+                    Kiosk.wrongCode()   // no lockout and no alert to the panel
                     Toast.makeText(this, tr("קוד שגוי"), Toast.LENGTH_SHORT).show()
                 }
             }

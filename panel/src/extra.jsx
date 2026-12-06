@@ -30,8 +30,6 @@ export function computeAlerts(devices = [], groups = [], s) {
       const m = distM(g.lat, g.lng, d.lat, d.lng)
       if (m > (g.radius_m || 300)) out.push({ d, kind: 'area', color: 'var(--pink)', text: `מחוץ לאזור בית הספר (${m > 2000 ? (m / 1000).toFixed(1) + ' ק״מ' : Math.round(m) + ' מ׳'})` })
     }
-    if (d.exit_fail_at && Date.now() - new Date(d.exit_fail_at) < 7 * 24 * 3600e3)
-      out.push({ d, kind: 'exit', color: 'var(--red)', text: `ניסיונות קוד מנהל שגוי (${d.exit_fails} סה״כ)` })
   }
   return out
 }
