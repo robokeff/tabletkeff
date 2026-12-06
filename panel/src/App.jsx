@@ -98,8 +98,8 @@ export default function App() {
     return () => { clearInterval(t); sb.removeChannel(ch) }
   }, [isAdmin, load])
 
-  const teacher = location.hash.match(/^#\/t\/([\w-]{20,})/)
-  if (teacher) return <TeacherPage token={teacher[1]} />
+  const teacher = location.hash.match(/^#\/t\/([\w-]{20,})(\/links)?/)
+  if (teacher) return <TeacherPage token={teacher[1]} start={teacher[2] ? 'links' : null} />
   if (!ready) return null
   if (!session) return <><Landing loginForm={<Login />} /><Banners /></>
   if (needMfa) return <MfaPrompt />

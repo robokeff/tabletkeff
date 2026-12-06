@@ -238,6 +238,12 @@ object Sync {
                     mainHandler.postDelayed({ onMessage?.invoke(p.optString("text")) }, 600)
                 }
                 "lock" -> d.lockNow()
+                "wake" -> {
+                    val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+                    @Suppress("DEPRECATION")
+                    pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "tk:wake").acquire(10_000)
+                    mainHandler.post { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+                }
                 "buzz" -> mainHandler.post { Buzzer.buzz(ctx, p.optInt("seconds", 15)) }
                 "add_google_account" -> { PlayInstaller.openAddAccount(ctx); result = if (PlayInstaller.googleAccount(ctx) != null) "כבר מחובר חשבון" else "נפתח מסך הוספת חשבון" }
                 "install_play" -> {

@@ -62,9 +62,12 @@ export function ScheduleEditor({ value, onChange, closedText = 'סגור כל ה
   )
 }
 
+const PERMS = [['power', '⏻ כיבוי והפעלה'], ['lesson', '🎯 שידור תוכן (מצב שיעור)'], ['links', '🔗 הוספת קישורים לכיתה'], ['schedule', '🕒 שינוי שעות פעילות']]
+
 /** Admin: the teacher link for a group */
 export function TeacherLinkBox({ g, toast }) {
   const [t, setT] = useState(g.teacher_token || null)
+  const [perms, setPerms] = useState({ power: true, lesson: true, links: true, schedule: true, ...(g.teacher_perms || {}) })
   const url = t ? `${location.origin}/tabletkeff/#/t/${t}` : ''
   async function make(renew) {
     if (renew && !confirm('הקישור הישן יפסיק לעבוד. להמשיך?')) return
@@ -72,65 +75,129 @@ export function TeacherLinkBox({ g, toast }) {
     if (error) return toast(error.message)
     setT(data); if (renew) toast('נוצר קישור חדש')
   }
-  const wa = `https://wa.me/?text=${encodeURIComponent(`קישור לניהול זמני הפעילות של הטאבלטים – ${g.name}:\n${url}\n\nבקישור אפשר לשנות שעות, לכבות את הטאבלטים זמנית ולהדליק מחדש.`)}`
+  async function setPerm(k, v) {
+    const n = { ...perms, [k]: v }; setPerms(n)
+    const { error } = await sb.from('groups').update({ teacher_perms: n }).eq('id', g.id)
+    if (error) toast(error.message)
+  }
+  const share = (u, what) => `https://wa.me/?text=${encodeURIComponent(`${what} – ${g.name}:\n${u}`)}`
+  const row = (u, label, what) => <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+    <span className="muted" style={{ minWidth: 120 }}>{label}</span>
+    <input readOnly dir="ltr" value={u} onFocus={e => e.target.select()} style={{ flex: 1, minWidth: 180 }} />
+    <button className="ghost small" onClick={() => { navigator.clipboard?.writeText(u); toast('הקישור הועתק') }}>📋</button>
+    <a className="btn small share" href={share(u, what)} target="_blank" rel="noopener">📤 וואטסאפ</a></div>
   return (
     <section>
       <h4>👩‍🏫 קישור למורים</h4>
-      <p className="muted" style={{ margin: '4px 0 8px' }}>המורים פותחים את הקישור בטלפון, בלי סיסמה, ושולטים רק על הקבוצה הזאת: שעות פעילות, כיבוי זמני והפעלה. כל פעולה נרשמת ביומן.</p>
+      <p className="muted" style={{ margin: '4px 0 8px' }}>המורה פותח בטלפון, בלי סיסמה, ושולט רק בקבוצה הזאת. כל פעולה נרשמת ביומן.</p>
       {!t ? <button className="green small" onClick={() => make(false)}>יצירת קישור למורים</button> : <>
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input readOnly dir="ltr" value={url} onFocus={e => e.target.select()} style={{ flex: 1, minWidth: 200 }} />
-          <button className="ghost small" onClick={() => { navigator.clipboard?.writeText(url); toast('הקישור הועתק') }}>📋 העתקה</button>
-          <a className="btn small share" href={wa} target="_blank" rel="noopener">📤 וואטסאפ</a>
-          <button className="ghost small" onClick={() => make(true)} title="מבטל את הקישור הקודם">🔄 קישור חדש</button>
-        </div></>}
+        {row(url, 'שליטה מלאה בכיתה', 'קישור לשליטה בטאבלטים של הכיתה')}
+        {perms.links && row(url + '/links', 'הוספת קישורים בלבד', 'קישור להוספת קישורים לטאבלטים של הכיתה')}
+        <div className="wchecks" style={{ margin: '6px 0' }}>{PERMS.map(([k, l]) =>
+          <label key={k} className={`wcheck ${perms[k] ? 'on' : ''}`}><input type="checkbox" checked={!!perms[k]} onChange={e => setPerm(k, e.target.checked)} />{l}</label>)}</div>
+        <button className="ghost small" onClick={() => make(true)} title="מבטל את הקישור הקודם">🔄 קישור חדש (מבטל את הישן)</button>
+      </>}
     </section>
   )
 }
 
-/** Public page for teachers: #/t/<token> */
-export function TeacherPage({ token }) {
+const TABS = [['control', '🎛️ שליטה', 'power'], ['lesson', '🎯 שידור', 'lesson'], ['links', '🔗 קישורים לכיתה', 'links'], ['hours', '🕒 שעות', 'schedule']]
+
+/** Public page for teachers: #/t/<token>[/links] */
+export function TeacherPage({ token, start }) {
   const [d, setD] = useState(undefined)
   const [sch, setSch] = useState(null)
+  const [links, setLinks] = useState(null)
+  const [tab, setTab] = useState(start || 'control')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
   const [mins, setMins] = useState(30)
-  const load = () => sb.rpc('teacher_get', { p_token: token }).then(({ data }) => { setD(data); if (data && !sch) setSch(data.schedule?.days ? { ...data.schedule, enabled: true } : { enabled: true, days: {} }) })
-  useEffect(() => { load(); const t = setInterval(load, 20000); return () => clearInterval(t) }, [])
+  const [lmin, setLmin] = useState(45)
+  const [target, setTarget] = useState('')
+  const [text, setText] = useState('')
+  const [nl, setNl] = useState({ title: '', url: '' })
+  const load = () => sb.rpc('teacher_get', { p_token: token }).then(({ data }) => {
+    setD(data)
+    if (data) {
+      setSch(s => s || (data.schedule?.days ? { ...data.schedule, enabled: true } : { enabled: true, days: {} }))
+      setLinks(l => l || (data.extra_links || []))
+    }
+  })
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [])
   const say = m => { setMsg(m); setTimeout(() => setMsg(''), 3500) }
-  async function state(s, m) {
-    setBusy(true)
-    const { error } = await sb.rpc('teacher_state', { p_token: token, p_state: s, p_minutes: m ?? null })
-    setBusy(false); say(error ? 'שגיאה: ' + error.message : s === 'closed' ? 'הטאבלטים כבויים' : s === 'open' ? 'הטאבלטים פתוחים' : 'חזרה ללוח הזמנים'); load()
-  }
-  async function save() {
-    setBusy(true)
-    const { error } = await sb.rpc('teacher_save_schedule', { p_token: token, p_schedule: sch })
-    setBusy(false); say(error ? 'שגיאה: ' + error.message : '✅ השעות נשמרו ונשלחו לטאבלטים'); load()
-  }
+  const run = async (fn, ok) => { setBusy(true); const { error } = await fn(); setBusy(false); say(error ? 'שגיאה: ' + (error.message.includes('not allowed') ? 'אין הרשאה לפעולה הזאת' : error.message) : ok); load() }
+  const state = (s, m) => run(() => sb.rpc('teacher_state', { p_token: token, p_state: s, p_minutes: m ?? null }), s === 'closed' ? 'הכיתה כבויה' : s === 'open' ? 'הכיתה פתוחה' : 'חזרה ללוח הזמנים')
+  const cmd = (type, payload, ok) => run(() => sb.rpc('teacher_command', { p_token: token, p_type: type, p_payload: payload || {} }), ok)
+  const lesson = (t, m) => run(() => sb.rpc('teacher_lesson', { p_token: token, p_target: t, p_minutes: m }), t ? `משדר לכיתה ל-${m} דקות` : 'השידור הופסק')
+  const saveLinks = l => { setLinks(l); run(() => sb.rpc('teacher_links_save', { p_token: token, p_links: l }), 'הקישורים עודכנו בטאבלטים') }
   if (d === undefined) return <div className="tpage"><p className="muted">טוען…</p></div>
   if (!d) return <div className="tpage"><div className="card"><h2>הקישור לא תקין</h2><p className="muted">ייתכן שהוחלף בקישור חדש. בקשו מהאחראי קישור עדכני.</p></div></div>
-  const until = d.paused_until ? new Date(d.paused_until).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : null
+  const can = k => d.perms?.[k] !== false
+  const tabs = TABS.filter(x => can(x[2]))
+  const cur = tabs.some(x => x[0] === tab) ? tab : tabs[0]?.[0]
+  const hhmm = t => t ? new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : null
+  const lessonName = x => { const all = [...(d.content?.links || []), ...(d.extra_links || [])]; return all.find(l => l.url === x)?.title || d.content?.apps?.find(a => a.package === x)?.title || x }
+  const items = [...(d.extra_links || []).map(l => ({ t: l.title, v: l.url, k: '⭐' })), ...(d.content?.links || []).map(l => ({ t: l.title, v: l.url, k: '🔗' })), ...(d.content?.apps || []).map(a => ({ t: a.title, v: a.package, k: '📱' }))]
   return (
     <div className="tpage">
-      <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div><h1>{d.group}</h1><span className="muted">ניהול זמני פעילות · {d.devices} טאבלטים · {d.online} מחוברים עכשיו</span></div></div>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>מצב עכשיו</h2>
-        <div className={`tstate ${d.paused ? 'off' : d.forced_open ? 'on' : ''}`}>
-          {d.paused ? `⏸️ הטאבלטים כבויים${until ? ` עד ${until}` : ' עד שתפעילו'}` : d.forced_open ? '▶️ פתוחים עכשיו (בלי קשר לשעות)' : '🕒 לפי לוח הזמנים'}</div>
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-          <select value={mins} onChange={e => setMins(+e.target.value)}>{[[15, '15 דקות'], [30, 'חצי שעה'], [45, '45 דקות'], [60, 'שעה'], [120, 'שעתיים'], [0, 'עד שאפעיל']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-          <button className="pink" disabled={busy} onClick={() => state('closed', mins || null)}>⏸️ כיבוי זמני</button>
-          <button className="green" disabled={busy} onClick={() => state('open', mins || null)}>▶️ הפעלה עכשיו</button>
-          {(d.paused || d.forced_open) && <button className="ghost" disabled={busy} onClick={() => state('auto')}>🕒 חזרה ללוח הזמנים</button>}
+      <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div><h1>{d.group}</h1><span className="muted">{d.devices} טאבלטים · {d.online} מחוברים עכשיו</span></div></div>
+      <div className={`tstate ${d.paused ? 'off' : d.lesson ? 'on' : d.forced_open ? 'on' : ''}`}>
+        {d.lesson ? `🎯 משדר: ${lessonName(d.lesson.target)} · עד ${hhmm(d.lesson.until)}` : d.paused ? `⏸️ הכיתה כבויה${d.paused_until ? ` עד ${hhmm(d.paused_until)}` : ' עד שתפעילו'}` : d.forced_open ? '▶️ פתוח עכשיו (בלי קשר לשעות)' : '🕒 לפי לוח הזמנים'}</div>
+      <div className="ttabs">{tabs.map(([k, l]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+
+      {cur === 'control' && <div className="card">
+        <h3 style={{ marginTop: 0 }}>מסכים</h3>
+        <div className="tgrid">
+          <button className="tbig dark" disabled={busy} onClick={() => cmd('lock', {}, 'המסכים כובו')}>🌙<span>כיבוי מסכים</span></button>
+          <button className="tbig" disabled={busy} onClick={() => cmd('wake', {}, 'המסכים הודלקו')}>☀️<span>הדלקת מסכים</span></button>
         </div>
-      </div>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>שעות פעילות</h2>
-        <p className="muted" style={{ marginTop: 0 }}>אפשר כמה חלונות פעילות ביום, למשל לנעול בהפסקות. בחרו תבנית מהירה ושנו את השעות לפי בית הספר.</p>
-        {sch && <ScheduleEditor value={sch} onChange={setSch} closedText="נעול כל היום" />}
-        <div className="row" style={{ marginTop: 12 }}><button className="green" disabled={busy} onClick={save}>💾 שמירה ושליחה לטאבלטים</button></div>
-      </div>
+        <h3>נעילת הכיתה</h3>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <select value={mins} onChange={e => setMins(+e.target.value)}>{[[10, '10 דקות'], [15, '15 דקות'], [30, 'חצי שעה'], [45, '45 דקות'], [60, 'שעה'], [120, 'שעתיים'], [0, 'עד שאפעיל']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+          <button className="pink" disabled={busy} onClick={() => state('closed', mins || null)}>⏸️ נעילה</button>
+          <button className="green" disabled={busy} onClick={() => state('open', mins || null)}>▶️ פתיחה עכשיו</button>
+          {(d.paused || d.forced_open) && <button className="ghost" disabled={busy} onClick={() => state('auto')}>🕒 חזרה ללו״ז</button>}
+        </div>
+        <h3>הודעה למסכים</h3>
+        <div className="row" style={{ gap: 8 }}>
+          <input placeholder="למשל: כולם לסגור ולהקשיב 🙂" value={text} onChange={e => setText(e.target.value)} style={{ flex: 1 }} />
+          <button className="green" disabled={busy || !text.trim()} onClick={() => { cmd('message', { text: text.trim() }, 'ההודעה נשלחה'); setText('') }}>💬 שליחה</button>
+        </div>
+        <div className="row" style={{ marginTop: 10 }}><button className="ghost small" disabled={busy} onClick={() => cmd('buzz', { seconds: 10 }, 'הטאבלטים מצלצלים')}>🔔 צלצול לאיתור טאבלטים</button></div>
+      </div>}
+
+      {cur === 'lesson' && <div className="card">
+        <h3 style={{ marginTop: 0 }}>שידור תוכן לכל הכיתה</h3>
+        <p className="muted" style={{ marginTop: 0 }}>כל הטאבלטים נפתחים על האתר או האפליקציה שבחרתם, ואי אפשר לצאת עד סוף הזמן.</p>
+        {d.lesson && <div className="note" style={{ marginBottom: 10 }}>🎯 עכשיו משודר: <b>{lessonName(d.lesson.target)}</b> עד {hhmm(d.lesson.until)} <button className="pink small" disabled={busy} onClick={() => lesson(null)}>⏹ הפסקת שידור</button></div>}
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <input dir="ltr" placeholder="https://… או בחרו מהרשימה" value={target} onChange={e => setTarget(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+          <select value={lmin} onChange={e => setLmin(+e.target.value)}>{[10, 15, 20, 30, 45, 60, 90].map(v => <option key={v} value={v}>{v} דקות</option>)}</select>
+          <button className="green" disabled={busy || !target.trim()} onClick={() => lesson(target.trim(), lmin)}>▶ שידור</button>
+        </div>
+        <div className="tpick">{items.map((x, i) => <button key={i} className={target === x.v ? 'on' : ''} onClick={() => setTarget(x.v)}>{x.k} {x.t}</button>)}</div>
+      </div>}
+
+      {cur === 'links' && links && <div className="card">
+        <h3 style={{ marginTop: 0 }}>קישורים של הכיתה</h3>
+        <p className="muted" style={{ marginTop: 0 }}>הקישורים מופיעים מיד במסך הבית של הטאבלטים בכיתה, לצד התכנים הקבועים. סינון התוכן ממשיך לפעול.</p>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <input placeholder="שם הקישור" value={nl.title} onChange={e => setNl({ ...nl, title: e.target.value })} style={{ flex: 1, minWidth: 140 }} />
+          <input dir="ltr" placeholder="https://…" value={nl.url} onChange={e => setNl({ ...nl, url: e.target.value })} style={{ flex: 2, minWidth: 200 }} />
+          <button className="green" disabled={busy || !/^https?:\/\/\S+$/.test(nl.url.trim())} onClick={() => { saveLinks([...links, { title: nl.title.trim() || nl.url.trim(), url: nl.url.trim() }]); setNl({ title: '', url: '' }) }}>➕ הוספה</button>
+        </div>
+        {links.length === 0 ? <p className="muted">עוד אין קישורים של הכיתה.</p> : <div className="tlinks">{links.map((l, i) =>
+          <div key={i} className="tlink"><b>⭐ {l.title}</b><span dir="ltr">{l.url}</span>
+            <button className="icon" title="הסרה" disabled={busy} onClick={() => saveLinks(links.filter((_, j) => j !== i))}>🗑</button></div>)}</div>}
+      </div>}
+
+      {cur === 'hours' && sch && <div className="card">
+        <h3 style={{ marginTop: 0 }}>שעות פעילות</h3>
+        <p className="muted" style={{ marginTop: 0 }}>אפשר כמה חלונות פעילות ביום, למשל לנעול בהפסקות. בחרו תבנית מהירה ושנו לפי בית הספר.</p>
+        <ScheduleEditor value={sch} onChange={setSch} closedText="נעול כל היום" />
+        <div className="row" style={{ marginTop: 12 }}><button className="green" disabled={busy} onClick={() => run(() => sb.rpc('teacher_save_schedule', { p_token: token, p_schedule: sch }), '✅ השעות נשמרו ונשלחו לטאבלטים')}>💾 שמירה ושליחה לטאבלטים</button></div>
+      </div>}
+
       {msg && <div className="toast">{msg}</div>}
       <p className="muted" style={{ textAlign: 'center', fontSize: 12 }}>Tabletkeff של רובוכיף</p>
     </div>
