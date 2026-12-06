@@ -102,7 +102,9 @@ class LauncherActivity : Activity() {
             render()
         }
         // first run (or something required is missing): show the permissions screen before locking
-        if (!Prefs.permsDone || !Perms.requiredDone(this)) {
+        // device owner (QR): every permission is granted automatically, no screen at all
+        if (Policy.isOwner(this)) { if (!Prefs.permsDone) { runCatching { Policy.applyBaseline(this) }; Prefs.permsDone = true; Policy.setLockPackages(this) } }
+        else if (!Prefs.permsDone || !Perms.requiredDone(this)) {
             Prefs.permsDone = false
             startActivity(Intent(this, PermissionsActivity::class.java))
             return
