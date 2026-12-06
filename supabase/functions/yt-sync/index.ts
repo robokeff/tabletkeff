@@ -35,14 +35,18 @@ async function resolveHandle(h: string): Promise<{ ref: string; title?: string }
   return id ? { ref: id, title } : null;
 }
 
+// videos kids can't play in the embed: members-only, private, deleted
+const locked = (o: any) => { const j = JSON.stringify(o); return /MEMBERS_ONLY|membersOnly|"isPlayable":false|SPONSORS_ONLY/.test(j) }
+const BLOCKED = new Set<string>();
 async function playlistVideos(list: string): Promise<{ id: string; title: string }[]> {
   const out = new Map<string, string>();
   try {
     const d = initialData(await page(`https://www.youtube.com/playlist?list=${list}&hl=he`));
     walk(d, x => {
-      if (x.playlistVideoRenderer?.videoId) out.set(x.playlistVideoRenderer.videoId, txt(x.playlistVideoRenderer.title));
-      if (x.lockupViewModel?.contentId && x.lockupViewModel.contentType === "LOCKUP_CONTENT_TYPE_VIDEO")
-        out.set(x.lockupViewModel.contentId, txt(x.lockupViewModel.metadata?.lockupMetadataViewModel?.title));
+      const r = x.playlistVideoRenderer
+      if (r?.videoId) { if (locked(r)) BLOCKED.add(r.videoId); else out.set(r.videoId, txt(r.title)); }
+      const l = x.lockupViewModel
+      if (l?.contentId && l.contentType === "LOCKUP_CONTENT_TYPE_VIDEO") { if (locked(l)) BLOCKED.add(l.contentId); else out.set(l.contentId, txt(l.metadata?.lockupMetadataViewModel?.title)); }
     });
   } catch (_) { /* fall back to RSS */ }
   if (out.size === 0) {
@@ -105,6 +109,9 @@ Deno.serve(async req => {
       const byId = new Map(vids.map(v => [v.id, v.title]));
       for (const h of (have || []).filter((x: any) => !x.title && byId.get(x.yt_id))) await sb.from("videos").update({ title: byId.get(h.yt_id) }).eq("id", h.id);
       const fresh = vids.filter(v => !known.has(v.id)).map((v, i) => ({ group_id: s.group_id, source_id: s.id, yt_id: v.id, title: v.title, thumb: thumb(v.id), hidden: !s.auto_show, sort: 1000 + i }));
+      // members-only / unplayable videos that slipped in earlier: hide them
+      const bad = (have || []).filter((x: any) => BLOCKED.has(x.yt_id)).map((x: any) => x.id);
+      if (bad.length) await sb.from("videos").update({ hidden: true }).in("id", bad);
       if (fresh.length) await sb.from("videos").upsert(fresh, { onConflict: "group_id,yt_id", ignoreDuplicates: true });
       await sb.from("video_sources").update({ synced_at: new Date().toISOString(), error: vids.length ? null : "לא נמצאו סרטונים", thumb: s.thumb || (vids[0] ? thumb(vids[0].id) : null) }).eq("id", s.id);
       report.push({ id: s.id, found: vids.length, added: fresh.length });
