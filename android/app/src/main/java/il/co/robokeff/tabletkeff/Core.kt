@@ -138,7 +138,11 @@ object Api {
 object Schedule {
     fun isOpen(sync: JSONObject?, now: Calendar = Calendar.getInstance()): Boolean {
         val dev = sync?.optJSONObject("device")
-        if (dev != null && !dev.isNull("manual_state")) {
+        // a timed lock/unlock that already ended counts as no override (works offline too)
+        val ended = dev?.optString("manual_until")?.takeIf { it.isNotBlank() && it != "null" }?.let { u ->
+            runCatching { java.time.OffsetDateTime.parse(u.replace(" ", "T").let { x -> if (Regex("[+-]\\d\\d$").containsMatchIn(x)) "$x:00" else x }).toInstant().toEpochMilli() < System.currentTimeMillis() }.getOrDefault(false)
+        } ?: false
+        if (dev != null && !dev.isNull("manual_state") && !ended) {
             when (dev.optString("manual_state")) {
                 "open" -> return true
                 "closed" -> return false

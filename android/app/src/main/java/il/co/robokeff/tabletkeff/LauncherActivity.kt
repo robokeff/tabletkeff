@@ -638,7 +638,16 @@ class LauncherActivity : Activity() {
         // schedule
         val open = Prefs.adminMode || Schedule.isOpen(sync)
         closed.visibility = if (open) View.GONE else View.VISIBLE
-        if (!open) closedText.text = tr("המכשיר סגור כרגע") + "\n" + nextOpenText(profile)
+        if (!open) {
+            // locked from the panel until a set time?
+            val dv = sync?.optJSONObject("device")
+            val until = dv?.optString("manual_until")?.takeIf { dv.optString("manual_state") == "closed" && it.isNotBlank() && it != "null" }
+            val untilTxt = until?.let { u -> runCatching {
+                val t = java.time.OffsetDateTime.parse(u.replace(" ", "T").let { x -> if (Regex("[+-]\\d\\d$").containsMatchIn(x)) "$x:00" else x })
+                tr("ייפתח ב-") + t.atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5)
+            }.getOrNull() }
+            closedText.text = tr("המכשיר סגור כרגע") + "\n" + (untilTxt ?: nextOpenText(profile))
+        }
     }
 
     private fun buildInfo(sync: JSONObject?, dev: JSONObject?) {
