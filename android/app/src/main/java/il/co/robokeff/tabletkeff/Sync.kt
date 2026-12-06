@@ -153,6 +153,21 @@ object Sync {
             Prefs.ssUrls = want.joinToString("|")
         }
 
+        // link icons for the home-screen tiles (cached by URL, only new ones are downloaded)
+        runCatching {
+            val dir = File(ctx.filesDir, "icons").apply { mkdirs() }
+            val keep = mutableSetOf<String>()
+            val links = profile.optJSONArray("links")
+            if (links != null) for (i in 0 until links.length()) {
+                val u = links.optJSONObject(i)?.optString("icon")?.trim().orEmpty()
+                if (!u.startsWith("http")) continue
+                val f = File(dir, Icons.name(u)); keep += f.name
+                if (!f.exists() || f.length() == 0L) runCatching { Installer.download(u, f) }.onFailure { f.delete() }
+            }
+            dir.listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
+            mainHandler.post { onChange?.invoke() }
+        }
+
         // brand logo
         val brand = profile.optJSONObject("brand")
         val logo = brand?.optString("logo_url")?.trim().orEmpty().let { if (it == "null") "" else it }
@@ -456,5 +471,25 @@ class InstallResultReceiver : BroadcastReceiver() {
             confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { ctx.startActivity(it) }
         }
         mainHandler.post { Sync.onChange?.invoke() }
+    }
+}
+
+
+/** Home-screen link icons, cached on disk by URL. */
+object Icons {
+    fun name(url: String): String = java.security.MessageDigest.getInstance("MD5").digest(url.toByteArray()).joinToString("") { "%02x".format(it) } + ".img"
+    private val mem = android.util.LruCache<String, android.graphics.Bitmap>(120)
+    fun get(ctx: Context, url: String?): android.graphics.Bitmap? {
+        if (url.isNullOrBlank()) return null
+        mem.get(url)?.let { return it }
+        val f = File(File(ctx.filesDir, "icons"), name(url))
+        if (!f.exists()) return null
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(f.path, o)
+        var sample = 1; while (o.outWidth / sample > 512 || o.outHeight / sample > 512) sample *= 2
+        val b = android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        // tiny favicons (16px) look broken: treat as missing
+        if (b.width < 24) return null
+        mem.put(url, b); return b
     }
 }

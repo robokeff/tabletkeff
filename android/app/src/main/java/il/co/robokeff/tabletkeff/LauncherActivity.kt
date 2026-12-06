@@ -46,7 +46,7 @@ fun applyOrientation(a: Activity) {
 
 /** The kiosk home screen. */
 class LauncherActivity : Activity() {
-    private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null)
+    private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null, val icon: String? = null)
 
     private lateinit var root: FrameLayout
     private lateinit var grid: GridView
@@ -344,9 +344,16 @@ class LauncherActivity : Activity() {
             horizontalSpacing = dp(18)
             verticalSpacing = dp(18)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            setPadding(dp(24), dp(24), dp(24), dp(24))
+            setPadding(dp(24), dp(24), dp(24), dp(72))
             clipToPadding = false
             adapter = TileAdapter()
+            // many links: the whole grid scrolls (with a visible scrollbar and fast-scroll thumb)
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            scrollBarStyle = View.SCROLLBARS_OUTSIDE_OVERLAY
+            isFastScrollEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            isNestedScrollingEnabled = true
             setOnItemClickListener { _, _, pos, _ -> open(tiles[pos]) }
         }
         col.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -456,7 +463,7 @@ class LauncherActivity : Activity() {
                 val l = arr.optJSONObject(i) ?: continue
                 val url = l.optString("url").trim()
                 if (url.isEmpty() || !l.optBoolean("show", true)) continue  // hidden = allowed only
-                list += Tile(l.optString("title").ifBlank { url }, Brand.TILES[c++ % 4], link = url)
+                list += Tile(l.optString("title").ifBlank { url }, Brand.TILES[c++ % 4], link = url, icon = l.optString("icon").takeIf { it.startsWith("http") })
             }
         }
         profile?.optJSONArray("apps")?.let { arr ->
@@ -561,7 +568,18 @@ class LauncherActivity : Activity() {
             }
             val icon = if (t.pkg != null) runCatching { packageManager.getApplicationIcon(t.pkg) }.getOrNull() else null
             val circle = tileStyle == "icon" || tileStyle == "white"
-            if (icon != null) box.addView(ImageView(this@LauncherActivity).apply {
+            val pic = if (icon == null) Icons.get(this@LauncherActivity, t.icon) else null
+            if (pic != null) box.addView(ImageView(this@LauncherActivity).apply {
+                // picture/icon of the site: rounded, on a white base so dark logos are visible
+                setImageBitmap(pic)
+                scaleType = if (pic.width > pic.height * 1.3f) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
+                background = rounded(Color.WHITE, dp(if (circle) iconSize else 16).toFloat())
+                val pad = if (pic.width <= 160) dp(8) else 0
+                setPadding(pad, pad, pad, pad)
+                clipToOutline = true
+                elevation = dp(3).toFloat()
+            }, LinearLayout.LayoutParams(dp(if (pic.width > pic.height * 1.3f && !circle) (iconSize * 1.6f).toInt() else iconSize), dp(iconSize)))
+            else if (icon != null) box.addView(ImageView(this@LauncherActivity).apply {
                 setImageDrawable(icon)
                 if (circle) { background = rounded(Color.WHITE, dp(iconSize).toFloat()); setPadding(dp(8), dp(8), dp(8), dp(8)); elevation = dp(4).toFloat() }
             }, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))

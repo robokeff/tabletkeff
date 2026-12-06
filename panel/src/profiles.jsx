@@ -511,7 +511,7 @@ function KioskTab({ draft, set, toast }) {
       <Row title="הגבלת זמן באפליקציה" desc="אחרי כמה דקות באפליקציה הטאבלט חוזר למסך הבית (0 = ללא הגבלה)">{num("app_session_min", "דקות")}</Row>
       <Row title="ניקוי פרטיות ביציאה מאתר" desc="מוחק התחברויות, עוגיות והיסטוריה, כדי שהתלמיד הבא יתחיל נקי">
         <label className="switch"><input type="checkbox" checked={s.clear_web_on_exit !== false} onChange={e => set(['settings', 'clear_web_on_exit'], e.target.checked)} /><span /></label></Row>
-      <Row title="הסתרת כתובת האתר" desc="בפס העליון לא תוצג הכתובת"><label className="switch"><input type="checkbox" checked={!!s.hide_url_bar} onChange={e => set(['settings', 'hide_url_bar'], e.target.checked)} /><span /></label></Row>
+      <Row title="הסתרת כתובת האתר" desc="בפס העליון מוצג שם הדף במקום הכתובת (מומלץ)"><label className="switch"><input type="checkbox" checked={s.hide_url_bar !== false} onChange={e => set(['settings', 'hide_url_bar'], e.target.checked)} /><span /></label></Row>
       <Screensaver s={s} set={set} toast={toast} />
       <Row title="גודל האריחים במסך הבית">
         <div className="seg">{[['small', 'קטן'], ['medium', 'בינוני'], ['large', 'גדול']].map(([k, t]) =>

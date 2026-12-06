@@ -109,8 +109,16 @@ class WebActivity : Activity() {
 
         val single = intent.getBooleanExtra("single", false)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val hideBar = settings?.optBoolean("hide_url_bar", false) == true
+        // address is never shown by default: the bar shows the page's name instead
+        val hideBar = settings?.optBoolean("hide_url_bar", true) != false
         val bar = topBar(if (hideBar) "" else url, if (single) null else ({ if (web.canGoBack()) web.goBack() else finish() }))
+        val titleView = bar.getChildAt(bar.childCount - 1) as? TextView
+        web.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onReceivedTitle(view: WebView, title: String?) {
+                val t = title?.takeIf { it.isNotBlank() && !it.startsWith("http") && !it.contains("://") }
+                titleView?.text = if (hideBar) (t ?: "") else (view.url ?: "")
+            }
+        }
         if (single) {
             // single-app mode: no home button; 5 quick taps on the bar = back to home (admin code is asked there)
             bar.getChildAt(0)?.visibility = View.GONE

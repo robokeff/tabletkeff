@@ -226,7 +226,7 @@ export function ProfileVideos({ draft, set }) {
   const mk = ids => `${VIDEOS_PAGE}?app=1${ids.length ? `&g=${ids.join(',')}` : ''}`
   const put = (ids, on = true) => {
     const rest = draft.links.filter(l => l !== link)
-    set(['links'], on ? [{ title: link?.title || '🎬 סרטונים', url: mk(ids), show: true }, ...rest] : rest)
+    set(['links'], on ? [{ title: link?.title || '🎬 סרטונים', url: mk(ids), show: true, icon: 'https://robokeff.github.io/tabletkeff/icon-512.png' }, ...rest] : rest)
   }
   return (
     <div className="playbox" style={{ marginBottom: 12 }}>
