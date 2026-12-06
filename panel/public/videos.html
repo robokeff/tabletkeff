@@ -59,6 +59,9 @@
     .th::after { width: 40px; height: 40px; font-size: 16px; }
     .bar { flex-wrap: wrap; } .bar b { flex-basis: 100%; font-size: 16px; }
   }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input { -webkit-user-select: text; user-select: text; }
+  img { -webkit-user-drag: none; }
   @media (prefers-reduced-motion: reduce) { .v { transition: none; } .sk { animation: none; } }
 </style>
 </head>
@@ -146,6 +149,13 @@ addEventListener('keydown', e => { if ($('modal').hidden) return; if (e.key === 
 // when a video ends, play the next one
 addEventListener('message', e => { try { const d = JSON.parse(e.data); if (d.event === 'onStateChange' && d.info === 0 && playing < shown.length - 1) open(playing + 1) } catch (_) {} })
 let t; $('q').oninput = () => { clearTimeout(t); t = setTimeout(() => { limit = 48; render() }, 200) }
+// no copying of content from the page
+;(() => {
+  const ed = t => t && t.closest && t.closest('input, textarea')
+  const stop = e => { if (!ed(e.target)) e.preventDefault() }
+  ;['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach(n => document.addEventListener(n, stop))
+  document.addEventListener('keydown', e => { const k = (e.key || '').toLowerCase(); if (((e.ctrlKey || e.metaKey) && ['c', 'x', 'u', 's', 'p', 'a'].includes(k) && !ed(e.target)) || k === 'f12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(k))) e.preventDefault() })
+})()
 load()
 </script>
 </body>

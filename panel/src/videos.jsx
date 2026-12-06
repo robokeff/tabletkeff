@@ -52,8 +52,8 @@ export function Videos({ toast }) {
   useEffect(() => {
     load().then(async s => {
       // first visit: pull videos for channels / playlists that were never synced
-      const todo = s.filter(x => !x.synced_at).map(x => x.id)
-      const stale = s.filter(x => x.kind !== 'video' && x.synced_at && Date.now() - new Date(x.synced_at) > 24 * 3600e3).map(x => x.id)
+      const todo = s.filter(x => !x.synced_at || x.title === x.ref).map(x => x.id)
+      const stale = s.filter(x => x.kind !== 'video' && x.synced_at && x.title !== x.ref && Date.now() - new Date(x.synced_at) > 24 * 3600e3).map(x => x.id)
       const ids = [...todo, ...stale]
       if (!ids.length) return
       setBusy(`מושך סרטונים מ-${ids.length} ערוצים ופלייליסטים…`)

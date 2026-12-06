@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { FloatingWidgets, InfoPage, WA_URL } from './widgets.jsx'
 import { sb } from './supabase.js'
+import { protectContent } from './nocopy.js'
 
 const WA = WA_URL
 const PHONE = '054-9985605'
@@ -148,6 +149,7 @@ export default function Landing({ loginForm }) {
   const total = CATS.reduce((n, c) => n + c.items.length, 0)
   // live numbers from the system (fallback until loaded)
   const [st, setSt] = useState({ links: 1000, apps: 6, schools: 45 })
+  useEffect(() => protectContent(), [])
   useEffect(() => { sb.rpc('public_stats').then(({ data }) => data && setSt(data)) }, [])
 
   useEffect(() => {

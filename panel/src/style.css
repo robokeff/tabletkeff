@@ -613,3 +613,7 @@ html.a11y-nomotion .reveal { opacity: 1; transform: none; }
   .vtitle { font-size: 13px; }
   .vacts { flex-wrap: wrap; } .vacts button { flex: 1; }
 }
+/* public pages: no text selection / image saving */
+html.nocopy body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.nocopy input, html.nocopy textarea, html.nocopy select { -webkit-user-select: text; user-select: text; }
+html.nocopy img { -webkit-user-drag: none; user-drag: none; pointer-events: auto; }

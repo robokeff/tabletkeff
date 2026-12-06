@@ -28,7 +28,7 @@ function walk(o: any, f: (x: any) => void) { if (!o || typeof o !== "object") re
 const txt = (t: any) => t?.simpleText ?? t?.runs?.map((r: any) => r.text).join("") ?? t?.content ?? "";
 
 async function resolveHandle(h: string): Promise<{ ref: string; title?: string } | null> {
-  const path = h.startsWith("@") ? h : `c/${h}`;
+  const path = h.startsWith("@") || h.startsWith("channel/") ? h : `c/${h}`;
   const html = await page(`https://www.youtube.com/${encodeURI(path)}`);
   const id = html.match(/"externalId":"(UC[\w-]{22})"/)?.[1] || html.match(/"channelId":"(UC[\w-]{22})"/)?.[1] || html.match(/channel\/(UC[\w-]{22})/)?.[1];
   const title = html.match(/<meta property="og:title" content="([^"]+)"/)?.[1];
@@ -94,6 +94,11 @@ Deno.serve(async req => {
   for (const s of sources || []) {
     try {
       const vids = await fetchSource(s.kind, s.ref);
+      // name the source (imported sources only have their id)
+      if (!s.title || s.title === s.ref) {
+        const t = s.kind === "video" ? vids[0]?.title : s.kind === "playlist" ? await playlistTitle(s.ref) : (await resolveHandle("channel/" + s.ref).catch(() => null))?.title;
+        if (t) await sb.from("video_sources").update({ title: t }).eq("id", s.id);
+      }
       const { data: have } = await sb.from("videos").select("id,yt_id,title").eq("group_id", s.group_id).range(0, 9999);
       const known = new Set((have || []).map((x: any) => x.yt_id));
       // fill missing titles of videos we already have
