@@ -891,3 +891,13 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .gal-zoom { position: fixed; inset: 0; z-index: 400; background: rgba(11,18,32,.88); display: flex; align-items: center; justify-content: center; cursor: zoom-out; padding: 20px; }
 .gal-zoom img { max-width: 100%; max-height: 92vh; border-radius: 14px; }
 .gal-zoom span { position: absolute; top: 16px; left: 20px; color: #fff; font-size: 30px; }
+/* landing: fold long sections */
+.fold { position: relative; }
+.fold-in { transition: max-height .45s ease; }
+.fold.closed .fold-in { overflow: hidden; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.fold-btn { display: flex; align-items: center; gap: 10px; margin: 14px auto 0; background: #1e2b3e; color: #fff; border: 0; border-radius: 999px; padding: 14px 28px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 22px rgba(30,43,62,.22); transition: transform .15s; }
+.fold-btn:hover { transform: translateY(-2px); background: #24476b; }
+.fold-btn.up { background: #fff; color: #1e2b3e; border: 1.5px solid #dbe4ee; box-shadow: none; font-size: 15px; padding: 10px 22px; }
+.fold-arrow { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: #8eb946; align-items: center; justify-content: center; font-size: 12px; animation: foldBounce 1.6s infinite; }
+@keyframes foldBounce { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(3px) } }
+.l-sec.safe .fold-btn:not(.up) { background: #8eb946; } .l-sec.safe .fold-btn:not(.up) .fold-arrow { background: #1e2b3e; }

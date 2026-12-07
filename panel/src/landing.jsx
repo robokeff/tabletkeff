@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState , useRef} from 'react'
 import { FloatingWidgets, InfoPage, WA_URL } from './widgets.jsx'
 import { sb } from './supabase.js'
 import { protectContent } from './nocopy.js'
@@ -189,6 +189,29 @@ function TabletMock({ style = 'solid' }) {
   )
 }
 
+/** Long sections show a peek of their content and a clear "more" button. */
+function Fold({ peek = 420, mpeek, label = 'לפרטים נוספים', children }) {
+  const ref = useRef(null)
+  const [open, setOpen] = useState(false)
+  const [need, setNeed] = useState(true)
+  const lim = () => (innerWidth < 700 ? (mpeek ?? peek) : peek)
+  useEffect(() => {
+    const check = () => { if (ref.current) setNeed(ref.current.scrollHeight > lim() + 80) }
+    check(); const t = setTimeout(check, 600); addEventListener('resize', check)
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(check) : null
+    if (ro && ref.current?.firstElementChild) [...ref.current.children].forEach(c => ro.observe(c))
+    return () => { clearTimeout(t); removeEventListener('resize', check); ro?.disconnect() }
+  }, [])
+  const closed = need && !open
+  return <div className={`fold ${closed ? 'closed' : ''}`}>
+    <div ref={ref} className="fold-in" style={closed ? { maxHeight: lim() } : undefined}>{children}</div>
+    {need && <button className={`fold-btn ${open ? 'up' : ''}`} onClick={() => {
+      if (open && ref.current) ref.current.closest('section')?.scrollIntoView({ behavior: 'smooth' })
+      setOpen(!open)
+    }} aria-expanded={open}>{open ? <>▲ הצגה מקוצרת</> : <>{label} <span className="fold-arrow">▼</span></>}</button>}
+  </div>
+}
+
 /** YouTube shown as a picture until clicked (fast page, no tracking before play) */
 function YT({ id, title, tall }) {
   const [on, setOn] = useState(false)
@@ -215,6 +238,7 @@ export default function Landing({ loginForm }) {
   const [cat, setCat] = useState('kiosk')
   const [menu, setMenu] = useState(false)
   const [zoom, setZoom] = useState(null)
+  const [allFaq, setAllFaq] = useState(false)
   const [open, setOpen] = useState(0)
   const [tstyle, setTstyle] = useState('solid')
   const [f, setF] = useState({ name: '', org: '', count: '', note: '' })
@@ -302,27 +326,32 @@ export default function Landing({ loginForm }) {
       <section id="features" className="l-sec reveal">
         <h2>כל היכולות, במקום אחד</h2>
         <p className="l-sub">בחרו תחום כדי לראות מה המערכת יודעת לעשות</p>
+        <Fold peek={440} mpeek={620} label="לכל היכולות בתחום הזה">
         <div className="cat-tabs" role="tablist">{CATS.map(c => (
           <button key={c.id} role="tab" aria-selected={cat === c.id} className={cat === c.id ? 'on' : ''} style={{ '--c': c.color }} onClick={() => setCat(c.id)}>
             <span>{c.icon}</span>{c.name}</button>))}</div>
         <div className="fgrid" key={cat}>{cur.items.map(([t, d], k) => (
           <div key={t} className="fcard pop" style={{ '--c': cur.color, animationDelay: k * 50 + 'ms' }}>
             <span className="ficon">{cur.icon}</span><h3>{t}</h3><p>{d}</p></div>))}</div>
+        </Fold>
       </section>
 
       <section id="watch" className="l-sec reveal">
         <h2>🎬 צפו ב-Tabletkeff בפעולה</h2>
         <p className="l-sub">סרטונים קצרים על עמדות הטאבלטים של רובוכיף בבתי ספר ובמרחבים ציבוריים</p>
+        <Fold peek={2000} mpeek={760} label="לעוד סרטונים">
         <div className="watch">
           <div className="yt tall"><video src="/tabletkeff/media/promo.mp4" poster="/tabletkeff/media/promo.jpg" controls playsInline preload="none" /></div>
           <YT id="C810XjFSjeQ" title="Tabletkeff – סרטון קצר" tall />
           <YT id="b-t_-cTcyo4" title="Tabletkeff – עמדות טאבלטים" />
         </div>
+        </Fold>
       </section>
 
       <section id="gallery" className="l-sec alt reveal">
         <h2>📸 מבט מבפנים</h2>
         <p className="l-sub">צילומי מסך מהמערכת – כך זה נראה אצל המורה, המנהל והתלמידים</p>
+        <Fold peek={420} mpeek={760} label="לכל התמונות מהמערכת">
         <div className="gal">{SHOTS.map(([f, t, d, pos]) => (
           <button key={f} className="gal-i" onClick={() => setZoom(f)}>
             <img src={`/tabletkeff/media/${f}`} alt={t} loading="lazy" style={pos ? { objectPosition: pos } : undefined} />
@@ -330,12 +359,14 @@ export default function Landing({ loginForm }) {
           </button>))}</div>
         <div className="gal posts">{['Main', 'Safety', 'Principal'].map(n => <button key={n} className="gal-i" onClick={() => setZoom(`post-${n}.jpg`)}><img src={`/tabletkeff/media/post-${n}.jpg`} alt="פרסום Tabletkeff לבתי ספר" loading="lazy" /></button>)}</div>
         {zoom && <div className="gal-zoom" onClick={() => setZoom(null)}><img src={`/tabletkeff/media/${zoom}`} alt="" /><span>✕</span></div>}
+        </Fold>
       </section>
 
       <section id="teachers" className="l-sec alt reveal">
         <span className="badge">🏫 הכיתה המודרנית</span>
         <h2>כל תלמיד עם טאבלט. המורה שולט בכיתה מהטלפון.</h2>
         <p className="l-sub">קישור אישי לכל מורה – בלי התקנה ובלי סיסמה. משדרים תוכן לכל הכיתה, מכבים מסכים בלחיצה, מוסיפים קישורים לשיעור וקובעים מתי הטאבלטים פעילים.</p>
+        <Fold peek={620} mpeek={900} label="לכל מה שהמורה יכול לעשות">
 
         <div className="cls">
           <div className="tch-phone" aria-hidden="true">
@@ -366,11 +397,13 @@ export default function Landing({ loginForm }) {
             <div key={t} className="tch-i"><span>{i}</span><div><b>{t}</b><small>{d}</small></div></div>))}
         </div>
         <div className="row" style={{ justifyContent: 'center', marginTop: 18 }}><a className="btn pink" href={WA} target="_blank">💬 רוצים כיתה כזאת? דברו איתנו</a></div>
+        </Fold>
       </section>
 
       <section id="safety" className="l-sec safe reveal">
         <h2>בטוח לילדים. באמת.</h2>
         <p className="l-sub">שכבות הגנה שעובדות יחד – גם בלי שמישהו משגיח על המסך</p>
+        <Fold peek={320} mpeek={520} label="לכל שכבות ההגנה">
         <div className="safe-grid">
           {[['🔒', 'נעילה מלאה', 'אין יציאה מהמערכת, אין הגדרות ואין התקנות'],
             ['🧒', 'סינון תוכן', 'תוכן למבוגרים, הימורים ו-VPN חסומים בכל הטאבלט'],
@@ -380,11 +413,13 @@ export default function Landing({ loginForm }) {
             ['🧹', 'פרטיות', 'כל תלמיד מתחיל נקי – בלי היסטוריה של הקודם']].map(([i, t, d]) => (
             <div key={t} className="safe-c"><span>{i}</span><b>{t}</b><small>{d}</small></div>))}
         </div>
+        </Fold>
       </section>
 
       <section id="videos" className="l-sec alt reveal">
         <h2>🎬 ערוץ סרטונים סגור</h2>
         <p className="l-sub">כמו יוטיוב – רק עם הסרטונים שבחרתם. {st.videos ? `${st.videos.toLocaleString('en-US')} סרטונים` : ''}{st.video_groups ? ` ב-${st.video_groups} קטגוריות` : ''}</p>
+        <Fold peek={320} mpeek={480} label="איך עובד ערוץ הסרטונים">
         {vcats.length > 0 && <div className="vc-chips">{vcats.slice(0, 12).map(c => <span key={c.id}>{c.icon} {c.name}</span>)}</div>}
         <div className="vprev">{(vids.length ? vids : Array.from({ length: 8 }, () => null)).map((v, i) => (
           v ? <a key={v.yt_id} className="vp" href="/tabletkeff/videos.html" target="_blank">
@@ -393,33 +428,41 @@ export default function Landing({ loginForm }) {
             : <span key={i} className="vp sk" />))}</div>
         <div className="row" style={{ justifyContent: 'center', marginTop: 22 }}>
           <a className="btn pink" href="/tabletkeff/videos.html" target="_blank">▶ לצפייה בערוץ</a></div>
+        </Fold>
       </section>
 
       <section id="screen" className="l-sec reveal">
         <h2>ככה זה נראה בטאבלט</h2>
         <p className="l-sub">מסך בית צבעוני לילדים, עם הלוגו והצבעים של בית הספר. בחרו סגנון:</p>
+        <Fold peek={380} mpeek={560} label="עוד על מסך הטאבלט">
         <div className="seg-l">{[['solid', 'צבעוני'], ['glass', 'זכוכית'], ['white', 'לבן'], ['icon', 'אייקונים']].map(([v, t]) => (
           <button key={v} className={tstyle === v ? 'on' : ''} onClick={() => setTstyle(v)}>{t}</button>))}</div>
         <div className="screen-wrap"><TabletMock style={tstyle} />
           <ul className="screen-pts">
             <li>🕒 שעון, תאריך ומזג אוויר</li><li>👋 ברכה לפי שעות היום</li><li>🔋 מצב סוללה</li><li>📶 כפתור וויי-פיי (אפשר להסתיר)</li><li>🖼️ שומר מסך עם תמונות</li><li>🌍 עברית, ערבית או אנגלית</li>
           </ul></div>
+        </Fold>
       </section>
 
       <section id="how" className="l-sec alt reveal">
         <h2>איך זה עובד?</h2>
+        <Fold peek={300} mpeek={520} label="לכל השלבים">
         <div className="steps steps4">{STEPS.map(([i, t, d], k) => (
           <div key={k} className="step"><span>{k + 1}</span><div className="step-ic">{i}</div><h3>{t}</h3><p>{d}</p></div>))}</div>
+        </Fold>
       </section>
 
       <section id="who" className="l-sec reveal">
         <h2>למי זה מתאים?</h2>
+        <Fold peek={260} mpeek={480} label="לכל סוגי המוסדות">
         <div className="aud">{AUDIENCE.map(([i, t, d]) => (
           <div key={t} className="aud-c"><span>{i}</span><b>{t}</b><small>{d}</small></div>))}</div>
+        </Fold>
       </section>
 
       <section className="l-sec alt reveal">
         <h2>למה Tabletkeff?</h2>
+        <Fold peek={280} mpeek={520} label="לכל הסיבות">
         <div className="cmp-wrap"><table className="cmp">
           <thead><tr><th></th><th className="us">Tabletkeff</th><th>מערכת ניהול כללית</th></tr></thead>
           <tbody>{COMPARE.map(([t, a, b]) => <tr key={t}><td>{t}</td><td className="us"><Check v={a} /></td><td><Check v={b} /></td></tr>)}</tbody>
@@ -427,25 +470,29 @@ export default function Landing({ loginForm }) {
         <div className="devices">
           <b>טאבלטים נתמכים:</b><span>Samsung</span><span>Blackview</span><span>Lenovo</span><span>Teclast</span><span>כל אנדרואיד 11–15</span>
         </div>
+        </Fold>
       </section>
 
       <section className="l-sec reveal">
         <h2>מה מקבלים מאיתנו</h2>
+        <Fold peek={260} mpeek={480} label="לכל מה שמקבלים">
         <div className="fgrid three">
           {[['🛠️', 'התקנה והקמה', 'רישום הטאבלטים, הגדרת וויי-פיי ומיתוג לכל בית ספר.', '#5ab9e9'],
             ['📚', 'תכנים לימודיים', 'רשימת אתרים ואפליקציות לפי תחומי דעת וכיתות, מתעדכנת כל הזמן.', '#d85984'],
             ['🤝', 'ליווי ותמיכה', 'זמינים בוואטסאפ ובטלפון, ומטפלים מרחוק בלי להגיע לבית הספר.', '#8eb946']].map(([i, t, d, c]) => (
             <div key={t} className="fcard" style={{ '--c': c }}><span className="ficon">{i}</span><h3>{t}</h3><p>{d}</p></div>))}
         </div>
+        </Fold>
       </section>
 
       <section id="faq" className="l-sec alt reveal">
         <h2>שאלות נפוצות</h2>
-        <div className="faq">{FAQ.map(([q, a], k) => (
+        <div className="faq">{FAQ.slice(0, allFaq ? FAQ.length : 5).map(([q, a], k) => (
           <div key={k} className={`faq-i ${open === k ? 'open' : ''}`}>
             <button onClick={() => setOpen(open === k ? -1 : k)} aria-expanded={open === k}>{q}<span>{open === k ? '−' : '+'}</span></button>
             {open === k && <p>{a}</p>}
           </div>))}</div>
+        {FAQ.length > 5 && <button className={`fold-btn ${allFaq ? 'up' : ''}`} onClick={() => setAllFaq(!allFaq)}>{allFaq ? '▲ פחות שאלות' : <>לכל {FAQ.length} השאלות <span className="fold-arrow">▼</span></>}</button>}
       </section>
 
       <section id="contact" className="l-sec cta reveal">
