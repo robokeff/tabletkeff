@@ -189,11 +189,32 @@ function TabletMock({ style = 'solid' }) {
   )
 }
 
+/** YouTube shown as a picture until clicked (fast page, no tracking before play) */
+function YT({ id, title, tall }) {
+  const [on, setOn] = useState(false)
+  return <div className={`yt ${tall ? 'tall' : ''}`}>
+    {on ? <iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+      : <button onClick={() => setOn(true)} aria-label={`הפעלת הסרטון: ${title}`}>
+        <img src={`https://i.ytimg.com/vi/${id}/${tall ? 'oar2' : 'hqdefault'}.jpg`} onError={e => { e.currentTarget.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }} alt="" loading="lazy" />
+        <span className="yt-play">▶</span></button>}
+  </div>
+}
+
+const SHOTS = [
+  ['shot-teacher.jpg', 'דף השליטה של המורה', 'כיבוי והדלקת מסכים, נעילה והודעה לכל הכיתה – מהטלפון', '50% 42%'],
+  ['shot-lesson.jpg', 'שידור תוכן לכיתה', 'בוחרים אתר או אפליקציה וכל הטאבלטים נפתחים עליו', '50% 40%'],
+  ['shot-hours.jpg', 'לו"ז עם הפסקות', 'כמה חלונות פעילות ביום ותבניות מהירות', '50% 45%'],
+  ['shot-calendar.jpg', 'לוח שנה עברי-לועזי', 'החופשות של משרד החינוך, ישר ממסך הבית של הטאבלט'],
+  ['shot-groups.jpg', 'פאנל הניהול', 'כל בית ספר בכרטיס: פרופיל, לו"ז, וויי-פיי ומכשירים'],
+  ['shot-devices.jpg', 'כל הטאבלטים במבט אחד', 'מצב, סוללה וחיבור אחרון של כל טאבלט'],
+]
+
 export default function Landing({ loginForm }) {
   const [showLogin, setShowLogin] = useState(false)
   const [page, setPage] = useState(null)
   const [cat, setCat] = useState('kiosk')
   const [menu, setMenu] = useState(false)
+  const [zoom, setZoom] = useState(null)
   const [open, setOpen] = useState(0)
   const [tstyle, setTstyle] = useState('solid')
   const [f, setF] = useState({ name: '', org: '', count: '', note: '' })
@@ -234,7 +255,7 @@ export default function Landing({ loginForm }) {
     return () => io.disconnect()
   }, [])
 
-  const nav = [['#features', 'יכולות'], ['#teachers', 'הכיתה המודרנית'], ['#safety', 'בטיחות'], ['#videos', 'סרטונים'], ['#screen', 'מסך הטאבלט'], ['#how', 'איך זה עובד'], ['#who', 'למי זה מתאים'], ['#faq', 'שאלות'], ['#contact', 'צרו קשר']]
+  const nav = [['#features', 'יכולות'], ['#watch', 'צפו'], ['#gallery', 'תמונות'], ['#teachers', 'הכיתה המודרנית'], ['#safety', 'בטיחות'], ['#videos', 'סרטונים'], ['#screen', 'מסך הטאבלט'], ['#how', 'איך זה עובד'], ['#who', 'למי זה מתאים'], ['#faq', 'שאלות'], ['#contact', 'צרו קשר']]
   const send = e => {
     e.preventDefault()
     const t = `היי, אשמח לשמוע על Tabletkeff\nשם: ${f.name}\nמוסד: ${f.org}\nמספר טאבלטים: ${f.count}${f.note ? `\nהערה: ${f.note}` : ''}`
@@ -287,6 +308,28 @@ export default function Landing({ loginForm }) {
         <div className="fgrid" key={cat}>{cur.items.map(([t, d], k) => (
           <div key={t} className="fcard pop" style={{ '--c': cur.color, animationDelay: k * 50 + 'ms' }}>
             <span className="ficon">{cur.icon}</span><h3>{t}</h3><p>{d}</p></div>))}</div>
+      </section>
+
+      <section id="watch" className="l-sec reveal">
+        <h2>🎬 צפו ב-Tabletkeff בפעולה</h2>
+        <p className="l-sub">סרטונים קצרים על עמדות הטאבלטים של רובוכיף בבתי ספר ובמרחבים ציבוריים</p>
+        <div className="watch">
+          <div className="yt tall"><video src="/tabletkeff/media/promo.mp4" poster="/tabletkeff/media/promo.jpg" controls playsInline preload="none" /></div>
+          <YT id="C810XjFSjeQ" title="Tabletkeff – סרטון קצר" tall />
+          <YT id="b-t_-cTcyo4" title="Tabletkeff – עמדות טאבלטים" />
+        </div>
+      </section>
+
+      <section id="gallery" className="l-sec alt reveal">
+        <h2>📸 מבט מבפנים</h2>
+        <p className="l-sub">צילומי מסך מהמערכת – כך זה נראה אצל המורה, המנהל והתלמידים</p>
+        <div className="gal">{SHOTS.map(([f, t, d, pos]) => (
+          <button key={f} className="gal-i" onClick={() => setZoom(f)}>
+            <img src={`/tabletkeff/media/${f}`} alt={t} loading="lazy" style={pos ? { objectPosition: pos } : undefined} />
+            <span><b>{t}</b><small>{d}</small></span>
+          </button>))}</div>
+        <div className="gal posts">{['Main', 'Safety', 'Principal'].map(n => <button key={n} className="gal-i" onClick={() => setZoom(`post-${n}.jpg`)}><img src={`/tabletkeff/media/post-${n}.jpg`} alt="פרסום Tabletkeff לבתי ספר" loading="lazy" /></button>)}</div>
+        {zoom && <div className="gal-zoom" onClick={() => setZoom(null)}><img src={`/tabletkeff/media/${zoom}`} alt="" /><span>✕</span></div>}
       </section>
 
       <section id="teachers" className="l-sec alt reveal">
