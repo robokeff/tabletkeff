@@ -66,7 +66,7 @@ export function ScheduleEditor({ value, onChange, closedText = 'סגור כל ה
 /** Admin: the school's teachers – name + 4-digit code for the quick teacher login */
 function TeachersList({ g, toast }) {
   const [list, setList] = useState(null)
-  const [n, setN] = useState({ name: '', pin: '', phone: '' })
+  const [n, setN] = useState({ name: '', pin: '', phone: '', role: 'teacher' })
   const [wa, setWa] = useState(false)
   useEffect(() => { waReady().then(setWa) }, [])
   const sendWa = async t => {
@@ -81,18 +81,21 @@ function TeachersList({ g, toast }) {
   async function add() {
     if (!n.name.trim()) return toast('צריך שם מורה')
     const pin = /^\d{4}$/.test(n.pin) ? n.pin : rnd()
-    const { error } = await sb.from('teachers').insert({ group_id: g.id, name: n.name.trim(), pin, phone: n.phone.trim() || null })
+    const { error } = await sb.from('teachers').insert({ group_id: g.id, name: n.name.trim(), pin, phone: n.phone.trim() || null, role: n.role })
     if (error) return toast(error.message.includes('duplicate') ? 'כבר יש מורה בשם הזה' : error.message)
-    setN({ name: '', pin: '', phone: '' }); load(); toast(`נוסף: ${n.name.trim()} · קוד ${pin}`)
+    setN({ name: '', pin: '', phone: '', role: 'teacher' }); load(); toast(`נוסף: ${n.name.trim()} · קוד ${pin}`)
   }
   const login = `${location.origin}/tabletkeff/#/teacher`
   const share = t => `https://wa.me/?text=${encodeURIComponent(`שלום ${t.name} 👋\nכניסה לשליטה בטאבלטים של ${g.name}:\n${login}\nבית ספר: ${g.name}\nשם: ${t.name}\nקוד: ${t.pin}`)}`
   return <div id="teachers-box" style={{ marginTop: 10, scrollMarginTop: 20 }}>
     <b>👩‍🏫 מורים – כניסה מהירה</b>
+    <p className="muted" style={{ margin: '2px 0 4px', fontSize: 13 }}><b>⭐ רכז/ת טאבלטים</b> – שליטה מלאה בבית הספר (שעות פעילות, קישורים, נעילה, שיעור, מסכים) ומקבל/ת בוואטסאפ סיכום בוקר והתראות על טאבלט מנותק או סוללה חלשה. <b>👩‍🏫 מורה</b> – רק שליטה במכשירים בזמן השיעור (החשכה, הודעה, פתיחת אתר, מסכים).</p>
     <p className="muted" style={{ margin: '2px 0 8px', fontSize: 13 }}>כל מורה נכנס ב-<span dir="ltr">{login}</span>: בוחר בית ספר, כותב שם וקוד של 4 ספרות.</p>
     {list?.length > 0 && <div className="tlinks" style={{ marginTop: 0 }}>{list.map(t => (
       <div key={t.id} className="tlink" style={{ gridTemplateColumns: '1fr auto' }}>
-        <b>{t.active ? '' : '⏸ '}{t.name} · <span dir="ltr">{t.pin}</span></b>
+        <b>{t.active ? '' : '⏸ '}{t.name} · <span dir="ltr">{t.pin}</span>{' '}
+          <select className="trole" value={t.role || 'teacher'} title="תפקיד" onChange={async e => { await sb.from('teachers').update({ role: e.target.value }).eq('id', t.id); load() }}>
+            <option value="teacher">👩‍🏫 מורה</option><option value="coordinator">⭐ רכז/ת טאבלטים</option></select></b>
         <span>{t.phone && <span dir="ltr">{t.phone} · </span>}{t.last_login ? 'כניסה אחרונה ' + new Date(t.last_login).toLocaleDateString('he-IL') : 'עוד לא נכנס'}</span>
         <div className="row" style={{ gap: 4, gridRow: '1 / 3', gridColumn: 2 }}>
           {wa && <button className="small share" title={t.phone ? `שליחה אוטומטית ל-${t.phone}` : 'שליחה אוטומטית בוואטסאפ (יבקש טלפון)'} onClick={() => sendWa(t)}>💬</button>}
@@ -105,6 +108,7 @@ function TeachersList({ g, toast }) {
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
       <input placeholder="שם המורה" value={n.name} onChange={e => setN({ ...n, name: e.target.value })} style={{ flex: 1, minWidth: 140 }} onKeyDown={e => e.key === 'Enter' && add()} />
       <input inputMode="numeric" maxLength={4} placeholder="קוד (אוטומטי)" value={n.pin} onChange={e => setN({ ...n, pin: e.target.value.replace(/\D/g, '') })} style={{ width: 120 }} />
+      <select value={n.role} onChange={e => setN({ ...n, role: e.target.value })}><option value="teacher">👩‍🏫 מורה</option><option value="coordinator">⭐ רכז/ת טאבלטים</option></select>
       <input dir="ltr" inputMode="tel" placeholder="טלפון (לא חובה)" value={n.phone} onChange={e => setN({ ...n, phone: e.target.value })} style={{ width: 140 }} />
       <button className="green small" onClick={add}>+ מורה</button>
     </div>
@@ -288,7 +292,7 @@ export function TeacherPage({ token: rawToken, start }) {
   const items = [...(d.extra_links || []).map(l => ({ t: l.title, v: l.url, k: '⭐' })), ...(d.content?.links || []).map(l => ({ t: l.title, v: l.url, k: '🔗' })), ...(d.content?.apps || []).map(a => ({ t: a.title, v: a.package, k: '📱' }))]
   return (
     <div className="tpage">
-      <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div style={{ flex: 1 }}><h1>{d.group}</h1><span className="muted">{d.teacher ? `שלום ${d.teacher} · ` : ''}{d.devices} טאבלטים · {d.online} מחוברים עכשיו</span></div>
+      <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div style={{ flex: 1 }}><h1>{d.group}</h1><span className="muted">{d.teacher ? `שלום ${d.teacher}${d.role === 'coordinator' ? ' ⭐ רכז/ת' : ''} · ` : ''}{d.devices} טאבלטים · {d.online} מחוברים עכשיו</span></div>
         {rawToken.startsWith('S.') && <button className="ghost small" onClick={async () => { await sb.rpc('teacher_logout', { p_token: rawToken }); try { localStorage.removeItem('tk_t_session') } catch {}; location.hash = '#/teacher' }}>יציאה</button>}</div>
       <div className={`tstate ${d.paused ? 'off' : d.lesson ? 'on' : d.forced_open ? 'on' : ''}`}>
         {d.lesson ? `🎯 משדר: ${lessonName(d.lesson.target)} · עד ${hhmm(d.lesson.until)}` : d.paused ? `⏸️ הכיתה כבויה${d.paused_until ? ` עד ${hhmm(d.paused_until)}` : ' עד שתפעילו'}` : d.forced_open ? '▶️ פתוח עכשיו (בלי קשר לשעות)' : '🕒 לפי לוח הזמנים'}</div>

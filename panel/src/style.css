@@ -913,3 +913,4 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .tlogin input { font-size: 17px; }
 .wa-state{padding:8px 10px;border-radius:10px;background:#f1f5f9;margin:8px 0;font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .wa-state.ok{background:#dcfce7}.wa-state.bad{background:#fee2e2}
+.trole{font-size:12px;padding:1px 4px;margin-inline-start:4px;width:auto}
