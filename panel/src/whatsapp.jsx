@@ -86,6 +86,7 @@ export function WhatsAppBox({ toast }) {
         <div className="field"><label>עד</label><input type="time" value={f.quiet_to} onChange={e => setF({ ...f, quiet_to: e.target.value })} /></div>
       </div>
     </details>
+    <Holidays toast={toast} />
     <b style={{ fontSize: 14 }}>התראות אוטומטיות אליי (נבדק כל 5 דקות, מאוגד להודעה אחת)</b>
     {ALERTS.map(([k, t]) => <label key={k} className="row" style={{ gap: 6, fontSize: 14 }}>
       <input type="checkbox" checked={f.alerts?.[k] !== false} onChange={e => setF({ ...f, alerts: { ...f.alerts, [k]: e.target.checked } })} /> {t}</label>)}
@@ -99,6 +100,35 @@ export function WhatsAppBox({ toast }) {
       {log.map(m => <div key={m.id} style={{ fontSize: 13 }}>{st[m.status] || m.status} <span dir="ltr">{m.to_phone}</span> · {kinds[m.kind] || m.kind} · {new Date(m.created_at).toLocaleString('he-IL')}{m.error ? ' · ' + m.error.slice(0, 80) : ''}</div>)}
     </details>}
   </div>
+}
+
+/** Ministry of Education vacations – no school messages on these days. */
+function Holidays({ toast }) {
+  const [list, setList] = useState([])
+  const [n, setN] = useState({ name: '', day_from: '', day_to: '' })
+  const load = () => sb.from('school_holidays').select('*').order('day_from').then(({ data }) => setList(data || []))
+  useEffect(() => { load() }, [])
+  const today = new Date().toISOString().slice(0, 10)
+  const fmt = d => new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })
+  async function add() {
+    if (!n.name || !n.day_from) return toast('שם ותאריך התחלה')
+    const { error } = await sb.from('school_holidays').insert({ ...n, day_to: n.day_to || n.day_from })
+    if (error) return toast(error.message)
+    setN({ name: '', day_from: '', day_to: '' }); load()
+  }
+  return <details style={{ margin: '8px 0' }}><summary style={{ cursor: 'pointer' }}><b>🏖️ חופשות – לא נשלחות הודעות לבתי הספר</b>
+    <span className="muted"> · {list.find(h => h.day_from <= today && h.day_to >= today) ? 'היום חופשה' : list.filter(h => h.day_to >= today).length + ' חופשות קרובות'}</span></summary>
+    <p className="muted" style={{ fontSize: 13 }}>בימים האלה, וגם בשישי-שבת, לא יוצאים סיכומי בוקר והתראות לרכזים, וגם לא התראות "לא מחובר" אליך. התראות על חוזים וקריסות אליך ממשיכות.</p>
+    {list.filter(h => h.day_to >= today).map(h => <div key={h.id} className="row" style={{ gap: 6, fontSize: 14 }}>
+      <span style={{ flex: 1 }}>{h.day_from <= today ? '🟢 ' : ''}{h.name} · {fmt(h.day_from)}{h.day_to !== h.day_from ? ' – ' + fmt(h.day_to) : ''}</span>
+      <button className="ghost small" onClick={async () => { await sb.from('school_holidays').delete().eq('id', h.id); load() }}>🗑</button></div>)}
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+      <input placeholder="שם (למשל: יום בחירות)" value={n.name} onChange={e => setN({ ...n, name: e.target.value })} style={{ flex: 1, minWidth: 140 }} />
+      <input type="date" value={n.day_from} onChange={e => setN({ ...n, day_from: e.target.value })} />
+      <input type="date" value={n.day_to} onChange={e => setN({ ...n, day_to: e.target.value })} title="עד (לא חובה)" />
+      <button className="small" onClick={add}>+ חופשה</button>
+    </div>
+  </details>
 }
 
 /** Is Green API configured and on? Cached for the page's lifetime. */

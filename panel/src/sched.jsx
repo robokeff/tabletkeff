@@ -66,23 +66,28 @@ export function ScheduleEditor({ value, onChange, closedText = 'סגור כל ה
 /** Admin: the school's teachers – name + 4-digit code for the quick teacher login */
 const WA_NOTIFY = [
   ['morning', '☀️ סיכום בוקר', 'בימי לימודים ב-07:45: כמה טאבלטים מחוברים ואילו להטעין'],
-  ['offline', '📴 טאבלט מנותק', 'פעם ביום לכל טאבלט, בשעות הלימודים'],
+  ['offline', '📴 טאבלט לא מחובר לוויי-פיי', 'בימי לימודים 08:00–15:30, פעם ביום לכל טאבלט'],
   ['battery', '🪫 סוללה חלשה', 'פעם ביום לכל טאבלט, בשעות הלימודים'],
 ]
 /** What the school's coordinators receive on WhatsApp – everything is off until chosen. */
 function WaNotify({ g, toast, hasCoord }) {
-  const [n, setN] = useState({ morning: false, offline: false, battery: false, ...(g.wa_notify || {}) })
+  const [n, setN] = useState({ morning: false, offline: true, battery: false, offline_min: 45, ...(g.wa_notify || {}) })
   async function set(k, v) {
     const next = { ...n, [k]: v }; setN(next)
     const { error } = await sb.from('groups').update({ wa_notify: next }).eq('id', g.id)
     if (error) toast(error.message)
   }
-  const any = Object.values(n).some(Boolean)
+  const any = n.morning || n.offline || n.battery
   return <div className="wanotify">
     <b>💬 הודעות וואטסאפ אוטומטיות לרכזי הטאבלטים של {g.name}</b>
     <div className="muted" style={{ fontSize: 13 }}>{any ? 'נשלח רק מה שמסומן.' : 'כרגע לא נשלח להם כלום אוטומטית.'} למורים רגילים לא נשלחות הודעות אוטומטיות – רק פרטי כניסה כשלוחצים 💬.{!hasCoord && ' (אין עדיין רכז/ת עם טלפון בקבוצה)'}</div>
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>{WA_NOTIFY.map(([k, l, d]) =>
       <label key={k} title={d} className={`wcheck ${n[k] ? 'on' : ''}`}><input type="checkbox" checked={!!n[k]} onChange={e => set(k, e.target.checked)} />{l}</label>)}</div>
+    {n.offline && <div className="row" style={{ gap: 6, marginTop: 6, fontSize: 14 }}>להתריע אחרי
+      <select value={n.offline_min} onChange={e => set('offline_min', +e.target.value)} style={{ width: 'auto' }}>
+        {[15, 30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m < 60 ? m + ' דקות' : m === 60 ? 'שעה' : m === 90 ? 'שעה וחצי' : 'שעתיים'}</option>)}</select>
+      בלי חיבור</div>}
+    <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>🏖️ בשישי-שבת ובחופשות משרד החינוך לא נשלחות הודעות (רשימת החופשות בהגדרות → וואטסאפ).</div>
   </div>
 }
 
