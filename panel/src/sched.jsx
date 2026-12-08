@@ -64,6 +64,28 @@ export function ScheduleEditor({ value, onChange, closedText = 'סגור כל ה
 }
 
 /** Admin: the school's teachers – name + 4-digit code for the quick teacher login */
+const WA_NOTIFY = [
+  ['morning', '☀️ סיכום בוקר', 'בימי לימודים ב-07:45: כמה טאבלטים מחוברים ואילו להטעין'],
+  ['offline', '📴 טאבלט מנותק', 'פעם ביום לכל טאבלט, בשעות הלימודים'],
+  ['battery', '🪫 סוללה חלשה', 'פעם ביום לכל טאבלט, בשעות הלימודים'],
+]
+/** What the school's coordinators receive on WhatsApp – everything is off until chosen. */
+function WaNotify({ g, toast, hasCoord }) {
+  const [n, setN] = useState({ morning: false, offline: false, battery: false, ...(g.wa_notify || {}) })
+  async function set(k, v) {
+    const next = { ...n, [k]: v }; setN(next)
+    const { error } = await sb.from('groups').update({ wa_notify: next }).eq('id', g.id)
+    if (error) toast(error.message)
+  }
+  const any = Object.values(n).some(Boolean)
+  return <div className="wanotify">
+    <b>💬 הודעות וואטסאפ אוטומטיות לרכזי הטאבלטים של {g.name}</b>
+    <div className="muted" style={{ fontSize: 13 }}>{any ? 'נשלח רק מה שמסומן.' : 'כרגע לא נשלח להם כלום אוטומטית.'} למורים רגילים לא נשלחות הודעות אוטומטיות – רק פרטי כניסה כשלוחצים 💬.{!hasCoord && ' (אין עדיין רכז/ת עם טלפון בקבוצה)'}</div>
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>{WA_NOTIFY.map(([k, l, d]) =>
+      <label key={k} title={d} className={`wcheck ${n[k] ? 'on' : ''}`}><input type="checkbox" checked={!!n[k]} onChange={e => set(k, e.target.checked)} />{l}</label>)}</div>
+  </div>
+}
+
 function TeachersList({ g, toast }) {
   const [list, setList] = useState(null)
   const [n, setN] = useState({ name: '', pin: '', phone: '', role: 'teacher' })
@@ -91,6 +113,7 @@ function TeachersList({ g, toast }) {
     <b>👩‍🏫 מורים – כניסה מהירה</b>
     <p className="muted" style={{ margin: '2px 0 4px', fontSize: 13 }}><b>⭐ רכז/ת טאבלטים</b> – שליטה מלאה בבית הספר (שעות פעילות, קישורים, נעילה, שיעור, מסכים) ומקבל/ת בוואטסאפ סיכום בוקר והתראות על טאבלט מנותק או סוללה חלשה. <b>👩‍🏫 מורה</b> – רק שליטה במכשירים בזמן השיעור (החשכה, הודעה, פתיחת אתר, מסכים).</p>
     <p className="muted" style={{ margin: '2px 0 8px', fontSize: 13 }}>כל מורה נכנס ב-<span dir="ltr">{login}</span>: בוחר בית ספר, כותב שם וקוד של 4 ספרות.</p>
+    {wa && <WaNotify g={g} toast={toast} hasCoord={list?.some(t => t.role === 'coordinator' && t.phone)} />}
     {list?.length > 0 && <div className="tlinks" style={{ marginTop: 0 }}>{list.map(t => (
       <div key={t.id} className="tlink" style={{ gridTemplateColumns: '1fr auto' }}>
         <b>{t.active ? '' : '⏸ '}{t.name} · <span dir="ltr">{t.pin}</span>{' '}
