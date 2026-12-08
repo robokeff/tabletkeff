@@ -553,6 +553,8 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
             <div className="gfield"><label>נעילה, שעות, שיעור וקישור למורים</label>
               <button className={g.exit_code || g.schedule?.enabled || locked ? 'yellow small' : 'ghost small'} onClick={() => setLockFor(g)}>
                 {lesson ? '🎯 שיעור פעיל' : <>⏰ {locked ? 'נעול' : g.schedule?.enabled ? 'שעות פעילות' : 'הגדרה'}</>}{g.exit_code ? ' · 🔑 קוד' : ''}</button></div>
+            <div className="gfield"><label>מורים (כניסה עם שם וקוד)</label>
+              <button className="small" onClick={() => { setLockFor(g); setTimeout(() => document.getElementById('teachers-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350) }}>👩‍🏫 ניהול מורים</button></div>
             <div className="gfield"><label>וויי-פיי של בית הספר</label>
               <button className={g.wifi_networks?.length ? 'green small' : 'ghost small'} onClick={() => setWifiFor(g)}>📶 {g.wifi_networks?.length ? g.wifi_networks.map(n => n.ssid).join(', ') : 'הגדרה'}</button></div>
             <div className="gfield"><label>אזור בית הספר</label><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

@@ -87,7 +87,7 @@ function TeachersList({ g, toast }) {
   }
   const login = `${location.origin}/tabletkeff/#/teacher`
   const share = t => `https://wa.me/?text=${encodeURIComponent(`שלום ${t.name} 👋\nכניסה לשליטה בטאבלטים של ${g.name}:\n${login}\nבית ספר: ${g.name}\nשם: ${t.name}\nקוד: ${t.pin}`)}`
-  return <div style={{ marginTop: 10 }}>
+  return <div id="teachers-box" style={{ marginTop: 10, scrollMarginTop: 20 }}>
     <b>👩‍🏫 מורים – כניסה מהירה</b>
     <p className="muted" style={{ margin: '2px 0 8px', fontSize: 13 }}>כל מורה נכנס ב-<span dir="ltr">{login}</span>: בוחר בית ספר, כותב שם וקוד של 4 ספרות.</p>
     {list?.length > 0 && <div className="tlinks" style={{ marginTop: 0 }}>{list.map(t => (
