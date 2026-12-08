@@ -32,6 +32,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        Crash.install(this)
         if (Policy.isOwner(this)) runCatching { Policy.applyBaseline(this) }
         Sync.start(this)
         Kiosk.start(this)
@@ -204,3 +205,31 @@ fun log(msg: String, e: Throwable? = null) {
 }
 
 val isAtLeast33 get() = Build.VERSION.SDK_INT >= 33
+
+
+/**
+ * Crash reports: an unexpected error is saved on the tablet (the app restarts by itself as the home screen)
+ * and sent to the panel on the next sync, so problems show up before a school calls.
+ */
+object Crash {
+    private const val KEY = "tk_crashes"
+    fun install(ctx: Context) {
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching {
+                val sp = ctx.getSharedPreferences(KEY, Context.MODE_PRIVATE)
+                val arr = org.json.JSONArray(sp.getString("list", "[]"))
+                val sw = java.io.StringWriter(); e.printStackTrace(java.io.PrintWriter(sw))
+                arr.put(org.json.JSONObject().put("at", System.currentTimeMillis()).put("thread", t.name)
+                    .put("message", (e.javaClass.simpleName + ": " + (e.message ?: "")).take(300)).put("stack", sw.toString().take(4000))
+                    .put("version", BuildConfig.VERSION_NAME))
+                while (arr.length() > 10) arr.remove(0)
+                sp.edit().putString("list", arr.toString()).commit()
+            }
+            prev?.uncaughtException(t, e)
+        }
+    }
+    /** pending reports, removed once the server has them */
+    fun pending(ctx: Context): org.json.JSONArray = runCatching { org.json.JSONArray(ctx.getSharedPreferences(KEY, Context.MODE_PRIVATE).getString("list", "[]")) }.getOrDefault(org.json.JSONArray())
+    fun sent(ctx: Context) { ctx.getSharedPreferences(KEY, Context.MODE_PRIVATE).edit().putString("list", "[]").apply() }
+}

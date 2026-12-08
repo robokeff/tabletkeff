@@ -86,6 +86,10 @@ object Sync {
                 .put("p_secret", Prefs.deviceSecret)
                 .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails).put("wifi_learned", learned).put("profile_hash", knownHash())))))
             if (fails > 0) Prefs.exitFails = (Prefs.exitFails - fails).coerceAtLeast(0)
+            // crash reports saved since the last sync
+            Crash.pending(ctx).takeIf { it.length() > 0 }?.let { c ->
+                runCatching { Api.rpc("device_crash", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret).put("p_reports", c)); Crash.sent(ctx) }
+            }
             // quick commands (screen on/off, message, ring) right away – before the slower uploads and policies
             val quick = setOf("message", "buzz", "lock", "wake", "blackout")
             resp.optJSONArray("commands")?.let { c -> for (i in 0 until c.length()) c.optJSONObject(i)?.takeIf { it.optString("type") in quick }?.let { runCommand(ctx, it) } }
