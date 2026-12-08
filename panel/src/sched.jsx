@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { sb } from './supabase.js'
+import { waReady } from './whatsapp.jsx'
 
 export const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const SUN_THU = [0, 1, 2, 3, 4]
@@ -65,16 +66,24 @@ export function ScheduleEditor({ value, onChange, closedText = 'סגור כל ה
 /** Admin: the school's teachers – name + 4-digit code for the quick teacher login */
 function TeachersList({ g, toast }) {
   const [list, setList] = useState(null)
-  const [n, setN] = useState({ name: '', pin: '' })
+  const [n, setN] = useState({ name: '', pin: '', phone: '' })
+  const [wa, setWa] = useState(false)
+  useEffect(() => { waReady().then(setWa) }, [])
+  const sendWa = async t => {
+    let phone = t.phone
+    if (!phone) { phone = (prompt(`טלפון של ${t.name}:`) || '').trim(); if (!phone) return; await sb.from('teachers').update({ phone }).eq('id', t.id); load() }
+    const { error } = await sb.rpc('wa_send_teacher', { p_teacher: t.id })
+    toast(error ? error.message : `📨 פרטי הכניסה נכנסו לתור השליחה ל${t.name}`)
+  }
   const load = () => sb.from('teachers').select('*').eq('group_id', g.id).order('name').then(({ data }) => setList(data || []))
   useEffect(() => { load() }, [g.id])
   const rnd = () => String(Math.floor(1000 + Math.random() * 9000))
   async function add() {
     if (!n.name.trim()) return toast('צריך שם מורה')
     const pin = /^\d{4}$/.test(n.pin) ? n.pin : rnd()
-    const { error } = await sb.from('teachers').insert({ group_id: g.id, name: n.name.trim(), pin })
+    const { error } = await sb.from('teachers').insert({ group_id: g.id, name: n.name.trim(), pin, phone: n.phone.trim() || null })
     if (error) return toast(error.message.includes('duplicate') ? 'כבר יש מורה בשם הזה' : error.message)
-    setN({ name: '', pin: '' }); load(); toast(`נוסף: ${n.name.trim()} · קוד ${pin}`)
+    setN({ name: '', pin: '', phone: '' }); load(); toast(`נוסף: ${n.name.trim()} · קוד ${pin}`)
   }
   const login = `${location.origin}/tabletkeff/#/teacher`
   const share = t => `https://wa.me/?text=${encodeURIComponent(`שלום ${t.name} 👋\nכניסה לשליטה בטאבלטים של ${g.name}:\n${login}\nבית ספר: ${g.name}\nשם: ${t.name}\nקוד: ${t.pin}`)}`
@@ -84,9 +93,10 @@ function TeachersList({ g, toast }) {
     {list?.length > 0 && <div className="tlinks" style={{ marginTop: 0 }}>{list.map(t => (
       <div key={t.id} className="tlink" style={{ gridTemplateColumns: '1fr auto' }}>
         <b>{t.active ? '' : '⏸ '}{t.name} · <span dir="ltr">{t.pin}</span></b>
-        <span>{t.last_login ? 'כניסה אחרונה ' + new Date(t.last_login).toLocaleDateString('he-IL') : 'עוד לא נכנס'}</span>
+        <span>{t.phone && <span dir="ltr">{t.phone} · </span>}{t.last_login ? 'כניסה אחרונה ' + new Date(t.last_login).toLocaleDateString('he-IL') : 'עוד לא נכנס'}</span>
         <div className="row" style={{ gap: 4, gridRow: '1 / 3', gridColumn: 2 }}>
-          <a className="btn small share" href={share(t)} target="_blank" rel="noopener" title="שליחת פרטי הכניסה בוואטסאפ">📤</a>
+          {wa && <button className="small share" title={t.phone ? `שליחה אוטומטית ל-${t.phone}` : 'שליחה אוטומטית בוואטסאפ (יבקש טלפון)'} onClick={() => sendWa(t)}>💬</button>}
+          <a className="btn small share" href={share(t)} target="_blank" rel="noopener" title="שיתוף ידני בוואטסאפ">📤</a>
           <button className="ghost small" title={t.active ? 'השהיה' : 'הפעלה'} onClick={async () => { await sb.from('teachers').update({ active: !t.active }).eq('id', t.id); load() }}>{t.active ? '⏸' : '▶'}</button>
           <button className="ghost small" title="קוד חדש" onClick={async () => { const pin = rnd(); await sb.from('teachers').update({ pin }).eq('id', t.id); await sb.from('teacher_sessions').delete().eq('teacher_id', t.id); load(); toast('קוד חדש: ' + pin) }}>🔄</button>
           <button className="ghost small" title="מחיקה" onClick={async () => { if (!confirm(`למחוק את ${t.name}?`)) return; await sb.from('teachers').delete().eq('id', t.id); load() }}>🗑</button>
@@ -95,6 +105,7 @@ function TeachersList({ g, toast }) {
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
       <input placeholder="שם המורה" value={n.name} onChange={e => setN({ ...n, name: e.target.value })} style={{ flex: 1, minWidth: 140 }} onKeyDown={e => e.key === 'Enter' && add()} />
       <input inputMode="numeric" maxLength={4} placeholder="קוד (אוטומטי)" value={n.pin} onChange={e => setN({ ...n, pin: e.target.value.replace(/\D/g, '') })} style={{ width: 120 }} />
+      <input dir="ltr" inputMode="tel" placeholder="טלפון (לא חובה)" value={n.phone} onChange={e => setN({ ...n, phone: e.target.value })} style={{ width: 140 }} />
       <button className="green small" onClick={add}>+ מורה</button>
     </div>
   </div>

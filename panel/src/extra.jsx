@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import { sb, SUPABASE_URL } from './supabase.js'
 import { shortUrl, normUrl, linkKey } from './profiles.jsx'
 import { ManagersBox, contractAlerts } from './business.jsx'
+import { WhatsAppBox } from './whatsapp.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -470,6 +471,7 @@ export function SettingsTab({ settings, load, toast, groups = [] }) {
           </div>
         </div>
       </div>
+      <WhatsAppBox toast={toast} />
       <ManagersBox groups={groups} toast={toast} />
     </>
   )
