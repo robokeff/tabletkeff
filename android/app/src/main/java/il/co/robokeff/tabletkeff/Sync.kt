@@ -81,10 +81,10 @@ object Sync {
             }
             val fails = Prefs.exitFails
             val learned = Prefs.wifiPending
-            val resp = JSONObject(Api.rpc("device_sync", JSONObject()
+            val resp = withProfile(JSONObject(Api.rpc("device_sync", JSONObject()
                 .put("p_device_id", Prefs.deviceId)
                 .put("p_secret", Prefs.deviceSecret)
-                .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails).put("wifi_learned", learned))))
+                .put("p_info", Telemetry.collect(ctx).put("exit_fails_new", fails).put("wifi_learned", learned).put("profile_hash", knownHash())))))
             if (fails > 0) Prefs.exitFails = (Prefs.exitFails - fails).coerceAtLeast(0)
             // quick commands (screen on/off, message, ring) right away – before the slower uploads and policies
             val quick = setOf("message", "buzz", "lock", "wake", "blackout")
@@ -329,11 +329,18 @@ object Sync {
     }
 
     /** Admin menu "update version": check the server now and install a newer Tabletkeff if there is one. */
+    /** Delta sync: the server leaves the (large) profile out when we already have this version. */
+    private fun knownHash(): String = Prefs.lastSync?.takeIf { it.optJSONObject("profile") != null }?.optString("profile_hash").orEmpty()
+    private fun withProfile(resp: JSONObject): JSONObject {
+        if (resp.optBoolean("profile_same")) Prefs.lastSync?.optJSONObject("profile")?.let { resp.put("profile", it) }
+        return resp
+    }
+
     fun updateNow(ctx: Context, done: (String) -> Unit) {
         exec.execute {
             val msg = runCatching {
-                val r = JSONObject(Api.rpc("device_sync", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret)
-                    .put("p_info", Telemetry.collect(ctx))))
+                val r = withProfile(JSONObject(Api.rpc("device_sync", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret)
+                    .put("p_info", Telemetry.collect(ctx).put("profile_hash", knownHash())))))
                 Prefs.lastSync = r
                 val a = r.optJSONObject("agent")
                 val v = a?.optInt("version_code", 0) ?: 0

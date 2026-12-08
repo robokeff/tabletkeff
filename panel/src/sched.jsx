@@ -95,6 +95,12 @@ export function TeacherLinkBox({ g, toast }) {
         {perms.links && row(url + '/links', 'הוספת קישורים בלבד', 'קישור להוספת קישורים לטאבלטים של הכיתה')}
         <div className="wchecks" style={{ margin: '6px 0' }}>{PERMS.map(([k, l]) =>
           <label key={k} className={`wcheck ${perms[k] ? 'on' : ''}`}><input type="checkbox" checked={!!perms[k]} onChange={e => setPerm(k, e.target.checked)} />{l}</label>)}</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>
+          <span className="muted" style={{ minWidth: 120 }}>🔢 קוד למורים (רשות)</span>
+          <input inputMode="numeric" maxLength={6} placeholder="4–6 ספרות" defaultValue={g.teacher_pin || ''} style={{ width: 110 }}
+            onBlur={async e => { const v = e.target.value.replace(/\D/g, ''); if (v && v.length < 4) return toast('קוד של 4 ספרות לפחות'); const { error } = await sb.from('groups').update({ teacher_pin: v || null, teacher_pin_fails: 0, teacher_pin_lock: null }).eq('id', g.id); toast(error ? error.message : v ? 'נקבע קוד למורים' : 'הקוד הוסר') }} />
+          <span className="muted" style={{ fontSize: 12 }}>עם קוד, קישור שהועבר הלאה לא יעבוד בלי הקוד. 10 טעויות נועלות ל-15 דקות.</span>
+        </div>
         <button className="ghost small" onClick={() => make(true)} title="מבטל את הקישור הקודם">🔄 קישור חדש (מבטל את הישן)</button>
       </>}
     </section>
@@ -110,10 +116,39 @@ export const BLACKOUT_LINES = [
   'עוד רגע ממשיכים – תודה על הסבלנות ⏳', 'שאלה לכיתה: מי יודע? 🙋',
 ]
 
-const TABS = [['control', '🎛️ שליטה', 'power'], ['lesson', '🎯 שידור', 'lesson'], ['links', '🔗 קישורים לכיתה', 'links'], ['hours', '🕒 שעות', 'schedule']]
+const TABS = [['control', '🎛️ שליטה', 'power'], ['screens', '👀 מסכים', 'power'], ['lesson', '🎯 שידור', 'lesson'], ['links', '🔗 קישורים לכיתה', 'links'], ['hours', '🕒 שעות', 'schedule']]
 
 /** Public page for teachers: #/t/<token>[/links] */
-export function TeacherPage({ token, start }) {
+/** Teacher's classroom view: thumbnails of every screen in the class, refreshed every few seconds */
+function ClassScreens({ token }) {
+  const [list, setList] = useState(null)
+  const [err, setErr] = useState('')
+  const [big, setBig] = useState(null)
+  useEffect(() => {
+    let live = true
+    const tick = () => sb.rpc('teacher_watch', { p_token: token }).then(({ data, error }) => { if (!live) return; if (error) setErr(error.message); else { setErr(''); setList(data || []) } })
+    tick(); const t = setInterval(tick, 4000)
+    return () => { live = false; clearInterval(t) }
+  }, [token])
+  if (err) return <p className="muted">{err.includes('not allowed') ? 'אין הרשאה לצפייה במסכים' : 'שגיאה: ' + err}</p>
+  if (!list) return <p className="muted">מתחבר למסכים…</p>
+  const cur = big && list.find(x => x.id === big)
+  return <>
+    <p className="muted" style={{ marginTop: 0 }}>תמונה מכל טאבלט בכיתה, מתעדכנת כל כמה שניות. לחיצה מגדילה.</p>
+    <div className="cscreens">{list.map(x => (
+      <button key={x.id} className="cscreen" onClick={() => setBig(x.id)}>
+        {x.thumb ? <img src={`data:image/jpeg;base64,${x.thumb}`} alt="" /> : <span className="cs-empty">{!x.online ? '📴 לא מחובר' : x.thumb === '' ? '🌙 מסך כבוי' : '⏳ ממתין…'}</span>}
+        <b>{x.name}</b>
+      </button>))}</div>
+    {cur && <div className="gal-zoom" onClick={() => setBig(null)}>{cur.thumb ? <img src={`data:image/jpeg;base64,${cur.thumb}`} alt="" style={{ width: 'min(96vw, 900px)', imageRendering: 'auto' }} /> : <p style={{ color: '#fff' }}>אין תמונה כרגע</p>}<span>✕ {cur.name}</span></div>}
+  </>
+}
+
+export function TeacherPage({ token: rawToken, start }) {
+  const pinKey = 'tk_pin_' + rawToken.slice(0, 8)
+  const [pin, setPin] = useState(() => { try { return localStorage.getItem(pinKey) || '' } catch { return '' } })
+  const [pinIn, setPinIn] = useState('')
+  const token = pin ? `${rawToken}:${pin}` : rawToken
   const [d, setD] = useState(undefined)
   const [sch, setSch] = useState(null)
   const [links, setLinks] = useState(null)
@@ -128,12 +163,12 @@ export function TeacherPage({ token, start }) {
   const [nl, setNl] = useState({ title: '', url: '' })
   const load = () => sb.rpc('teacher_get', { p_token: token }).then(({ data }) => {
     setD(data)
-    if (data) {
+    if (data && !data.needs_pin) {
       setSch(s => s || (data.schedule?.days ? { ...data.schedule, enabled: true } : { enabled: true, days: {} }))
       setLinks(l => l || (data.extra_links || []))
     }
   })
-  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [])
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t) }, [token])
   const say = m => { setMsg(m); setTimeout(() => setMsg(''), 3500) }
   const run = async (fn, ok) => { setBusy(true); const { error } = await fn(); setBusy(false); say(error ? 'שגיאה: ' + (error.message.includes('not allowed') ? 'אין הרשאה לפעולה הזאת' : error.message) : ok); load() }
   const state = (s, m) => run(() => sb.rpc('teacher_state', { p_token: token, p_state: s, p_minutes: m ?? null }), s === 'closed' ? 'הכיתה כבויה' : s === 'open' ? 'הכיתה פתוחה' : 'חזרה ללוח הזמנים')
@@ -141,6 +176,15 @@ export function TeacherPage({ token, start }) {
   const lesson = (t, m) => run(() => sb.rpc('teacher_lesson', { p_token: token, p_target: t, p_minutes: m }), t ? `משדר לכיתה ל-${m} דקות` : 'השידור הופסק')
   const saveLinks = l => { setLinks(l); run(() => sb.rpc('teacher_links_save', { p_token: token, p_links: l }), 'הקישורים עודכנו בטאבלטים') }
   if (d === undefined) return <div className="tpage"><p className="muted">טוען…</p></div>
+  if (d?.needs_pin) return <div className="tpage"><div className="card" style={{ textAlign: 'center' }}>
+    <img src="/tabletkeff/logo.png" alt="" style={{ height: 70 }} />
+    <h2>{d.group}</h2>
+    <p className="muted">{d.locked ? 'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.' : d.wrong ? 'הקוד שגוי – נסו שוב' : 'הקישור מוגן בקוד. הקלידו את קוד המורים:'}</p>
+    <input inputMode="numeric" autoFocus maxLength={6} value={pinIn} onChange={e => setPinIn(e.target.value.replace(/\D/g, ''))}
+      onKeyDown={e => e.key === 'Enter' && pinIn && (setPin(pinIn), (() => { try { localStorage.setItem(pinKey, pinIn) } catch {} })())}
+      style={{ fontSize: 28, textAlign: 'center', letterSpacing: 8, width: 200 }} />
+    <div><button className="green" style={{ marginTop: 12 }} disabled={pinIn.length < 4 || d.locked} onClick={() => { setPin(pinIn); try { localStorage.setItem(pinKey, pinIn) } catch {} }}>כניסה</button></div>
+  </div></div>
   if (!d) return <div className="tpage"><div className="card"><h2>הקישור לא תקין</h2><p className="muted">ייתכן שהוחלף בקישור חדש. בקשו מהאחראי קישור עדכני.</p></div></div>
   const can = k => d.perms?.[k] !== false
   const tabs = TABS.filter(x => can(x[2]))
@@ -178,6 +222,8 @@ export function TeacherPage({ token, start }) {
         </div>
         <div className="row" style={{ marginTop: 10 }}><button className="ghost small" disabled={busy} onClick={() => cmd('buzz', { seconds: 10 }, 'הטאבלטים מצלצלים')}>🔔 צלצול לאיתור טאבלטים</button></div>
       </div>}
+
+      {cur === 'screens' && <div className="card"><h3 style={{ marginTop: 0 }}>👀 מסכי הכיתה</h3><ClassScreens token={token} /></div>}
 
       {cur === 'lesson' && <div className="card">
         <h3 style={{ marginTop: 0 }}>שידור תוכן לכל הכיתה</h3>

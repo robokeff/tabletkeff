@@ -51,6 +51,15 @@ object Remote {
                     active = r.optBoolean("active")
                     if (active && !was) { log("remote: session started"); autoEnableA11y(app); setCapture(app, true); poke(app) }
                     if (!active && was) setCapture(app, false)
+                    // teacher's classroom view: a small picture of this screen every few seconds
+                    val watch = !active && r.optBoolean("watch")
+                    if (watch != watching) { watching = watch; if (!active) setCapture(app, watch) }
+                    if (watch && svc != null && System.currentTimeMillis() - lastThumb > 4_000) {
+                        lastThumb = System.currentTimeMillis()
+                        val pm = app.getSystemService(android.os.PowerManager::class.java)
+                        val b64 = if (pm.isInteractive) shot(svc, 38, 360)?.first else ""
+                        runCatching { Api.rpc("device_thumb", JSONObject().put("p_device_id", Prefs.deviceId).put("p_secret", Prefs.deviceSecret).put("p_thumb", b64 ?: "")) }
+                    }
                     lastQuality = r.optInt("quality", 50).coerceIn(20, 90)
                     r.optJSONArray("events")?.let { evs ->
                         // works even before the accessibility service is on
@@ -62,7 +71,7 @@ object Remote {
                         keptOn = System.currentTimeMillis()
                         runCatching { @Suppress("DEPRECATION") app.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "tk:remote-on").acquire(7_000) }
                     }
-                    pause(if (active) 250 else 6_000)
+                    pause(if (active) 250 else if (watching) 4_000 else 6_000)
                 } catch (t: Throwable) {
                     runCatching { Thread.sleep(if (active) 1_500 else 10_000) }
                 }
@@ -72,6 +81,8 @@ object Remote {
     @Volatile private var lastQuality = 50
     private val waiter = Object()
     @Volatile private var keptOn = 0L
+    @Volatile private var watching = false
+    @Volatile private var lastThumb = 0L
 
     /** The panel opened a remote session (or sent a tap): turn the screen on and check right away. */
     fun poke(ctx: Context) {
@@ -133,7 +144,7 @@ object Remote {
     }
 
     /** Screenshot through the accessibility service → JPEG (max 900px wide) → base64. */
-    private fun shot(svc: KioskAccessibilityService, quality: Int): Triple<String, Int, Int>? {
+    private fun shot(svc: KioskAccessibilityService, quality: Int, maxWidth: Int = 0): Triple<String, Int, Int>? {
         if (android.os.Build.VERSION.SDK_INT < 30) return null
         val latch = CountDownLatch(1)
         var out: Triple<String, Int, Int>? = null
@@ -143,7 +154,7 @@ object Remote {
                     val hw = Bitmap.wrapHardwareBuffer(res.hardwareBuffer, res.colorSpace) ?: return@runCatching
                     val soft = hw.copy(Bitmap.Config.ARGB_8888, false); hw.recycle(); res.hardwareBuffer.close()
                     screenW = soft.width; screenH = soft.height
-                    val maxW = if (quality >= 70) 1280 else 900
+                    val maxW = if (maxWidth > 0) maxWidth else if (quality >= 70) 1280 else 900
                     val scale = minOf(1f, maxW.toFloat() / soft.width)
                     val bmp = if (scale < 1f) Bitmap.createScaledBitmap(soft, (soft.width * scale).toInt(), (soft.height * scale).toInt(), true) else soft
                     val bos = ByteArrayOutputStream()

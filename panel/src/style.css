@@ -901,3 +901,9 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .fold-arrow { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: #8eb946; align-items: center; justify-content: center; font-size: 12px; animation: foldBounce 1.6s infinite; }
 @keyframes foldBounce { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(3px) } }
 .l-sec.safe .fold-btn:not(.up) { background: #8eb946; } .l-sec.safe .fold-btn:not(.up) .fold-arrow { background: #1e2b3e; }
+.cscreens { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cscreen { border: 0; padding: 6px; background: #1e2b3e; border-radius: 14px; display: flex; flex-direction: column; gap: 6px; cursor: zoom-in; color: #fff; }
+.cscreen img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 9px; background: #0b1220; display: block; }
+.cs-empty { width: 100%; aspect-ratio: 16/10; border-radius: 9px; background: #0b1220; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #b8c4d6; }
+.cscreen b { font-size: 13px; }
+@media (max-width: 600px) { .cscreens { grid-template-columns: 1fr 1fr; } }
