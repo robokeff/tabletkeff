@@ -62,6 +62,44 @@ export function ScheduleEditor({ value, onChange, closedText = 'סגור כל ה
   )
 }
 
+/** Admin: the school's teachers – name + 4-digit code for the quick teacher login */
+function TeachersList({ g, toast }) {
+  const [list, setList] = useState(null)
+  const [n, setN] = useState({ name: '', pin: '' })
+  const load = () => sb.from('teachers').select('*').eq('group_id', g.id).order('name').then(({ data }) => setList(data || []))
+  useEffect(() => { load() }, [g.id])
+  const rnd = () => String(Math.floor(1000 + Math.random() * 9000))
+  async function add() {
+    if (!n.name.trim()) return toast('צריך שם מורה')
+    const pin = /^\d{4}$/.test(n.pin) ? n.pin : rnd()
+    const { error } = await sb.from('teachers').insert({ group_id: g.id, name: n.name.trim(), pin })
+    if (error) return toast(error.message.includes('duplicate') ? 'כבר יש מורה בשם הזה' : error.message)
+    setN({ name: '', pin: '' }); load(); toast(`נוסף: ${n.name.trim()} · קוד ${pin}`)
+  }
+  const login = `${location.origin}/tabletkeff/#/teacher`
+  const share = t => `https://wa.me/?text=${encodeURIComponent(`שלום ${t.name} 👋\nכניסה לשליטה בטאבלטים של ${g.name}:\n${login}\nבית ספר: ${g.name}\nשם: ${t.name}\nקוד: ${t.pin}`)}`
+  return <div style={{ marginTop: 10 }}>
+    <b>👩‍🏫 מורים – כניסה מהירה</b>
+    <p className="muted" style={{ margin: '2px 0 8px', fontSize: 13 }}>כל מורה נכנס ב-<span dir="ltr">{login}</span>: בוחר בית ספר, כותב שם וקוד של 4 ספרות.</p>
+    {list?.length > 0 && <div className="tlinks" style={{ marginTop: 0 }}>{list.map(t => (
+      <div key={t.id} className="tlink" style={{ gridTemplateColumns: '1fr auto' }}>
+        <b>{t.active ? '' : '⏸ '}{t.name} · <span dir="ltr">{t.pin}</span></b>
+        <span>{t.last_login ? 'כניסה אחרונה ' + new Date(t.last_login).toLocaleDateString('he-IL') : 'עוד לא נכנס'}</span>
+        <div className="row" style={{ gap: 4, gridRow: '1 / 3', gridColumn: 2 }}>
+          <a className="btn small share" href={share(t)} target="_blank" rel="noopener" title="שליחת פרטי הכניסה בוואטסאפ">📤</a>
+          <button className="ghost small" title={t.active ? 'השהיה' : 'הפעלה'} onClick={async () => { await sb.from('teachers').update({ active: !t.active }).eq('id', t.id); load() }}>{t.active ? '⏸' : '▶'}</button>
+          <button className="ghost small" title="קוד חדש" onClick={async () => { const pin = rnd(); await sb.from('teachers').update({ pin }).eq('id', t.id); await sb.from('teacher_sessions').delete().eq('teacher_id', t.id); load(); toast('קוד חדש: ' + pin) }}>🔄</button>
+          <button className="ghost small" title="מחיקה" onClick={async () => { if (!confirm(`למחוק את ${t.name}?`)) return; await sb.from('teachers').delete().eq('id', t.id); load() }}>🗑</button>
+        </div>
+      </div>))}</div>}
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+      <input placeholder="שם המורה" value={n.name} onChange={e => setN({ ...n, name: e.target.value })} style={{ flex: 1, minWidth: 140 }} onKeyDown={e => e.key === 'Enter' && add()} />
+      <input inputMode="numeric" maxLength={4} placeholder="קוד (אוטומטי)" value={n.pin} onChange={e => setN({ ...n, pin: e.target.value.replace(/\D/g, '') })} style={{ width: 120 }} />
+      <button className="green small" onClick={add}>+ מורה</button>
+    </div>
+  </div>
+}
+
 const PERMS = [['power', '⏻ כיבוי והפעלה'], ['lesson', '🎯 שידור תוכן (מצב שיעור)'], ['links', '🔗 הוספת קישורים לכיתה'], ['schedule', '🕒 שינוי שעות פעילות']]
 
 /** Admin: the teacher link for a group */
@@ -89,7 +127,9 @@ export function TeacherLinkBox({ g, toast }) {
   return (
     <section>
       <h4>👩‍🏫 קישור למורים</h4>
-      <p className="muted" style={{ margin: '4px 0 8px' }}>המורה פותח בטלפון, בלי סיסמה, ושולט רק בקבוצה הזאת. כל פעולה נרשמת ביומן.</p>
+      <p className="muted" style={{ margin: '4px 0 8px' }}>המורה שולט רק בקבוצה הזאת, וכל פעולה נרשמת ביומן עם שם המורה.</p>
+      <TeachersList g={g} toast={toast} />
+      <h4 style={{ marginTop: 14 }}>🔗 קישור קבוע לכיתה (בלי שם וקוד)</h4>
       {!t ? <button className="green small" onClick={() => make(false)}>יצירת קישור למורים</button> : <>
         {row(url, 'שליטה מלאה בכיתה', 'קישור לשליטה בטאבלטים של הכיתה')}
         {perms.links && row(url + '/links', 'הוספת קישורים בלבד', 'קישור להוספת קישורים לטאבלטים של הכיתה')}
@@ -119,6 +159,48 @@ export const BLACKOUT_LINES = [
 const TABS = [['control', '🎛️ שליטה', 'power'], ['screens', '👀 מסכים', 'power'], ['lesson', '🎯 שידור', 'lesson'], ['links', '🔗 קישורים לכיתה', 'links'], ['hours', '🕒 שעות', 'schedule']]
 
 /** Public page for teachers: #/t/<token>[/links] */
+/** Quick teacher login: school + name + 4-digit code → personal session, remembered on this phone */
+export function TeacherLogin() {
+  const [schools, setSchools] = useState(null)
+  const [q, setQ] = useState('')
+  const [school, setSchool] = useState(() => { try { return JSON.parse(localStorage.getItem('tk_t_school') || 'null') } catch { return null } })
+  const [name, setName] = useState(() => { try { return localStorage.getItem('tk_t_name') || '' } catch { return '' } })
+  const [pin, setPin] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    try { const s = localStorage.getItem('tk_t_session'); if (s) { location.hash = '#/t/' + s; return } } catch {}
+    sb.rpc('teacher_schools').then(({ data }) => setSchools(data || []))
+  }, [])
+  async function go() {
+    if (!school || !name.trim() || pin.length !== 4) return
+    setBusy(true); setErr('')
+    const { data, error } = await sb.rpc('teacher_login', { p_group: school.id, p_name: name.trim(), p_pin: pin })
+    setBusy(false)
+    if (error || data?.error) return setErr(data?.error || error.message)
+    try { localStorage.setItem('tk_t_session', data.token); localStorage.setItem('tk_t_name', name.trim()); localStorage.setItem('tk_t_school', JSON.stringify(school)) } catch {}
+    location.hash = '#/t/' + data.token
+  }
+  const shown = (schools || []).filter(x => !q || x.name.includes(q))
+  return <div className="tpage">
+    <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div><h1>כניסת מורים</h1><span className="muted">שליטה בטאבלטים של הכיתה</span></div></div>
+    <div className="card tlogin">
+      <label>1. בית הספר</label>
+      {school ? <div className="row" style={{ gap: 8 }}><b style={{ flex: 1, fontSize: 18 }}>🏫 {school.name}</b><button className="ghost small" onClick={() => setSchool(null)}>החלפה</button></div> : <>
+        <input placeholder="חיפוש בית ספר…" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="tpick" style={{ maxHeight: 260 }}>{schools === null ? <span className="muted">טוען…</span> : shown.length ? shown.map(x => <button key={x.id} onClick={() => setSchool(x)}>🏫 {x.name}</button>) : <span className="muted">לא נמצא</span>}</div>
+      </>}
+      <label>2. השם שלך</label>
+      <input value={name} onChange={e => setName(e.target.value)} placeholder="כפי שהמנהל רשם אותך" autoComplete="name" />
+      <label>3. קוד של 4 ספרות</label>
+      <input inputMode="numeric" maxLength={4} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={e => e.key === 'Enter' && go()} style={{ fontSize: 28, letterSpacing: 10, textAlign: 'center', width: 180 }} />
+      {err && <div className="note" style={{ color: '#b0305c' }}>{err}</div>}
+      <button className="green" style={{ fontSize: 18, padding: '12px 28px' }} disabled={busy || !school || !name.trim() || pin.length !== 4} onClick={go}>{busy ? 'נכנס…' : 'כניסה'}</button>
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>הטלפון יזכור את הכניסה. אין לך קוד? בקשו מהאחראי על הטאבלטים.</p>
+    </div>
+  </div>
+}
+
 /** Teacher's classroom view: thumbnails of every screen in the class, refreshed every few seconds */
 function ClassScreens({ token }) {
   const [list, setList] = useState(null)
@@ -185,6 +267,7 @@ export function TeacherPage({ token: rawToken, start }) {
       style={{ fontSize: 28, textAlign: 'center', letterSpacing: 8, width: 200 }} />
     <div><button className="green" style={{ marginTop: 12 }} disabled={pinIn.length < 4 || d.locked} onClick={() => { setPin(pinIn); try { localStorage.setItem(pinKey, pinIn) } catch {} }}>כניסה</button></div>
   </div></div>
+  if (!d && rawToken.startsWith('S.')) { try { localStorage.removeItem('tk_t_session') } catch {}; return <div className="tpage"><div className="card"><h2>פג תוקף הכניסה</h2><p className="muted">היכנסו שוב עם השם והקוד.</p><a className="btn green" href="#/teacher">לכניסת מורים</a></div></div> }
   if (!d) return <div className="tpage"><div className="card"><h2>הקישור לא תקין</h2><p className="muted">ייתכן שהוחלף בקישור חדש. בקשו מהאחראי קישור עדכני.</p></div></div>
   const can = k => d.perms?.[k] !== false
   const tabs = TABS.filter(x => can(x[2]))
@@ -194,7 +277,8 @@ export function TeacherPage({ token: rawToken, start }) {
   const items = [...(d.extra_links || []).map(l => ({ t: l.title, v: l.url, k: '⭐' })), ...(d.content?.links || []).map(l => ({ t: l.title, v: l.url, k: '🔗' })), ...(d.content?.apps || []).map(a => ({ t: a.title, v: a.package, k: '📱' }))]
   return (
     <div className="tpage">
-      <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div><h1>{d.group}</h1><span className="muted">{d.devices} טאבלטים · {d.online} מחוברים עכשיו</span></div></div>
+      <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div style={{ flex: 1 }}><h1>{d.group}</h1><span className="muted">{d.teacher ? `שלום ${d.teacher} · ` : ''}{d.devices} טאבלטים · {d.online} מחוברים עכשיו</span></div>
+        {rawToken.startsWith('S.') && <button className="ghost small" onClick={async () => { await sb.rpc('teacher_logout', { p_token: rawToken }); try { localStorage.removeItem('tk_t_session') } catch {}; location.hash = '#/teacher' }}>יציאה</button>}</div>
       <div className={`tstate ${d.paused ? 'off' : d.lesson ? 'on' : d.forced_open ? 'on' : ''}`}>
         {d.lesson ? `🎯 משדר: ${lessonName(d.lesson.target)} · עד ${hhmm(d.lesson.until)}` : d.paused ? `⏸️ הכיתה כבויה${d.paused_until ? ` עד ${hhmm(d.paused_until)}` : ' עד שתפעילו'}` : d.forced_open ? '▶️ פתוח עכשיו (בלי קשר לשעות)' : '🕒 לפי לוח הזמנים'}</div>
       <div className="ttabs">{tabs.map(([k, l]) => <button key={k} className={cur === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>

@@ -293,6 +293,7 @@ export default function Landing({ loginForm }) {
         <a href="#top"><img src="/tabletkeff/logo.png" alt="Tabletkeff" /></a>
         <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
           {nav.map(([h, t]) => <a key={h} href={h} className={active === h.slice(1) ? 'on' : ''}>{t}</a>)}
+          <a href="#/teacher" className="l-teacher">👩‍🏫 כניסת מורים</a>
           <button onClick={() => setShowLogin(true)}>כניסת מנהל</button>
         </nav>
         <button className="l-burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}</button>

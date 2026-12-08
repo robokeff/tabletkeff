@@ -15,7 +15,7 @@ import { Automations } from './automations.jsx'
 import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, LibraryPicker } from './extra.jsx'
 import { Brands } from './brands.jsx'
 import { Contracts, contractAlerts, ManagerApp } from './business.jsx'
-import { TeacherPage } from './sched.jsx'
+import { TeacherPage, TeacherLogin } from './sched.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000
@@ -39,6 +39,9 @@ function useToast() {
 
 // ======================= App =======================
 export default function App() {
+  // teacher pages live on the address (#/teacher, #/t/…): follow it
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const [session, setSession] = useState(null)
   const [ready, setReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(null)
@@ -98,8 +101,9 @@ export default function App() {
     return () => { clearInterval(t); sb.removeChannel(ch) }
   }, [isAdmin, load])
 
-  const teacher = location.hash.match(/^#\/t\/([\w-]{20,})(\/links)?/)
-  if (teacher) return <TeacherPage token={teacher[1]} start={teacher[2] ? 'links' : null} />
+  if (/^#\/teacher/.test(hash)) return <TeacherLogin />
+  const teacher = hash.match(/^#\/t\/((?:S\.)?[\w-]{20,})(\/links)?/)
+  if (teacher) return <TeacherPage key={teacher[1]} token={teacher[1]} start={teacher[2] ? 'links' : null} />
   if (!ready) return null
   if (!session) return <><Landing loginForm={<Login />} /><Banners /></>
   if (needMfa) return <MfaPrompt />

@@ -125,11 +125,13 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
 
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="tabs2" style={{ padding: '0 14px' }}>
-          {[['overview', '🏠 מסך הבית'], ['actions', '⚡ פעולות'], ['apps', `📦 אפליקציות מותקנות${d.installed_apps ? ` (${d.installed_apps.length})` : ''}`], ['wifi', `📶 רשתות שמורות${d.wifi_saved?.length ? ` (${d.wifi_saved.length})` : ''}`], ['history', '🕘 היסטוריית פקודות'], ['usage', '📊 שימוש']].map(([k, t]) =>
+          {[['overview', '🏠 מסך הבית'], ['actions', '⚡ פעולות'], ['apps', `📦 אפליקציות מותקנות${d.installed_apps ? ` (${d.installed_apps.length})` : ''}`], ['wifi', `📶 רשתות שמורות${d.wifi_saved?.length ? ` (${d.wifi_saved.length})` : ''}`], ['history', '🕘 היסטוריית פקודות'], ['usage', '📊 שימוש'], ['asset', '🏷️ מלאי ותקלות'], ['crash', '🐞 קריסות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
         <div style={{ padding: '4px 18px 18px' }}>
           {tab === 'wifi' && <SavedWifi d={d} g={g} load={load} toast={toast} />}
+          {tab === 'asset' && <AssetTab d={d} load={load} toast={toast} />}
+          {tab === 'crash' && <CrashTab d={d} />}
           {tab === 'overview' && (!p ? <p className="muted">המכשיר לא משויך לקבוצה עם פרופיל, ולכן מוצג בו מסך "ממתין לשיוך".</p> :
             <div className="preview">
               <div className="phead" style={{ background: brand?.header_color || '#fff', color: brand?.text_color || '#1e2b3e' }}>
@@ -226,4 +228,60 @@ function SavedWifi({ d, g, load, toast }) {
         {school.length ? school.map((n, i) => <Row key={'g' + i} n={n} k={'g' + i} />) : <p className="muted">עוד אין. אפשר להוסיף בדף הקבוצות.</p>}</>}
     </div>
   )
+}
+
+
+/** Inventory: asset tag, purchase, warranty, and repair tickets */
+function AssetTab({ d, load, toast }) {
+  const [f, setF] = useState({ asset_tag: d.asset_tag || '', purchased_at: d.purchased_at || '', warranty_until: d.warranty_until || '', asset_notes: d.asset_notes || '' })
+  const [tickets, setTickets] = useState([])
+  const [nt, setNt] = useState({ kind: 'תקלה', title: '', details: '' })
+  const lt = () => sb.from('device_tickets').select('*').eq('device_id', d.id).order('opened_at', { ascending: false }).then(({ data }) => setTickets(data || []))
+  useEffect(() => { lt() }, [d.id])
+  async function save() {
+    const { error } = await sb.from('devices').update({ asset_tag: f.asset_tag || null, purchased_at: f.purchased_at || null, warranty_until: f.warranty_until || null, asset_notes: f.asset_notes || null }).eq('id', d.id)
+    toast(error ? error.message : 'נשמר'); load()
+  }
+  async function add() {
+    if (!nt.title.trim()) return
+    const { error } = await sb.from('device_tickets').insert({ device_id: d.id, kind: nt.kind, title: nt.title.trim(), details: nt.details || null })
+    if (error) return toast(error.message)
+    setNt({ kind: 'תקלה', title: '', details: '' }); lt()
+  }
+  const wl = f.warranty_until ? Math.ceil((new Date(f.warranty_until) - Date.now()) / 864e5) : null
+  return <div>
+    <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
+      <div className="field"><label>מספר נכס / מדבקה</label><input value={f.asset_tag} onChange={e => setF({ ...f, asset_tag: e.target.value })} placeholder="למשל RK-0123" /></div>
+      <div className="field"><label>תאריך קנייה</label><input type="date" value={f.purchased_at} onChange={e => setF({ ...f, purchased_at: e.target.value })} /></div>
+      <div className="field"><label>אחריות עד {wl != null && <span className={`pill ${wl < 0 ? 'p-closed' : wl < 60 ? 'p-pending' : 'p-open'}`}>{wl < 0 ? 'פגה' : `עוד ${wl} ימים`}</span>}</label><input type="date" value={f.warranty_until} onChange={e => setF({ ...f, warranty_until: e.target.value })} /></div>
+    </div>
+    <div className="field"><label>הערות</label><input value={f.asset_notes} onChange={e => setF({ ...f, asset_notes: e.target.value })} placeholder="מגן מסך, כיסוי, מיקום בכיתה…" /></div>
+    <div className="muted" style={{ fontSize: 13 }}>מספר סידורי: <span dir="ltr">{d.info?.serial || '—'}</span> · {d.info?.brand || d.manufacturer || ''} {d.model || ''}</div>
+    <button className="green small" style={{ marginTop: 8 }} onClick={save}>שמירה</button>
+    <h3 style={{ marginBottom: 6 }}>🛠️ תקלות ותיקונים</h3>
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <select value={nt.kind} onChange={e => setNt({ ...nt, kind: e.target.value })}>{['תקלה', 'מסך שבור', 'סוללה', 'טעינה', 'החלפה', 'תיקון', 'אחר'].map(k => <option key={k}>{k}</option>)}</select>
+      <input placeholder="מה קרה?" value={nt.title} onChange={e => setNt({ ...nt, title: e.target.value })} style={{ flex: 1, minWidth: 160 }} onKeyDown={e => e.key === 'Enter' && add()} />
+      <button className="small" onClick={add}>+ פתיחה</button>
+    </div>
+    {tickets.length === 0 ? <p className="muted">אין תקלות רשומות.</p> : <table style={{ marginTop: 8 }}><thead><tr><th>תאריך</th><th>סוג</th><th>תיאור</th><th>מצב</th><th /></tr></thead><tbody>{tickets.map(t => (
+      <tr key={t.id}><td>{new Date(t.opened_at).toLocaleDateString('he-IL')}</td><td>{t.kind}</td><td>{t.title}</td>
+        <td>{t.status === 'open' ? <span className="pill p-pending">פתוחה</span> : <span className="pill p-open">טופלה {t.closed_at ? new Date(t.closed_at).toLocaleDateString('he-IL') : ''}</span>}</td>
+        <td>{t.status === 'open' ? <button className="ghost small" onClick={async () => { await sb.from('device_tickets').update({ status: 'closed', closed_at: new Date().toISOString() }).eq('id', t.id); lt() }}>✓ טופלה</button> : null}</td></tr>))}</tbody></table>}
+  </div>
+}
+
+/** Crash reports sent by the tablet */
+function CrashTab({ d }) {
+  const [list, setList] = useState(null)
+  const [open, setOpen] = useState(null)
+  useEffect(() => { sb.from('crash_reports').select('*').eq('device_id', d.id).order('at', { ascending: false }).limit(30).then(({ data }) => setList(data || [])) }, [d.id])
+  if (!list) return <p className="muted">טוען…</p>
+  if (!list.length) return <p className="muted">✅ אין קריסות מהמכשיר הזה (מגרסה 0.1.66 ואילך הטאבלט מדווח עליהן).</p>
+  return <div className="tlinks">{list.map(c => (
+    <div key={c.id} className="tlink" style={{ display: 'block', cursor: 'pointer' }} onClick={() => setOpen(open === c.id ? null : c.id)}>
+      <b>🐞 {new Date(c.at).toLocaleString('he-IL')} · v{c.version}</b>
+      <div dir="ltr" style={{ fontSize: 13, textAlign: 'left' }}>{c.message}</div>
+      {open === c.id && <pre dir="ltr" style={{ fontSize: 11, whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto', background: '#f3f8fc', padding: 8, borderRadius: 8 }}>{c.stack}</pre>}
+    </div>))}</div>
 }
