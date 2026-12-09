@@ -75,3 +75,74 @@ exit /b 1
   document.body.appendChild(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
+
+// Same installer for macOS: a .command file (run with: bash <drag the file> in Terminal).
+export function downloadAdbInstallerMac(secret) {
+  const safe = String(secret || '').replace(/[^A-Za-z0-9+/=_.-]/g, '')
+  const sh = `#!/bin/bash
+# Tabletkeff - USB installer for screens without a camera (macOS)
+SECRET='${safe}'
+PKG='${PKG}'
+DIR="$HOME/Tabletkeff"
+mkdir -p "$DIR" && cd "$DIR" || exit 1
+ADB="$DIR/platform-tools/adb"
+clear
+echo "============================================================"
+echo "  Tabletkeff - installation over USB cable (no camera)"
+echo "============================================================"
+echo
+if [ ! -x "$ADB" ]; then
+  echo "[1/2] Downloading Google Android tools (one time only)..."
+  curl -L -s -o pt.zip https://dl.google.com/android/repository/platform-tools-latest-darwin.zip && unzip -q -o pt.zip && rm -f pt.zip || { echo "*** Download failed. Check the internet and run again."; read -r -p "Press Enter to close"; exit 1; }
+fi
+echo "[2/2] Downloading the latest Tabletkeff app..."
+curl -L -s -o tabletkeff.apk https://robokeff.github.io/tabletkeff/t.apk || { echo "*** Download failed. Check the internet and run again."; read -r -p "Press Enter to close"; exit 1; }
+"$ADB" start-server >/dev/null 2>&1
+N=0
+while true; do
+  echo
+  echo "------------------------------------------------------------"
+  echo " Connect a screen with a USB cable."
+  echo " Before: factory reset, NO Google account, USB debugging ON."
+  echo " On the screen, approve 'Allow USB debugging' (tick Always)."
+  echo " To stop: close this window or press Ctrl+C."
+  echo "------------------------------------------------------------"
+  "$ADB" wait-for-device
+  SN=$("$ADB" get-serialno)
+  echo
+  echo "Screen found: $SN"
+  echo "Installing the app..."
+  OUT=$("$ADB" install -r -g tabletkeff.apk 2>&1)
+  if ! echo "$OUT" | grep -q Success; then
+    echo "$OUT"; echo "*** App install failed."
+  else
+    echo "Making Tabletkeff the device manager..."
+    OUT=$("$ADB" shell dpm set-device-owner "$PKG/.AdminReceiver" 2>&1)
+    OK=0
+    if echo "$OUT" | grep -q Success; then OK=1
+    elif "$ADB" shell dumpsys device_policy 2>/dev/null | grep -q "$PKG"; then echo "Already managed by Tabletkeff."; OK=1
+    else
+      echo "$OUT"; echo
+      echo "$OUT" | grep -qi account && echo "*** There is an account on this screen. Factory reset it and do NOT add a Google account."
+      echo "$OUT" | grep -qi already && echo "*** Another device manager is set. Factory reset the screen first."
+      echo "$OUT" | grep -qi provisioned && echo "*** The screen was already set up. Factory reset and connect right after the welcome screen."
+    fi
+    if [ $OK = 1 ]; then
+      "$ADB" shell am start -n "$PKG/.LauncherActivity" --es enroll_secret "$SECRET" >/dev/null 2>&1
+      N=$((N+1))
+      echo
+      echo "  ****  DONE - screen $N is managed by Tabletkeff  ****"
+      echo "  It will show up in the panel under Devices within a minute."
+      echo "  You can now turn USB debugging off on the screen."
+    fi
+  fi
+  echo
+  echo "Disconnect this screen and connect the next one."
+  "$ADB" wait-for-disconnect
+done
+`
+  const url = URL.createObjectURL(new Blob([sh], { type: 'application/octet-stream' }))
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'Tabletkeff-USB-install.command' })
+  document.body.appendChild(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}

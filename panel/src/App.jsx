@@ -9,7 +9,7 @@ import { Reports } from './reports.jsx'
 import { Videos } from './videos.jsx'
 import { KioskUpdate } from './kioskupdate.jsx'
 import { GroupLock } from './grouplock.jsx'
-import { downloadAdbInstaller } from './adbkit.js'
+import { downloadAdbInstaller, downloadAdbInstallerMac } from './adbkit.js'
 import { GroupImport } from './groupimport.jsx'
 import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
@@ -656,7 +656,11 @@ function Enroll({ settings, groups = [], load, toast }) {
             <li>לוחצים פעמיים על הקובץ, מחברים את המסך בכבל ומאשרים במסך "לאפשר ניפוי באגים".</li>
             <li>כשמופיע <b>DONE</b>, מנתקים ומחברים את המסך הבא. החלון ממשיך לבד.</li>
           </ol>
-          <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret)}>📥 הורדת קובץ התקנה למחשב</button>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret)}>🪟 הורדה ל-Windows</button>
+            <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstallerMac(settings.enroll_secret)}>🍎 הורדה למק</button>
+          </div>
+          <p className="muted" style={{ fontSize: 13, margin: '6px 0' }}><b>במק:</b> פותחים את <b>Terminal</b> (⌘+רווח, כותבים Terminal), מקלידים <code>bash</code> ורווח, גוררים את הקובץ לחלון ולוחצים Enter. במחשב Windows פשוט לוחצים על הקובץ פעמיים.</p>
           <span className="muted" style={{ fontSize: 13, marginInlineStart: 8 }}>בפעם הראשונה הקובץ מוריד לבד את כלי האנדרואיד של גוגל (כ-10MB). קוד הרישום שלכם כבר בתוכו, אז לא משתפים אותו.</span>
         </div>
         <p className="muted" style={{ marginTop: 18 }}>קוד רישום ידני (לבדיקות בלי איפוס): <code>{settings?.enroll_secret}</code></p>
