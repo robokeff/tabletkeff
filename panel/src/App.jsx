@@ -9,6 +9,7 @@ import { Reports } from './reports.jsx'
 import { Videos } from './videos.jsx'
 import { KioskUpdate } from './kioskupdate.jsx'
 import { GroupLock } from './grouplock.jsx'
+import { downloadAdbInstaller } from './adbkit.js'
 import { GroupImport } from './groupimport.jsx'
 import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
@@ -646,6 +647,17 @@ function Enroll({ settings, groups = [], load, toast }) {
           <input placeholder="שם הרשת" value={ssid} onChange={e => setSsid(e.target.value)} />
           <input placeholder="סיסמה" value={pass} onChange={e => setPass(e.target.value)} />
           <select value={sec} onChange={e => setSec(e.target.value)}><option>WPA</option><option>WEP</option></select>
+        </div>
+        <div className="note" style={{ marginTop: 18 }}>
+          <b>🔌 מסך בלי מצלמה? התקנה בכבל מהמחשב</b>
+          <ol style={{ margin: '6px 0', lineHeight: 1.8 }}>
+            <li>מורידים את הקובץ, ושומרים אותו בתיקייה ריקה במחשב Windows.</li>
+            <li>במסך: איפוס להגדרות יצרן, מסך הפתיחה <b>בלי חשבון גוגל</b>, ואז בהגדרות ← "מספר גרסה" 7 הקשות ← אפשרויות מפתחים ← <b>ניפוי באגים ב-USB</b>.</li>
+            <li>לוחצים פעמיים על הקובץ, מחברים את המסך בכבל ומאשרים במסך "לאפשר ניפוי באגים".</li>
+            <li>כשמופיע <b>DONE</b>, מנתקים ומחברים את המסך הבא. החלון ממשיך לבד.</li>
+          </ol>
+          <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret)}>📥 הורדת קובץ התקנה למחשב</button>
+          <span className="muted" style={{ fontSize: 13, marginInlineStart: 8 }}>בפעם הראשונה הקובץ מוריד לבד את כלי האנדרואיד של גוגל (כ-10MB). קוד הרישום שלכם כבר בתוכו, אז לא משתפים אותו.</span>
         </div>
         <p className="muted" style={{ marginTop: 18 }}>קוד רישום ידני (לבדיקות בלי איפוס): <code>{settings?.enroll_secret}</code></p>
         <h3>✅ אישורים בהתקנה</h3>

@@ -92,6 +92,7 @@ class LauncherActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        adbEnroll(intent)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         // draw under the bottom navigation bar, so the sentence ticker can live inside it
         runCatching {
@@ -100,6 +101,20 @@ class LauncherActivity : Activity() {
             window.isNavigationBarContrastEnforced = false
         }
         buildUi()
+    }
+
+    /** Installed with a cable (ADB, no camera): the PC script passes the enrollment code once. */
+    private fun adbEnroll(i: Intent?) {
+        val code = i?.getStringExtra("enroll_secret")?.trim().orEmpty()
+        if (code.isEmpty() || Prefs.deviceId != null || !Policy.isOwner(this)) return
+        Prefs.enrollSecret = code
+        runCatching { Policy.applyBaseline(this) }
+        Sync.now(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        adbEnroll(intent)
     }
 
     override fun onResume() {
