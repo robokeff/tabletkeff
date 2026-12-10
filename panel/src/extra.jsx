@@ -5,6 +5,7 @@ import { sb, SUPABASE_URL } from './supabase.js'
 import { shortUrl, normUrl, linkKey } from './profiles.jsx'
 import { ManagersBox, contractAlerts } from './business.jsx'
 import { WhatsAppBox } from './whatsapp.jsx'
+import { useLinkIcons } from './linkicons.js'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -172,6 +173,9 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
 
 export function Library({ library, profiles = [], load, toast, focus }) {
   const [ytBusy, setYtBusy] = useState(false)
+  const li = useLinkIcons(toast)
+  const libUrls = library.filter(x => x.kind === 'link').map(x => x.url)
+  useEffect(() => { if (libUrls.length) li.fetchIcons(libUrls) }, [library.length])
   async function fixYT() {
     setYtBusy(true)
     try {
@@ -309,6 +313,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
           <select value={sort} onChange={e => setSort(e.target.value)}><option value="title">מיון: א-ב</option><option value="new">מיון: חדשים</option><option value="used">מיון: הכי בשימוש</option></select>
           <div className="spacer" />
           <span className="muted">{list.length} תוצאות</span>
+          <button className="small ghost" disabled={li.fetching} onClick={() => li.fetchIcons(libUrls, true)} title="מושך מכל אתר את התמונה שהוא מציג בדפדפן. לחיצה על תמונה מחליפה אותה בכל הפרופילים">{li.fetching ? '⏳ מושך תמונות…' : '🖼️ תמונות מהאתרים'}</button>
           {chip(view === 'cards', '▦ כרטיסים', () => setView('cards'))}{chip(view === 'table', '☰ טבלה', () => setView('table'))}
         </div>
       </div>
@@ -349,7 +354,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
             <div key={x.id} className={`card ${isDup(x) && use === 'dups' ? 'dup' : ''}`} style={{ margin: 0, padding: 14, border: sel.has(x.id) ? '2px solid var(--blue)' : '2px solid transparent', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
                 <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} />
-                {x.kind === 'link' && (x.image_url || fav(x.url)) ? <img src={x.image_url || fav(x.url)} width={40} height={40} style={{ borderRadius: 8, objectFit: 'cover', background: '#f3f8fc' }} onError={e => { e.target.src = fav(x.url) }} /> : x.icon_url ? <img src={x.icon_url} width={40} height={40} style={{ borderRadius: 8, background: '#f3f8fc' }} onError={e => e.target.style.visibility = 'hidden'} />
+                {x.kind === 'link' ? <img src={li.picOf(x, fav(x.url))} title="לחיצה להחלפת התמונה (בכל הפרופילים)" width={40} height={40} style={{ borderRadius: 8, objectFit: 'cover', background: '#f3f8fc', cursor: 'pointer' }} onClick={() => li.changePic(x)} onError={e => { e.target.src = fav(x.url) }} /> : x.icon_url ? <img src={x.icon_url} width={40} height={40} style={{ borderRadius: 8, background: '#f3f8fc' }} onError={e => e.target.style.visibility = 'hidden'} />
                   : <span style={{ fontSize: 26 }}>📱</span>}
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.title}</b>
