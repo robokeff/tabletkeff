@@ -158,6 +158,7 @@ object PlayInstaller {
     fun openAddAccount(ctx: Context) {
         if (googleAccount(ctx) != null) return
         accountOpenedAt = System.currentTimeMillis()
+        emailDone = false
         Prefs.accountPending = true
         Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
         runCatching { if (Policy.isOwner(ctx)) Policy.dpm(ctx).clearUserRestriction(Policy.admin(ctx), android.os.UserManager.DISALLOW_MODIFY_ACCOUNTS) }
@@ -176,14 +177,17 @@ object PlayInstaller {
      * "Next", so only the password is left to type on each tablet. (The password is never stored in Tabletkeff.)
      */
     @Volatile private var emailFilledAt = 0L
+    // typed ONCE per sign-in: never again on later screens (the password page has a hidden email field,
+    // and typing there + pressing Next broke the sign-in while it was checking the account)
+    @Volatile private var emailDone = false
     fun fillEmail(svc: android.accessibilityservice.AccessibilityService) {
-        if (!Prefs.accountPending || System.currentTimeMillis() - emailFilledAt < 20_000) return
+        if (!Prefs.accountPending || emailDone || System.currentTimeMillis() - emailFilledAt < 20_000) return
         val email = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("google_email", "")?.trim().orEmpty()
         if (!email.contains("@")) return
         for (delay in listOf(800L, 2000L, 3500L, 5500L, 8000L)) mainHandler.postDelayed({ tryFill(svc, email) }, delay)
     }
     private fun tryFill(svc: android.accessibilityservice.AccessibilityService, email: String) {
-        if (System.currentTimeMillis() - emailFilledAt < 20_000) return
+        if (emailDone || System.currentTimeMillis() - emailFilledAt < 20_000) return
         val root = svc.rootInActiveWindow ?: return
         if (root.packageName?.toString() != "com.google.android.gms") return
         val fields = mutableListOf<android.view.accessibility.AccessibilityNodeInfo>()
@@ -193,11 +197,15 @@ object PlayInstaller {
             for (i in 0 until n.childCount) walk(n.getChild(i))
         }
         walk(root)
-        val f = fields.firstOrNull() ?: return
+        // only the email screen: exactly one visible text field, and no password field on the screen
+        if (hasPassword(root)) { emailDone = true; return }
+        val f = fields.filter { it.isVisibleToUser }.singleOrNull() ?: return
+        if (f.text?.toString()?.contains("@") == true) { emailDone = true; return }
         f.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS)
         f.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
             putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, email) })
         emailFilledAt = System.currentTimeMillis()
+        emailDone = true
         mainHandler.postDelayed({
             val r = svc.rootInActiveWindow ?: return@postDelayed
             for (label in listOf("הבא", "Next", "التالي")) {
@@ -206,11 +214,19 @@ object PlayInstaller {
             }
         }, 700)
     }
+    private fun hasPassword(n: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
+        if (n == null) return false
+        if (n.isPassword) return true
+        for (i in 0 until n.childCount) if (hasPassword(n.getChild(i))) return true
+        return false
+    }
     /** once the account exists: lock the kiosk again */
     fun checkAccountDone(ctx: Context) {
         if (!Prefs.accountPending) return
         // account visible, or the admin finished the sign-in screens and came back home
-        val back = accountOpenedAt > 0 && System.currentTimeMillis() - accountOpenedAt > 8_000
+        // (the home screen can flash for a moment between Google's sign-in screens: only after 3 minutes
+        //  back home without an account do we give up and relock, so a slow sign-in is never cut off)
+        val back = accountOpenedAt > 0 && System.currentTimeMillis() - accountOpenedAt > 180_000
         if (googleAccount(ctx) == null && !back) return
         accountOpenedAt = 0
         retryFailed()
