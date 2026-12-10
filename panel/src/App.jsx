@@ -526,7 +526,7 @@ function AddDevices({ g, groups, devices, close, load, toast }) {
   </div></div>
 }
 
-function Groups({ groups, profiles, devices, library = [], load, toast, focus }) {
+function Groups({ groups, profiles, devices, library = [], brands = [], load, toast, focus }) {
   const [name, setName] = useState('')
   const [show, setShow] = useState('active')
   const [wifiFor, setWifiFor] = useState(null)
@@ -584,6 +584,7 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
               {lesson && <span className="pill p-open">🎯 שיעור</span>}
               {locked && <span className="pill p-closed">🔒 נעול</span>}
               {g.schedule?.enabled && <span className="pill">⏰ שעות</span>}
+              {g.brand_id && <span className="pill" title="מיתוג משלה">🎨 {brands.find(b => b.id === g.brand_id)?.name || 'מיתוג'}</span>}
               {g.teacher_token && <span className="pill">👩‍🏫 מורה</span>}
             </span>
             <span className="gcard-chev">{isOpen ? '▲' : '▼'}</span>
@@ -594,6 +595,9 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
             <div className="gfield"><label>שם</label><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} /></div>
             <div className="gfield"><label>פרופיל</label><select value={g.profile_id || ''} onChange={e => patch(g, { profile_id: e.target.value || null })}>
               <option value="">ללא פרופיל</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+            <div className="gfield"><label>מיתוג</label><select value={g.brand_id || ''} onChange={e => patch(g, { brand_id: e.target.value || null })}>
+              <option value="">לפי הפרופיל{(() => { const b = brands.find(b => b.id === prof?.settings?.brand_id); return b ? ` (${b.name})` : '' })()}</option>
+              {brands.map(b => <option key={b.id} value={b.id}>🎨 {b.name}</option>)}</select></div>
             <div className="gfield"><label>מצב</label><div className="row" style={{ gap: 6 }}>
               <button className={g.active ? 'green small' : 'ghost small'} onClick={() => patch(g, { active: !g.active })}>{g.active ? '✓ פעילה' : 'לא פעילה'}</button>
               <label className="row" style={{ gap: 4 }}><input type="checkbox" style={{ width: 'auto' }} checked={g.is_test} onChange={e => patch(g, { is_test: e.target.checked })} /> קבוצת ניסוי</label></div></div>
