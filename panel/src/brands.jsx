@@ -75,7 +75,7 @@ export function BrandPreview({ b, links = ['ויקידס', 'מתמטיקה', 'ס
     <div className="bprev">
       <div className="bph" style={{ background: b.header_color, color: b.text_color, height: b.header_height * s }}>
         <img src={b.logo_url || '/tabletkeff/logo.png'} style={{ height: b.logo_height * s }} />
-        <b style={{ fontSize: b.title_size * s }}>{b.title}</b><div className="spacer" />
+        <b style={{ fontSize: b.title_size * s }}>{(b.title || '').replace(/\{(בית ספר|school)\}/g, 'שם בית הספר')}</b><div className="spacer" />
         {b.widgets?.weather && <span style={{ fontSize: 12 }}>☀️ 24°</span>}
         {b.widgets?.battery !== false && <span style={{ fontSize: 11 }}>🔋86%</span>}
         {b.widgets?.wifi !== false && <span className="wbtn">וויי-פיי</span>}
@@ -112,7 +112,9 @@ export function BrandEditor({ brand, onClose, load, toast }) {
             <p className="muted" style={{ margin: '-6px 0 8px' }}>לחיצה אחת קובעת צבעים, סגנון אריחים ותמונת רקע. הלוגו והכותרת נשארים. אפשר לשנות כל דבר אחר כך.</p>
             <ThemePicker value={f.theme} onPick={t => setF(applyTheme(f, t))} />
             <div className="field"><label>שם המיתוג (פנימי)</label><input value={f.name} onChange={e => set('name', e.target.value)} /></div>
-            <div className="field"><label>הכותרת בראש המסך</label><input value={f.title || ''} onChange={e => set('title', e.target.value)} /></div>
+            <div className="field"><label>הכותרת בראש המסך</label><input value={f.title || ''} onChange={e => set('title', e.target.value)} placeholder="{בית ספר}" />
+              <small className="muted">כותבים <code>{'{בית ספר}'}</code>, ובכל טאבלט יופיע שם הקבוצה שלו. למשל: <code>{'טאבלט כיף · {בית ספר}'}</code>. כדאי כותרת קצרה, כי ארוכה נחתכת.</small>
+              {!f.title?.includes('{בית ספר}') && <button type="button" className="ghost small" style={{ marginTop: 4 }} onClick={() => set('title', (f.title ? f.title + ' · ' : '') + '{בית ספר}')}>+ שם בית הספר</button>}</div>
             <div className="row">
               <div className="field"><label>צבע הפס העליון</label><input type="color" value={f.header_color} onChange={e => set('header_color', e.target.value)} /></div>
               <div className="field"><label>צבע הטקסט</label><input type="color" value={f.text_color} onChange={e => set('text_color', e.target.value)} /></div>
