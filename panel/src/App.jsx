@@ -292,7 +292,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
       <div className="stats">
         <div className="stat" style={{ background: 'var(--navy)' }}>סה״כ מכשירים<b>{devices.length}</b></div>
         <div className="stat" style={{ background: 'var(--green)' }}>מחוברים עכשיו<b>{on}</b></div>
-        <div className="stat" style={{ background: 'var(--blue)' }}>ממתינים לשיוך<b>{pending}</b></div>
+        <div className="stat" style={{ background: 'var(--blue)', cursor: 'pointer' }} title="הצגת הממתינים בלבד" onClick={() => setFg(fg === 'none' ? 'all' : 'none')}>ממתינים לשיוך{fg === 'none' ? ' ✓' : ''}<b>{pending}</b></div>
         <div className="stat" style={{ background: 'var(--pink)' }}>סוללה חלשה<b>{low}</b></div>
       </div>
       <div className="card">
@@ -484,6 +484,48 @@ export async function activateGroup(groups, id) {
 }
 
 // ======================= Groups =======================
+/** Pick tablets (searchable, waiting-for-assignment first) and put them in a group. */
+function AddDevices({ g, groups, devices, close, load, toast }) {
+  const [q, setQ] = useState('')
+  const [only, setOnly] = useState(devices.some(d => !d.group_id))
+  const [sel, setSel] = useState(new Set())
+  const gName = id => groups.find(x => x.id === id)?.name
+  const list = devices.filter(d => d.group_id !== g.id && (!only || !d.group_id) &&
+      (!q || `${d.name} ${d.model || ''} ${d.ssid || ''} ${gName(d.group_id) || ''}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => (!!a.group_id - !!b.group_id) || String(b.enrolled_at || '').localeCompare(String(a.enrolled_at || '')))
+  const toggle = id => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  async function save() {
+    const ids = [...sel]
+    const { error } = await sb.from('devices').update({ group_id: g.id }).in('id', ids)
+    if (!error) {
+      await sb.from('audit_log').insert({ action: 'assign_group', details: { group: g.name, devices: ids } })
+      await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    }
+    toast(error ? error.message : `${ids.length} טאבלטים נוספו ל"${g.name}"`); load(); close()
+  }
+  return <div className="modal-bg" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
+    <h3 style={{ marginTop: 0 }}>➕ הוספת טאבלטים ל"{g.name}"</h3>
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <input autoFocus placeholder="חיפוש לפי שם, דגם, רשת או קבוצה…" value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+      <label className="row" style={{ gap: 4 }}><input type="checkbox" style={{ width: 'auto' }} checked={only} onChange={e => setOnly(e.target.checked)} /> רק ממתינים לשיוך</label>
+    </div>
+    <div style={{ maxHeight: 360, overflow: 'auto', margin: '10px 0' }}>
+      {list.length === 0 && <p className="muted">{only ? 'אין טאבלטים שממתינים לשיוך. בטלו את הסימון כדי לראות את כולם.' : 'לא נמצאו טאבלטים.'}</p>}
+      {list.length > 1 && <label className="row" style={{ gap: 6, padding: '4px 0' }}><input type="checkbox" style={{ width: 'auto' }}
+        checked={list.every(d => sel.has(d.id))} onChange={e => setSel(e.target.checked ? new Set(list.map(d => d.id)) : new Set())} /> <b>סימון הכול ({list.length})</b></label>}
+      {list.map(d => <label key={d.id} className="row" style={{ gap: 8, padding: '6px 0', borderBottom: '1px solid #eee' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={sel.has(d.id)} onChange={() => toggle(d.id)} />
+        <span style={{ flex: 1 }}><b>{d.name}</b> <span className="muted" style={{ fontSize: 13 }}>{d.model || ''}{d.enrolled_at ? ' · נרשם ' + new Date(d.enrolled_at).toLocaleDateString('he-IL') : ''}</span></span>
+        {d.group_id ? <span className="pill">{gName(d.group_id)}</span> : <span className="pill p-pending">ממתין לשיוך</span>}
+      </label>)}
+    </div>
+    <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+      <button className="ghost" onClick={close}>ביטול</button>
+      <button className="green" disabled={!sel.size} onClick={save}>הוספה לקבוצה ({sel.size})</button>
+    </div>
+  </div></div>
+}
+
 function Groups({ groups, profiles, devices, library = [], load, toast, focus }) {
   const [name, setName] = useState('')
   const [show, setShow] = useState('active')
@@ -492,6 +534,8 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
   const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
   const [openG, setOpenG] = useState(new Set())
+  const [addFor, setAddFor] = useState(null)
+  const pendingCount = devices.filter(d => !d.group_id).length
   const toggleG = id => setOpenG(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all'); setOpenG(new Set([g.id])) } } }, [focus?.at])
   const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
@@ -545,6 +589,8 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
             <span className="gcard-chev">{isOpen ? '▲' : '▼'}</span>
           </button>
           {isOpen && <div className="gcard-b">
+            <div className="gfield"><label>מכשירים בקבוצה ({ds.length})</label>
+              <button className="green small" onClick={() => setAddFor(g)}>➕ הוספת טאבלטים{pendingCount ? ` · ${pendingCount} ממתינים` : ''}</button></div>
             <div className="gfield"><label>שם</label><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} /></div>
             <div className="gfield"><label>פרופיל</label><select value={g.profile_id || ''} onChange={e => patch(g, { profile_id: e.target.value || null })}>
               <option value="">ללא פרופיל</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
@@ -584,6 +630,7 @@ function Groups({ groups, profiles, devices, library = [], load, toast, focus })
         </div>
       })}</div>
       {importing && <GroupImport groups={groups} profiles={profiles} close={() => setImporting(false)} load={load} toast={toast} />}
+      {addFor && <AddDevices g={addFor} groups={groups} devices={devices} close={() => setAddFor(null)} load={load} toast={toast} />}
       {lockFor && <GroupLock g={groups.find(x => x.id === lockFor.id) || lockFor} devices={devices} profiles={profiles} library={library} close={() => setLockFor(null)} load={load} toast={toast} />}
       {wifiFor && <GroupWifi g={wifiFor} devices={devices} close={() => setWifiFor(null)} load={load} toast={toast} />}
     </div>
