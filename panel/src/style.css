@@ -915,3 +915,7 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .wa-state.ok{background:#dcfce7}.wa-state.bad{background:#fee2e2}
 .trole{font-size:12px;padding:1px 4px;margin-inline-start:4px;width:auto}
 .wanotify{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:8px 10px;margin:6px 0 10px}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tri button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:14px;background:#f1f5f9;color:#1E2B3E;border:2px solid transparent}
+.tri button span{font-size:26px}.tri button small{font-size:12px;opacity:.7}
+.tri button.on.open{background:#dcfce7;border-color:#22c55e}.tri button.on.closed{background:#fee2e2;border-color:#ef4444}.tri button.on.sched{background:#dbeafe;border-color:#3b82f6}

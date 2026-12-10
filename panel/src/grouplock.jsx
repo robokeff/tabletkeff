@@ -16,6 +16,16 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
   const [busy, setBusy] = useState(false)
   const locked = devices.filter(d => d.group_id === g.id && d.manual_state === 'closed')
   const opened = devices.filter(d => d.group_id === g.id && d.manual_state === 'open')
+  // one simple switch: open always / closed / by the hours
+  const mine = devices.filter(d => d.group_id === g.id)
+  const mode = mine.length && mine.every(d => d.manual_state === 'closed' && !d.manual_until) ? 'closed'
+    : mine.length && mine.every(d => d.manual_state === 'open' && !d.manual_until) ? 'open' : 'sched'
+  async function setMode(k) {
+    if (k === 'sched') {
+      await manual(null, null)
+      if (!sch.enabled && !prof?.schedule?.enabled) toast('אין שעות פעילות – הטאבלטים פתוחים. קובעים שעות למטה ב"שעות פעילות לקבוצה"')
+    } else await manual(k, null)
+  }
   const setDay = (i, v) => setSch(s => { const days = { ...(s.days || {}) }; if (v) days[i] = v; else delete days[i]; return { ...s, days } })
 
   async function refresh() { if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' }) }
@@ -64,7 +74,15 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
       <p className="muted" style={{ marginTop: 4 }}>{ids.length} מכשירים · פרופיל: {prof?.name || 'ללא'}</p>
 
       <section>
-        <h4>🔒 נעילה / פתיחה עכשיו</h4>
+        <h4>מצב הטאבלטים</h4>
+        <div className="tri">
+          {[['open', '🔓', 'פתוח', 'כל הזמן, בלי שעות'], ['closed', '🔒', 'סגור', 'עד שתפתחו'], ['sched', '⏰', 'לפי השעות', sch.enabled ? 'השעות של הקבוצה' : prof?.schedule?.enabled ? 'השעות של הפרופיל' : 'אין שעות: פתוח']].map(([k, ic, t, sub]) =>
+            <button key={k} className={mode === k ? 'on ' + k : ''} disabled={busy} onClick={() => setMode(k)}><span>{ic}</span><b>{t}</b><small>{sub}</small></button>)}
+        </div>
+      </section>
+
+      <section>
+        <h4>🔒 נעילה / פתיחה לזמן קצוב</h4>
         {(locked.length > 0 || opened.length > 0) && <div className="note">
           {locked.length > 0 && <div>🔒 {locked.length} נעולים{locked[0]?.manual_until ? ` עד ${hhmm(new Date(locked[0].manual_until))}` : ' עד שתפתחו'}</div>}
           {opened.length > 0 && <div>🔓 {opened.length} פתוחים ידנית{opened[0]?.manual_until ? ` עד ${hhmm(new Date(opened[0].manual_until))}` : ''}</div>}
