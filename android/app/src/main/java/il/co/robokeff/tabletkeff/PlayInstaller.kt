@@ -162,6 +162,8 @@ object PlayInstaller {
         Prefs.accountPending = true
         Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
         runCatching { if (Policy.isOwner(ctx)) Policy.dpm(ctx).clearUserRestriction(Policy.admin(ctx), android.os.UserManager.DISALLOW_MODIFY_ACCOUNTS) }
+        // let Google's sign-in screens run while the kiosk is locked
+        runCatching { Policy.setLockPackages(ctx) }
         mainHandler.post {
             Sync.onAdminMode?.invoke(true)
             mainHandler.postDelayed({

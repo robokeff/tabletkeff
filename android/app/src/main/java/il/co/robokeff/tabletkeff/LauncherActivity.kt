@@ -500,8 +500,11 @@ class LauncherActivity : Activity() {
         brandTitle = TextView(this).apply {
             textSize = 24f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Brand.NAVY)
             setPadding(dp(20), 0, dp(20), 0); maxLines = 1
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        header.addView(brandTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        // full header height so the long title can shrink to fit (auto-size) instead of being cut
+        header.addView(brandTitle, LinearLayout.LayoutParams(0, -1, 1f))
         status = TextView(this).apply { textSize = 15f; setTextColor(Brand.NAVY) }
         header.addView(status)
         weatherView = TextView(this).apply { textSize = 18f; setTextColor(Brand.NAVY); setPadding(dp(12), 0, dp(12), 0) }
@@ -720,7 +723,10 @@ class LauncherActivity : Activity() {
         val small = hh < 70
         clock.textSize = if (small) minOf(clock.textSize / resources.displayMetrics.scaledDensity, (hh * 0.32f)) else clock.textSize / resources.displayMetrics.scaledDensity
         dateView.visibility = if (hh < 60) View.GONE else dateView.visibility
-        brandTitle.textSize = minOf(bi("title_size", 24).toFloat(), hh * 0.34f)
+        // the title shrinks by itself (down to 11sp) until it fits in one line, instead of being cut
+        val maxTitle = minOf(bi("title_size", 24).toFloat(), hh * 0.34f).toInt().coerceAtLeast(12)
+        runCatching { brandTitle.setAutoSizeTextTypeUniformWithConfiguration(11, maxTitle, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
+            .onFailure { brandTitle.textSize = maxTitle.toFloat() }
         tileText = bi("tile_text_size", 18).toFloat(); iconSize = bi("icon_size", 64); tileRadius = bi("tile_radius", 24)
         // the profile's "home screen sizes" (settings) win over the brand
         profile?.optJSONObject("settings")?.let { ps ->

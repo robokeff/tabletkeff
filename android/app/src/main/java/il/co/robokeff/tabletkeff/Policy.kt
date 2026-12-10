@@ -90,6 +90,10 @@ object Policy {
             list.optJSONObject(i)?.optString("package")?.takeIf { it.isNotBlank() }?.let { apps += it }
         }
         if (Prefs.adminMode || !Prefs.permsDone) apps += "com.android.settings"
+        // adding the Google account: Google's sign-in screens live in these packages. Without them in the lock-task
+        // list the sign-in window opened and closed at once (the kiosk lock refused it)
+        if (Prefs.adminMode || Prefs.accountPending) apps += listOf("com.google.android.gms", "com.google.android.gsf", "com.google.android.gsf.login",
+            "com.android.vending", "com.google.android.setupwizard", "com.android.settings")
         runCatching { dpm(ctx).setLockTaskPackages(admin(ctx), apps.distinct().toTypedArray()) }
     }
 
