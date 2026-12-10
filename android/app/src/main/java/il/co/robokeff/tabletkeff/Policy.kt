@@ -40,6 +40,12 @@ object Policy {
             }
         }
         runCatching { d.setLocationEnabled(a, true) }
+        // school tablets (approved by the admin): a factory reset must not lock the tablet to the school's Google
+        // account (FRP), otherwise after a reset the setup demands that account and the sign-in check can fail
+        runCatching {
+            d.setFactoryResetProtectionPolicy(a, android.app.admin.FactoryResetProtectionPolicy.Builder()
+                .setFactoryResetProtectionEnabled(false).build())
+        }
         // nobody can uninstall Tabletkeff itself, and it keeps every permission it asks for without prompts
         runCatching { d.setUninstallBlocked(a, ctx.packageName, true) }
         runCatching {

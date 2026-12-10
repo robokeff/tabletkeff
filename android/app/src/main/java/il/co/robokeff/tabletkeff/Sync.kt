@@ -294,7 +294,7 @@ object Sync {
                     }
                 }
                 "reboot" -> { ack(id, true, "מאתחל"); d.reboot(a); return }
-                "wipe" -> { ack(id, true, "מאפס"); d.wipeData(0); return }
+                "wipe" -> { ack(id, true, "מאפס"); d.wipeData(android.app.admin.DevicePolicyManager.WIPE_RESET_PROTECTION_DATA); return }
                 "clear_app" -> {
                     val pkg = p.optString("package")
                     d.clearApplicationUserData(a, pkg, exec) { _, s -> log("cleared $pkg=$s") }
