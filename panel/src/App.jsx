@@ -700,12 +700,29 @@ function Enroll({ settings, groups = [], load, toast }) {
           <select value={sec} onChange={e => setSec(e.target.value)}><option>WPA</option><option>WEP</option></select>
         </div>
         <div className="note" style={{ marginTop: 18 }}>
-          <b>🔌 מסך בלי מצלמה? התקנה בכבל מהמחשב</b>
-          <ol style={{ margin: '6px 0', lineHeight: 1.8 }}>
-            <li>מורידים את הקובץ, ושומרים אותו בתיקייה ריקה במחשב Windows.</li>
-            <li>במסך: איפוס להגדרות יצרן, מסך הפתיחה <b>בלי חשבון גוגל</b>, ואז בהגדרות ← "מספר גרסה" 7 הקשות ← אפשרויות מפתחים ← <b>ניפוי באגים ב-USB</b>.</li>
-            <li>לוחצים פעמיים על הקובץ, מחברים את המסך בכבל ומאשרים במסך "לאפשר ניפוי באגים".</li>
-            <li>כשמופיע <b>DONE</b>, מנתקים ומחברים את המסך הבא. החלון ממשיך לבד.</li>
+          <b>🔌 התקנה בכבל מהמחשב (בלי ברקוד / בלי מצלמה)</b>
+          <p className="muted" style={{ margin: '4px 0', fontSize: 13 }}>עוקף את החסימה של Google Play Protect. אחרי ההתקנה הטאבלט מנוהל בדיוק כמו בברקוד, ואת הכבל צריך רק פעם אחת.</p>
+          <b style={{ fontSize: 14 }}>א. הכנת הטאבלט</b>
+          <ol style={{ margin: '4px 0 8px', lineHeight: 1.8, fontSize: 14 }}>
+            <li>איפוס להגדרות יצרן.</li>
+            <li>במסך הפתיחה: מתחברים ל<b>וויי-פיי</b>, ובכל מקום שמבקשים חשבון גוגל לוחצים <b>"דלג"</b>. לא מוסיפים חשבון!</li>
+            <li>בהגדרות, בשורת החיפוש למעלה, כותבים <b>build</b> (או "מספר גרסה") ונכנסים לתוצאה.</li>
+            <li>לוחצים <b>7 פעמים ברצף</b> על "מספר Build", עד שמופיע "אתה מפתח עכשיו".</li>
+            <li>שוב בחיפוש בהגדרות כותבים <b>USB</b>, ומדליקים <b>"ניפוי באגים ב-USB"</b>.</li>
+          </ol>
+          <b style={{ fontSize: 14 }}>ב. במחשב</b>
+          <ol style={{ margin: '4px 0 8px', lineHeight: 1.8, fontSize: 14 }}>
+            <li>מורידים את קובץ ההתקנה (פעם אחת) – כפתור Windows או מק למטה.</li>
+            <li>מפעילים אותו (הסבר והפקודה להעתקה למטה). בפעם הראשונה הוא מוריד לבד כלים של גוגל.</li>
+            <li>כשכתוב <b>Connect a screen with a USB cable</b> – מחברים את הטאבלט בכבל (כבל נתונים, לא רק טעינה).</li>
+            <li>בטאבלט קופצת השאלה <b>"לאפשר ניפוי באגים?"</b> – מסמנים "אפשר תמיד" ולוחצים אישור.</li>
+            <li>מחכים ל-<b>DONE</b>. מנתקים, ואפשר לחבר את הטאבלט הבא – החלון ממשיך לבד.</li>
+          </ol>
+          <b style={{ fontSize: 14 }}>ג. בפאנל</b>
+          <ol style={{ margin: '4px 0 8px', lineHeight: 1.8, fontSize: 14 }}>
+            <li>תוך דקה הטאבלט מופיע ב"מכשירים" כ<b>ממתין לשיוך</b>.</li>
+            <li>ב"קבוצות" פותחים את בית הספר ולוחצים <b>➕ הוספת טאבלטים</b>.</li>
+            <li>אם בטאבלט כתוב "אין אינטרנט" – מחברים אותו לוויי-פיי עם הפקודה השנייה למטה.</li>
           </ol>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret)}>🪟 הורדה ל-Windows</button>
