@@ -164,6 +164,35 @@ function SitesTab({ draft, set, library, load, toast }) {
   const toggleSel = id => { const n = new Set(sel); n.has(id) ? n.delete(id) : n.add(id); setSel(n) }
   const [nl, setNl] = useState({ title: '', url: '' })
   const PER = 40
+  // site pictures: the one the admin chose, or the icon the site itself shows in the browser (fetched by the server)
+  const [icons, setIcons] = useState({})
+  const [fetching, setFetching] = useState(false)
+  const uk = u => (u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '')
+  const loadIcons = () => sb.from('link_icons').select('url_key,icon,custom').then(({ data }) => setIcons(Object.fromEntries((data || []).map(r => [r.url_key, r]))))
+  async function fetchIcons(force = false) {
+    const urls = draft.links.map(l => l.url).filter(Boolean)
+    if (!urls.length) return
+    setFetching(true)
+    let found = 0
+    for (let i = 0; i < urls.length; i += 30) {
+      const { data } = await sb.functions.invoke('link-icons', { body: { urls: urls.slice(i, i + 30), force } })
+      found += data?.found || 0
+    }
+    setFetching(false); loadIcons()
+    if (force) toast?.(`נמצאו תמונות ל-${found} אתרים`)
+  }
+  useEffect(() => { loadIcons(); fetchIcons() }, [])
+  const picOf = x => icons[uk(x.url)]?.custom ? icons[uk(x.url)].icon : (x.image_url || icons[uk(x.url)]?.icon || fav(x.url))
+  async function changePic(x) {
+    const cur = icons[uk(x.url)]?.custom ? icons[uk(x.url)].icon : ''
+    const v = prompt(`קישור לתמונה עבור "${x.title}" (https://…)\nריק = חזרה לתמונה של האתר`, cur)
+    if (v === null) return
+    const k = uk(x.url)
+    if (!v.trim()) { await sb.from('link_icons').delete().eq('url_key', k).eq('custom', true); await sb.functions.invoke('link-icons', { body: { urls: [x.url], force: true } }) }
+    else if (!/^https?:\/\//i.test(v.trim())) return toast?.('צריך קישור שמתחיל ב-https://')
+    else await sb.from('link_icons').upsert({ url_key: k, icon: v.trim(), custom: true, checked_at: new Date().toISOString() })
+    loadIcons(); toast?.('התמונה עודכנה. הטאבלטים יקבלו אותה בסנכרון הבא')
+  }
   const libLinks = library.filter(x => x.kind === 'link')
   // one list: the whitelist + links that are only in this profile (imported / added by hand) – so search and bulk actions cover everything
   const links = useMemo(() => {
@@ -234,6 +263,7 @@ function SitesTab({ draft, set, library, load, toast }) {
         <button className="small ghost" onClick={() => confirm(`לסמן את כל ${list.length} האתרים המוצגים כ"מותר בלבד"? הם לא יופיעו כאריחים במסך הבית.`) && apply(list, 'allow')}>🔓 כולם מותר בלבד</button>
         <button className="small ghost" onClick={() => confirm(`להסיר את כל ${list.length} האתרים המוצגים מהפרופיל?`) && apply(list, 'none')}>✕ הסרת כולם</button>
         <div className="spacer" />
+        <button className="small ghost" disabled={fetching} onClick={() => fetchIcons(true)} title="מושך מכל אתר את התמונה שהוא מציג בדפדפן. לחיצה על תמונה של אתר מאפשרת להחליף אותה">{fetching ? '⏳ מושך תמונות…' : '🖼️ תמונות מהאתרים'}</button>
         <button className="small ghost" onClick={() => setAdding(!adding)}>+ אתר שלא ברשימה</button>
       </div>
       {adding && <div className="row" style={{ marginBottom: 10 }}>
@@ -245,7 +275,7 @@ function SitesTab({ draft, set, library, load, toast }) {
         {shown.map(x => { const st = stateOf(x); return (
           <div key={x.id} className={`lrow ${st} ${sel.has(x.id) ? 'picked' : ''}`}>
             <input type="checkbox" checked={sel.has(x.id)} onChange={() => toggleSel(x.id)} title="בחירה לפעולה על כמה אתרים" />
-            <img src={x.image_url || fav(x.url)} className="thumb" onError={e => { e.target.src = fav(x.url) }} />
+            <img src={picOf(x)} className="thumb" title="לחיצה להחלפת התמונה" style={{ cursor: 'pointer' }} onClick={() => changePic(x)} onError={e => { e.target.src = fav(x.url) }} />
             <div className="lmain">
               <b>{x.title}</b>
               <span className="muted" dir="ltr" title={x.url}>{shortUrl(x.url)}</span>
