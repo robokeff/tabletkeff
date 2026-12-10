@@ -711,7 +711,14 @@ function Enroll({ settings, groups = [], load, toast }) {
             <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret)}>🪟 הורדה ל-Windows</button>
             <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstallerMac(settings.enroll_secret)}>🍎 הורדה למק</button>
           </div>
-          <p className="muted" style={{ fontSize: 13, margin: '6px 0' }}><b>במק:</b> פותחים את <b>Terminal</b> (⌘+רווח, כותבים Terminal), מקלידים <code>bash</code> ורווח, גוררים את הקובץ לחלון ולוחצים Enter. במחשב Windows פשוט לוחצים על הקובץ פעמיים.</p>
+          <p className="muted" style={{ fontSize: 13, margin: '6px 0' }}><b>Windows:</b> לוחצים פעמיים על הקובץ שהורד. <b>מק:</b> פותחים <b>Terminal</b> (⌘+רווח, כותבים Terminal, Enter), מדביקים את השורה ולוחצים Enter:</p>
+          {[['הפעלת ההתקנה (מק)', 'bash ~/Downloads/Tabletkeff-USB-install*.command'],
+            ['חיבור הטאבלט לוויי-פיי מהמחשב (אם כתוב "אין אינטרנט" – מחליפים שם וסיסמה)', '~/Tabletkeff/platform-tools/adb shell cmd wifi connect-network "שם-הרשת" wpa2 "הסיסמה"']].map(([t, c]) =>
+            <div key={t} style={{ margin: '6px 0' }}><div className="muted" style={{ fontSize: 12 }}>{t}</div>
+              <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                <code dir="ltr" style={{ flex: 1, background: '#1E2B3E', color: '#d6f5ff', padding: '8px 10px', borderRadius: 8, fontSize: 13, overflowX: 'auto', whiteSpace: 'nowrap', textAlign: 'left' }}>{c}</code>
+                <button className="small" onClick={() => navigator.clipboard.writeText(c).then(() => toast?.('הועתק ✓'))}>📋 העתקה</button></div></div>)}
+          <p className="muted" style={{ fontSize: 12, margin: '4px 0' }}>כשמופיע <b>DONE</b> מנתקים את הכבל – מכאן הכול דרך הוויי-פיי.</p>
           <span className="muted" style={{ fontSize: 13, marginInlineStart: 8 }}>בפעם הראשונה הקובץ מוריד לבד את כלי האנדרואיד של גוגל (כ-10MB). קוד הרישום שלכם כבר בתוכו, אז לא משתפים אותו.</span>
         </div>
         <p className="muted" style={{ marginTop: 18 }}>קוד רישום ידני (לבדיקות בלי איפוס): <code>{settings?.enroll_secret}</code></p>
