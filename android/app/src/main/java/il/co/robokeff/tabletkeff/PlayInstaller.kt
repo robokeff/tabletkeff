@@ -42,6 +42,8 @@ object PlayInstaller {
             .map { it.optString("package").trim() }
             .filter { it.isNotEmpty() && Installer.installedVersion(ctx, it) == null && !(status[it] ?: "").startsWith("failed") }
         if (missing.isEmpty()) return
+        // no Google account → the store cannot install anything; don't block the tablet with the install screen
+        if (googleAccount(ctx) == null) { missing.forEach { status[it] = "waiting: no google account" }; return }
         if (KioskAccessibilityService.instance == null) { missing.forEach { status[it] = "waiting: accessibility off" }; return }
         // not while a student is in the middle of something, and not in admin mode
         // without the "draw over apps" permission there is no cover → wait for a longer quiet time
@@ -65,13 +67,17 @@ object PlayInstaller {
         log("play install: $pkgs")
         Policy.allowInstalls(ctx, true)
         allowStore(ctx, true)
+        cancelled = false
         mainHandler.post { showCover(ctx) }
         try {
             for (pkg in pkgs) {
+                if (cancelled) { status[pkg] = "failed: cancelled"; continue }
                 status[pkg] = "installing"
                 setCoverText(tr("מתקין אפליקציות…") + "\n" + (pkgs.indexOf(pkg) + 1) + " / " + pkgs.size)
                 val ok = installOne(ctx, pkg)
                 status[pkg] = if (ok) "installed" else status[pkg]?.takeIf { it.startsWith("failed") } ?: "failed: timeout"
+                // the store asked to sign in: the rest would fail the same way, stop now
+                if (status[pkg] == "failed: no google account") cancelled = true
             }
         } finally {
             mainHandler.post {
@@ -89,8 +95,9 @@ object PlayInstaller {
         mainHandler.post { runCatching { ctx.startActivity(open) } }
         val start = System.currentTimeMillis()
         var clicked = false
-        while (System.currentTimeMillis() - start < 4 * 60_000) {
+        while (System.currentTimeMillis() - start < 3 * 60_000) {
             Thread.sleep(1500)
+            if (cancelled) return false
             if (Installer.installedVersion(ctx, pkg) != null) return true
             val root = KioskAccessibilityService.instance?.rootInActiveWindow ?: continue
             if (root.packageName?.toString() != "com.android.vending") { if (!clicked) mainHandler.post { runCatching { ctx.startActivity(open) } }; continue }
@@ -133,6 +140,7 @@ object PlayInstaller {
 
     // ---- full-screen cover so students can't use the store meanwhile ----
     private var coverText: TextView? = null
+    @Volatile private var cancelled = false
     private fun showCover(ctx: Context) {
         if (cover != null || !Settings.canDrawOverlays(ctx)) return
         val wm = ctx.getSystemService(WindowManager::class.java)
@@ -142,6 +150,13 @@ object PlayInstaller {
             coverText = TextView(ctx).apply { text = tr("מתקין אפליקציות…"); textSize = 26f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, 40, 0, 0) }
             addView(coverText)
             addView(TextView(ctx).apply { text = tr("זה ייקח דקה-שתיים. אל תכבו את המכשיר."); textSize = 18f; setTextColor(0xCCFFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(0, 16, 0, 0) })
+            // a way out if the store is stuck (e.g. no network or no account): stop and go back home
+            addView(TextView(ctx).apply {
+                text = tr("✕ ביטול"); textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                setPadding(48, 20, 48, 20)
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = 40f; setStroke(3, 0x99FFFFFF.toInt()) }
+                setOnClickListener { cancelled = true; setCoverText(tr("מבטל…")) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 60 })
         }
         val lp = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
