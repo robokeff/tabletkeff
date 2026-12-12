@@ -693,11 +693,12 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
               <button className={+(g.app_lock?.all ?? 0) > 0 ? 'yellow small' : 'ghost small'} onClick={() => { setLockFor(g); setTimeout(() => document.getElementById('applock-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350) }}>
                 {+(g.app_lock?.all ?? 0) > 0 ? `כל ${g.app_lock.all} דק׳` : 'כבויה'}{g.lock_code ? ` · 🔐 ${g.lock_code}` : ''}</button>
               <div className="row" style={{ gap: 6, marginTop: 6 }}>
-                {[['code_lock', '🔒 נעילת מסך', 'yellow'], ['code_unlock', '🔓 פתיחת מסך', 'green'], ['free_ram', '🧹 ניקוי זיכרון', 'ghost']].map(([t, label, cls]) =>
+                {[['code_lock', '🔒 נעילת מסך', 'yellow'], ['code_unlock', '🔓 פתיחת מסך', 'green'], ['free_ram', '🧹 ניקוי זיכרון', 'ghost'], ['wipe_media', '🗑️ מחיקת תמונות', 'ghost']].map(([t, label, cls]) =>
                   <button key={t} className={`${cls} small`} onClick={async () => {
                     const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
                     if (!ids.length) return toast('אין טאבלטים בקבוצה')
-                    const { error } = await sb.rpc('send_command', { p_device_ids: ids, p_type: t })
+                    if (t === 'wipe_media' && !confirm(`למחוק לצמיתות את כל התמונות, הסרטונים, צילומי המסך וההקלטות ב-${ids.length} הטאבלטים של "${g.name}"?\nאי אפשר לשחזר.`)) return
+                    const { error } = await sb.rpc('send_command', { p_device_ids: ids, p_type: t, p_payload: t === 'wipe_media' ? { downloads: false } : {} })
                     toast(error ? error.message : `${label} נשלחה ל-${ids.length} טאבלטים${t === 'code_lock' ? ` · נפתח עם הקוד ${g.lock_code || ''}` : ''}`)
                   }}>{label}</button>)}
               </div></div>
