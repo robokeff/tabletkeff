@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from 'react'
 import { sb } from './supabase.js'
 import { AppIcon, playSearch } from './profiles.jsx'
-import { apkInfo, apkIcon } from './apkinfo.js'
+import { apkInfo, apkIcon, uploadApkFile } from './apkinfo.js'
+import { uploadImage } from './brands.jsx'
 
 export function AppsCenter({ library = [], profiles = [], groups = [], load, toast }) {
   const apps = library.filter(x => x.kind === 'app')
@@ -32,16 +33,14 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
   }
   // upload an .apk from the computer: name, package and version are read from the file, then it joins the list
   const [up, setUp] = useState('')
+  const [err, setErr] = useState('')   // stays on screen until the next action
   async function uploadApk(file) {
     if (!file) return
+    setErr('')
     try {
       setUp('קורא את הקובץ…')
       const info = await apkInfo(file)
-      setUp(`מעלה ${(file.size / 1048576).toFixed(1)}MB…`)
-      const path = `${info.package}/${info.versionCode || Date.now()}-${Date.now().toString(36)}.apk`
-      const { error } = await sb.storage.from('apks').upload(path, file, { upsert: true, contentType: 'application/vnd.android.package-archive' })
-      if (error) throw error
-      const url = sb.storage.from('apks').getPublicUrl(path).data.publicUrl
+      const url = await uploadApkFile(sb, file, info.package, info.versionCode, setUp)
       const old = apps.find(a => a.package === info.package)
       // its picture: from inside the APK, otherwise the store's picture for the same package
       let icon = old?.icon_url || ''
@@ -63,7 +62,38 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
         await sb.from('profiles').update({ apps: p.apps.map(a => a.package === info.package ? { ...a, apk_url: url, version_code: info.versionCode, source: 'apk', icon_url: icon || a.icon_url } : a), updated_at: new Date().toISOString() }).eq('id', p.id)
       setUp(''); toast(`✓ ${row.title} (${info.versionName || info.versionCode}) ${old ? 'עודכנה' : 'נוספה'} – מסמנים עכשיו באילו פרופילים`)
       await load(); setSel(info.package)
-    } catch (e) { setUp(''); toast('העלאה נכשלה: ' + (e.message || e)) }
+    } catch (e) {
+      setUp('')
+      const m = String(e.message || e)
+      const msg = /size|exceed|too large|413/i.test(m) ? 'הקובץ גדול מדי לשרת' : /not.*apk|AndroidManifest|zip/i.test(m) ? 'זה לא קובץ APK רגיל (אולי XAPK / APKS – צריך את קובץ ה-APK עצמו)' : m
+      setErr('העלאה נכשלה: ' + msg); toast('העלאה נכשלה: ' + msg)
+    }
+  }
+  // full management of one app: rename, picture, new version, delete everywhere
+  async function rename() {
+    const t = prompt('שם האפליקציה', app.title); if (!t || t === app.title) return
+    const { error } = await sb.from('library').update({ title: t }).eq('id', app.id); if (error) return setErr(error.message)
+    for (const p of profiles.filter(p => (p.apps || []).some(a => a.package === app.package)))
+      await sb.from('profiles').update({ apps: p.apps.map(a => a.package === app.package ? { ...a, name: t } : a) }).eq('id', p.id)
+    toast('השם עודכן'); load()
+  }
+  async function setPicture(file) {
+    try {
+      const url = file ? await uploadImage(file, 'appicons') : prompt('קישור לתמונה (ריק = בלי תמונה)', app.icon_url || '')
+      if (url === null) return
+      const { error } = await sb.from('library').update({ icon_url: url }).eq('id', app.id); if (error) throw error
+      for (const p of profiles.filter(p => (p.apps || []).some(a => a.package === app.package)))
+        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === app.package ? { ...a, icon_url: url } : a) }).eq('id', p.id)
+      toast('התמונה עודכנה'); load()
+    } catch (e) { setErr('עדכון התמונה נכשל: ' + (e.message || e)) }
+  }
+  async function remove() {
+    const inP = profiles.filter(p => (p.apps || []).some(a => a.package === app.package))
+    if (!confirm(`למחוק את "${app.title}" מהמערכת?${inP.length ? `\nהיא תוסר גם מ-${inP.length} פרופילים, ותוסר מהטאבלטים שלהם.` : ''}`)) return
+    for (const p of inP) await sb.from('profiles').update({ apps: p.apps.filter(a => a.package !== app.package), updated_at: new Date().toISOString() }).eq('id', p.id)
+    const { error } = await sb.from('library').delete().eq('id', app.id); if (error) return setErr('המחיקה נכשלה: ' + error.message)
+    await sb.from('audit_log').insert({ action: 'app_delete', details: { app: app.package || app.title, profiles: inP.map(p => p.name) } })
+    toast(`"${app.title}" נמחקה`); setSel(''); load()
   }
   async function all(on) {
     const targets = profs.filter(p => has(p) !== on)
@@ -77,6 +107,7 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
         <label className="btn-apk" style={{ cursor: 'pointer' }}>📦 העלאת קובץ APK מהמחשב
           <input type="file" accept=".apk,application/vnd.android.package-archive" style={{ display: 'none' }} onChange={e => { uploadApk(e.target.files?.[0]); e.target.value = '' }} /></label>
         {up && <span className="muted">{up}</span>}</div>
+      {err && <div className="note" style={{ background: '#fdecef', borderColor: '#f3b6c4', color: '#a8274a', margin: '0 0 10px' }}>⚠️ {err} <button className="ghost small" onClick={() => setErr('')}>✕</button></div>}
       <div className="ac-compact ac-store"><StoreSearch mine={apps} load={load} toast={toast} onAdded={setSel} /></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px,1fr) 2fr', gap: 16, alignItems: 'start' }}>
         <div>
@@ -94,10 +125,17 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
         </div>
         <div>
           {!app ? <p className="muted">בחרו אפליקציה מהרשימה.</p> : <>
-            <div className="row ac-head" style={{ gap: 10, marginBottom: 8 }}>
+            <div className="row ac-head" style={{ gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
               <AppIcon src={app.icon_url} /><b style={{ fontSize: 18 }}>{app.title}</b>
               <span className="muted">בפרופילים: {count(app.package)} מתוך {profiles.length}</span>
+              <div className="spacer" />
+              <button className="ghost small" onClick={rename}>✏️ שם</button>
+              <label className="ghost small btn-like" style={{ cursor: 'pointer' }}>🖼️ תמונה<input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { setPicture(e.target.files?.[0]); e.target.value = '' }} /></label>
+              <button className="ghost small" onClick={() => setPicture(null)} title="תמונה מקישור">🔗</button>
+              {(app.apk_url || app.source === 'apk') && <label className="ghost small btn-like" style={{ cursor: 'pointer' }}>🔄 גרסה חדשה<input type="file" accept=".apk" style={{ display: 'none' }} onChange={e => { uploadApk(e.target.files?.[0]); e.target.value = '' }} /></label>}
+              <button className="ghost small" style={{ color: '#c0335a' }} onClick={remove}>🗑️ מחיקה</button>
             </div>
+            {!app.package && <div className="note" style={{ background: '#fff4d6', margin: '0 0 8px' }}>⚠️ לאפליקציה הזו אין קובץ ואין שם חבילה, ולכן היא לא תותקן בטאבלטים. מוחקים אותה ומעלים שוב את קובץ ה-APK.</div>}
             <label className="row" style={{ gap: 8, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: (cam[app.package] ?? app.camera_ok) ? '#e8f6e9' : '#f6f8fb', border: `1px solid ${(cam[app.package] ?? app.camera_ok) ? '#8fd19e' : '#e2e8f0'}`, cursor: 'pointer' }}>
               <input type="checkbox" style={{ width: 18, height: 18, accentColor: '#3a9d4f' }} checked={!!(cam[app.package] ?? app.camera_ok)} onChange={async e => {
                 const v = e.target.checked

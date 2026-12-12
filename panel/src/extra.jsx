@@ -6,7 +6,7 @@ import { shortUrl, normUrl, linkKey } from './profiles.jsx'
 import { ManagersBox, contractAlerts } from './business.jsx'
 import { WhatsAppBox } from './whatsapp.jsx'
 import { useLinkIcons } from './linkicons.js'
-import { apkInfo, apkIcon } from './apkinfo.js'
+import { apkInfo, apkIcon, uploadApkFile } from './apkinfo.js'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -136,19 +136,16 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
     try {
       setUp('קורא את הקובץ…')
       const info = await apkInfo(file)
-      setUp(`מעלה ${(file.size / 1048576).toFixed(1)}MB…`)
-      const path = `${info.package}/${info.versionCode || Date.now()}-${Date.now().toString(36)}.apk`
-      const { error } = await sb.storage.from('apks').upload(path, file, { upsert: true, contentType: 'application/vnd.android.package-archive' })
-      if (error) throw error
-      const url = sb.storage.from('apks').getPublicUrl(path).data.publicUrl
+      const url = await uploadApkFile(sb, file, info.package, info.versionCode, setUp)
       let icon = ''
       try { const b = await apkIcon(file); if (b) { const ip = `appicons/${info.package}-${Date.now().toString(36)}.${b.type === 'image/webp' ? 'webp' : 'png'}`
         const { error: ie } = await sb.storage.from('media').upload(ip, b, { upsert: true, contentType: b.type }); if (!ie) icon = sb.storage.from('media').getPublicUrl(ip).data.publicUrl } } catch {}
       setF(v => ({ ...v, apk_url: url, package: info.package, version_code: info.versionCode, title: v.title || info.label || info.package, icon_url: icon || v.icon_url }))
       setUp(`✓ הועלה: ${info.package} · גרסה ${info.versionName || info.versionCode}`)
-    } catch (e) { setUp(''); toast('העלאה נכשלה: ' + (e.message || e)) }
+    } catch (e) { const m = String(e.message || e); setUp('⚠️ העלאה נכשלה: ' + (/size|exceed|too large|413/i.test(m) ? 'הקובץ גדול מדי לשרת' : m)); toast('העלאה נכשלה: ' + m) }
   }
   async function save() {
+    if (f.kind === 'app' && !(f.package || '').trim()) return toast('לאפליקציה חסר שם חבילה – מעלים קובץ APK (או מקלידים שם חבילה). בלי זה היא לא תותקן בטאבלטים.')
     if (!f.title?.trim()) return toast('חסר שם')
     const patch = x.kind === 'link' ? { title: f.title.trim(), url: f.url?.trim(), show_default: !!f.show_default }
       : { title: f.title.trim(), package: f.package?.trim(), apk_url: f.apk_url?.trim(), version_code: +f.version_code || 0 }

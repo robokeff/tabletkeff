@@ -128,3 +128,31 @@ export async function apkInfo(file) {
   const label = typeof m.application?.label === 'string' && !m.application.label.startsWith('res/') ? m.application.label : ''
   return { package: man.package, versionCode: +man.versionCode || 0, versionName: man.versionName || '', label }
 }
+
+/**
+ * Upload an APK to storage. Files over 45MB (the free plan allows 50MB per file) are split into parts plus a
+ * small ".parts.json" list; the tablet downloads the parts and joins them before installing. → public URL
+ */
+export async function uploadApkFile(sb, file, pkg, versionCode, onProgress = () => {}) {
+  const base = `${pkg}/${versionCode || Date.now()}-${Date.now().toString(36)}`
+  const pub = p => sb.storage.from('apks').getPublicUrl(p).data.publicUrl
+  const PART = 40 * 1024 * 1024
+  if (file.size <= 45 * 1024 * 1024) {
+    onProgress(`מעלה ${(file.size / 1048576).toFixed(1)}MB…`)
+    const { error } = await sb.storage.from('apks').upload(`${base}.apk`, file, { upsert: true, contentType: 'application/vnd.android.package-archive' })
+    if (error) throw error
+    return pub(`${base}.apk`)
+  }
+  const n = Math.ceil(file.size / PART), parts = []
+  for (let i = 0; i < n; i++) {
+    onProgress(`מעלה חלק ${i + 1} מתוך ${n} (${(file.size / 1048576).toFixed(0)}MB)…`)
+    const p = `${base}.part${i + 1}`
+    const { error } = await sb.storage.from('apks').upload(p, file.slice(i * PART, Math.min(file.size, (i + 1) * PART)), { upsert: true, contentType: 'application/octet-stream' })
+    if (error) throw error
+    parts.push(pub(p))
+  }
+  const list = new Blob([JSON.stringify({ size: file.size, parts })], { type: 'application/json' })
+  const { error } = await sb.storage.from('apks').upload(`${base}.parts.json`, list, { upsert: true, contentType: 'application/json' })
+  if (error) throw error
+  return pub(`${base}.parts.json`)
+}
