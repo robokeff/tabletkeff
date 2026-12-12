@@ -33,7 +33,11 @@ object NavBar {
         if (pkg != svc.packageName && pkg != "android" && !pkg.contains("launcher") && svc.packageManager.getLaunchIntentForPackage(pkg) != null) { opened.remove(pkg); opened.add(pkg) }
         val settings = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
         val enabled = settings?.optBoolean("nav_bar", true) != false
-        val show = enabled && pkg != svc.packageName && !Prefs.adminMode
+        // our own screens: the home screen hides the bar, the website / video screens show it like any app
+        val own = pkg == svc.packageName
+        if (own && cls != null && !cls.startsWith(svc.packageName)) return   // a dialog or toast of ours: leave the bar as it is
+        val ownInner = own && cls != null && !cls.endsWith("LauncherActivity")
+        val show = enabled && (!own || ownInner) && !Prefs.adminMode
         mainHandler.post { if (show) show(svc, settings?.optString("nav_bar_pos", "bottom") ?: "bottom") else hide(svc) }
     }
 
