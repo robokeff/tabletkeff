@@ -67,6 +67,10 @@ object PlayInstaller {
 
     private fun installAll(ctx: Context, pkgs: List<String>) {
         log("play install: $pkgs")
+        // a sleeping screen: wake it for the install (the store does not work with the screen off), let it sleep again after
+        @Suppress("DEPRECATION") val wake = runCatching { ctx.getSystemService(android.os.PowerManager::class.java)
+            .newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "tk:play-install")
+            .also { it.acquire(25 * 60_000L) } }.getOrNull()
         Policy.allowInstalls(ctx, true)
         allowStore(ctx, true)
         cancelled = false
@@ -93,6 +97,7 @@ object PlayInstaller {
             while (queued.any { Installer.installedVersion(ctx, it) == null } && System.currentTimeMillis() < until && !cancelled) Thread.sleep(5000)
             queued.forEach { status[it] = if (Installer.installedVersion(ctx, it) != null) "installed" else "failed: timeout" }
             allowStore(ctx, false)
+            runCatching { if (wake?.isHeld == true) wake.release() }
             Sync.now(ctx)   // re-applies "block installs" and shows the new tiles
         }
     }

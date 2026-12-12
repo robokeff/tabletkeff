@@ -222,8 +222,9 @@ class LauncherActivity : Activity() {
         super.onPause()
         mainHandler.removeCallbacks(saverTick)
         if (::saver.isInitialized) saver.visibility = View.GONE
-        Kiosk.onHome = false
-        Kiosk.touched()
+        // the screen just went to sleep on the home screen: that's not a student opening an app (installs may still run)
+        val asleep = !getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (!asleep) { Kiosk.onHome = false; Kiosk.touched() }
         mainHandler.removeCallbacks(ticker)
         watchWifi(false)
     }
