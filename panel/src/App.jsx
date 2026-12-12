@@ -41,6 +41,13 @@ function useToast() {
 }
 
 // ======================= App =======================
+const NAV = [
+  ['ראשי', [['devices', '📱', 'מכשירים'], ['alerts', '🔔', 'התראות'], ['map', '🗺️', 'מפה'], ['reports', '📊', 'דוחות']]],
+  ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות']]],
+  ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג']]],
+  ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['settings', '⚙️', 'הגדרות']]],
+]
+
 export default function App() {
   // teacher pages live on the address (#/teacher, #/t/…): follow it
   const [hash, setHash] = useState(location.hash)
@@ -124,22 +131,35 @@ export default function App() {
   const alertCount = computeAlerts(data.devices, data.groups, data.settings).length + contractAlerts(data.contracts).length
   return (
     <>
-      <div className="top">
-        <img src="/tabletkeff/logo.png" alt="Tabletkeff" />
-        <button className="burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
-        <div className={`tabs ${menu ? 'open' : ''}`} onClick={() => setMenu(false)}>
-          {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
-            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['apps', 'אפליקציות'], ['library', 'רשימה לבנה'], ['videos', 'סרטונים'], ['brands', 'מיתוג'], ['contracts', 'חוזים'],
-            ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
-        </div>
-        <GlobalSearch {...data} onPick={r => { setFocus({ ...r, at: Date.now() }); setTab({ device: 'devices', group: 'groups', profile: 'profiles', library: 'library' }[r.type]); window.scrollTo(0, 0) }} />
-        <div className="spacer" />
-        <KioskUpdate {...ctx} />
-        <span className="muted hide-m">{session.user.email}</span>
-        <button className="ghost small" onClick={() => sb.auth.signOut()}>יציאה</button>
-      </div>
-      <main>
+      <div className={`shell ${menu ? 'nav-open' : ''}`}>
+        <aside className="sidenav" onClick={() => setMenu(false)}>
+          <div className="sn-logo"><img src="/tabletkeff/logo.png" alt="Tabletkeff" /></div>
+          <nav>
+            {NAV.map(([sec, items]) => <div key={sec} className="sn-sec">
+              <div className="sn-h">{sec}</div>
+              {items.map(([k, ic, t]) => {
+                const badge = k === 'devices' ? pending : k === 'alerts' ? alertCount : 0
+                return <button key={k} className={`sn-i ${tab === k ? 'on' : ''}`} onClick={() => { setTab(k); window.scrollTo(0, 0) }}>
+                  <span className="sn-ic">{ic}</span><span className="sn-t">{t}</span>
+                  {badge > 0 && <span className={`sn-b ${k === 'alerts' ? 'warn' : ''}`}>{badge}</span>}</button>
+              })}
+            </div>)}
+          </nav>
+          <div className="sn-foot">
+            <div className="sn-user" title={session.user.email}><span className="sn-av">{(session.user.email || '?')[0].toUpperCase()}</span><span className="sn-mail">{session.user.email}</span></div>
+            <button className="ghost small" onClick={() => sb.auth.signOut()}>יציאה ↩</button>
+          </div>
+        </aside>
+        <div className="sn-dim" onClick={() => setMenu(false)} />
+        <div className="shell-main">
+          <header className="topbar">
+            <button className="burger2" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
+            <img className="topbar-logo" src="/tabletkeff/logo.png" alt="Tabletkeff" />
+            <h1 className="topbar-title">{NAV.flatMap(x => x[1]).find(x => x[0] === tab)?.slice(1).join(' ')}</h1>
+            <GlobalSearch {...data} onPick={r => { setFocus({ ...r, at: Date.now() }); setTab({ device: 'devices', group: 'groups', profile: 'profiles', library: 'library' }[r.type]); window.scrollTo(0, 0) }} />
+            <KioskUpdate {...ctx} />
+          </header>
+          <main>
         {tab === 'devices' && <Devices {...ctx} />}
         {tab === 'groups' && <Groups {...ctx} />}
         {tab === 'profiles' && <Profiles {...ctx} />}
@@ -155,7 +175,9 @@ export default function App() {
         {tab === 'brands' && <Brands {...ctx} />}
         {tab === 'contracts' && <Contracts {...ctx} />}
         {tab === 'settings' && <SettingsTab {...ctx} session={session} />}
-      </main>
+          </main>
+        </div>
+      </div>
       {toast && <div className="toast">{toast}</div>}
       <Banners />
       <FloatingWidgets onOpenPage={setInfo} />
