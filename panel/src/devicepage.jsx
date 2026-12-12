@@ -143,15 +143,13 @@ export function DevicePage({ d, groups, profiles, brands = [], load, toast, clos
               </div>
               <p className="muted">{homeLinks.length} אתרים ו-{(p.apps || []).length} אפליקציות במסך הבית · {(p.links || []).length - homeLinks.length} אתרים מאושרים בלבד · פרופיל "{p.name}"</p>
             </div>)}
+          {tab === 'actions' && <DeviceState d={d} patch={patch} />}
           {tab === 'actions' && (
             <div className="actgrid">
               {[['message', '💬', 'שליחת הודעה', () => { const t = prompt('טקסט ההודעה'); t && cmd('message', { text: t }, 'הודעה') }],
                 ['buzz', '🔔', 'צלצול לאיתור', () => cmd('buzz', { seconds: 15 }, 'צלצול')],
                 ['lock', '🔒', 'כיבוי מסך', () => cmd('lock', {}, 'כיבוי מסך')],
                 ['refresh', '🔄', 'רענון הגדרות', () => cmd('refresh', {}, 'רענון')],
-                ['open', '✅', 'פתיחה ידנית', () => patch({ manual_state: 'open' }, 'force_open')],
-                ['close', '⛔', 'סגירה ידנית', () => patch({ manual_state: 'closed' }, 'force_close')],
-                ['auto', '🕒', 'חזרה ללוח הזמנים', () => patch({ manual_state: null }, 'schedule_auto')],
                 ['unlock', '🔓', 'יציאה מקיוסק ל-15 דק׳', () => cmd('unlock_kiosk', { minutes: 15 }, 'פתיחת קיוסק')],
                 ['unlock60', '🔓', 'יציאה מקיוסק לשעה', () => cmd('unlock_kiosk', { minutes: 60 }, 'פתיחת קיוסק')],
                 ['unlockall', '🚪', 'יציאה מקיוסק עד נעילה ידנית', () => confirm('הקיוסק יישאר פתוח עד שתלחצו "נעילת קיוסק". להמשיך?') && cmd('unlock_kiosk', { minutes: 0 }, 'יציאה מקיוסק')],
@@ -284,4 +282,27 @@ function CrashTab({ d }) {
       <div dir="ltr" style={{ fontSize: 13, textAlign: 'left' }}>{c.message}</div>
       {open === c.id && <pre dir="ltr" style={{ fontSize: 11, whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto', background: '#f3f8fc', padding: 8, borderRadius: 8 }}>{c.stack}</pre>}
     </div>))}</div>
+}
+
+/** One tablet: open / closed / by the hours, now or until a time */
+function DeviceState({ d, patch }) {
+  const pad = n => String(n).padStart(2, '0')
+  const [until, setUntil] = useState(() => { const t = new Date(Date.now() + 3600e3); return `${pad(t.getHours())}:${pad(t.getMinutes())}` })
+  const untilDate = () => { const [h, m] = until.split(':').map(Number); const t = new Date(); t.setHours(h, m, 0, 0); if (t <= new Date()) t.setDate(t.getDate() + 1); return t.toISOString() }
+  const mode = d.manual_state === 'open' ? 'open' : d.manual_state === 'closed' ? 'closed' : 'sched'
+  const hhmm = iso => new Date(iso).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+  const set = (state, iso, label) => patch({ manual_state: state, manual_until: iso || null }, label)
+  return <div style={{ marginBottom: 14 }}>
+    <h4 style={{ margin: '0 0 6px' }}>מצב הטאבלט {d.manual_until && mode !== 'sched' ? <span className="muted" style={{ fontWeight: 400 }}>· עד {hhmm(d.manual_until)}</span> : ''}</h4>
+    <div className="tri">
+      {[['open', '🔓', 'פתוח', 'בלי שעות'], ['closed', '🔒', 'סגור', 'עד שפותחים'], ['sched', '⏰', 'לפי השעות', 'של הקבוצה / הפרופיל']].map(([k, ic, t, sub]) =>
+        <button key={k} className={mode === k ? 'on ' + k : ''} onClick={() => set(k === 'sched' ? null : k, null, k === 'open' ? 'force_open' : k === 'closed' ? 'force_close' : 'schedule_auto')}><span>{ic}</span><b>{t}</b><small>{sub}</small></button>)}
+    </div>
+    <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+      <span className="muted">לזמן קצוב – עד</span><input type="time" value={until} onChange={e => setUntil(e.target.value)} style={{ width: 'auto' }} />
+      <button className="green small" onClick={() => set('open', untilDate(), 'force_open')}>🔓 פתיחה עד {until}</button>
+      <button className="pink small" onClick={() => set('closed', untilDate(), 'force_close')}>🔒 סגירה עד {until}</button>
+      {[30, 60, 120].map(m => <button key={m} className="ghost small" onClick={() => set('open', new Date(Date.now() + m * 60e3).toISOString(), 'force_open')}>🔓 {m < 60 ? m + ' דק׳' : m / 60 + ' שע׳'}</button>)}
+    </div>
+  </div>
 }
