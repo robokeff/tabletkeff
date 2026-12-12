@@ -19,6 +19,7 @@ import java.io.File
 /** Tablet care: approve app permissions in advance, free memory, delete photos, special-access screens. */
 object Care {
     private val h = Handler(Looper.getMainLooper())
+    @Volatile private var lastAuto = 0L
 
     // ---------- permissions approved in advance (like Scalefusion) ----------
     /** Every runtime permission the app asks for is granted by the device owner, so it never shows a prompt. */
@@ -100,7 +101,9 @@ object Care {
                 Thread {
                     runCatching {
                         val (free, total) = ramInfo(app)
-                        if (total > 0 && free * 100 / total < 20) freeRam(app)
+                        // low memory, or once an hour while nobody uses the tablet (home screen)
+                        val hourly = Kiosk.onHome && System.currentTimeMillis() - lastAuto > 60 * 60_000L
+                        if ((total > 0 && free * 100 / total < 20) || hourly) { freeRam(app); lastAuto = System.currentTimeMillis() }
                     }
                 }.start()
                 h.postDelayed(this, 15 * 60_000L)

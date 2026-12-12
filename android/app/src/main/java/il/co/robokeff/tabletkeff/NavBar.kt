@@ -63,6 +63,7 @@ object NavBar {
                 if (!allow) Toast.makeText(svc, tr("לא זמין בפרופיל הזה"), Toast.LENGTH_SHORT).show() else toggleList(svc)
             })
             addView(btn(svc, "✕", tr("סגירת כל האפליקציות")) { closeAll(svc) })
+            addView(btn(svc, "🧹", tr("ניקוי זיכרון")) { clean(svc) })
         }
         if (strip) for (i in 0 until bar.childCount) bar.getChildAt(i).layoutParams = LinearLayout.LayoutParams(0, dp(svc, 46), 1f)
         val lp = WindowManager.LayoutParams(if (strip) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
@@ -94,6 +95,9 @@ object NavBar {
             background = GradientDrawable().apply { setColor(0xF21E2B3E.toInt()); cornerRadius = dp(svc, 18).toFloat() }
             setPadding(dp(svc, 12), dp(svc, 10), dp(svc, 12), dp(svc, 10))
             addView(TextView(svc).apply { text = tr("אפליקציות פתוחות"); textSize = 17f; setTextColor(Color.WHITE); setPadding(0, 0, 0, dp(svc, 6)) })
+            runCatching { val (f, t) = Care.ramInfo(svc); val pct = f * 100 / maxOf(t, 1)
+                addView(TextView(svc).apply { text = "🧠 " + tr("זיכרון פנוי") + ": $pct%"; textSize = 14f
+                    setTextColor(if (pct < 20) 0xFFFF8FA8.toInt() else 0xFFB8F0C0.toInt()); setPadding(0, 0, 0, dp(svc, 6)) }) }
             if (apps.isEmpty()) addView(TextView(svc).apply { text = tr("אין אפליקציות פתוחות"); setTextColor(0xFFB8C4D6.toInt()); textSize = 15f })
             for (pkg in apps.take(8)) addView(LinearLayout(svc).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -110,6 +114,7 @@ object NavBar {
             addView(LinearLayout(svc).apply {
                 orientation = LinearLayout.HORIZONTAL
                 if (apps.isNotEmpty()) addView(btn(svc, "✕ " + tr("סגירת הכול"), tr("סגירת כל האפליקציות")) { closeList(svc); closeAll(svc) }.apply { textSize = 15f })
+                addView(btn(svc, "🧹 " + tr("ניקוי זיכרון"), tr("ניקוי זיכרון")) { closeList(svc); clean(svc) }.apply { textSize = 15f })
                 addView(btn(svc, tr("ביטול"), tr("ביטול")) { closeList(svc) }.apply { textSize = 15f })
             })
         }
@@ -121,6 +126,14 @@ object NavBar {
             x = dp(svc, 12); y = dp(svc, if (pos == "bottom") 54 else 120)
         }
         runCatching { svc.getSystemService(WindowManager::class.java).addView(card, lp); list = card }
+    }
+
+    /** Free memory: close everything in the background, keep the app on screen. */
+    fun clean(svc: android.content.Context) {
+        Thread {
+            val mb = Care.freeRam(svc); val (f, t) = Care.ramInfo(svc)
+            mainHandler.post { Toast.makeText(svc, "🧹 " + tr("הזיכרון נוקה") + " · ${if (mb > 0) "+$mb MB · " else ""}${f * 100 / maxOf(t, 1)}% " + tr("פנוי"), Toast.LENGTH_LONG).show() }
+        }.start()
     }
 
     /** Close one app: if it is on screen go home first, then free its memory. */
