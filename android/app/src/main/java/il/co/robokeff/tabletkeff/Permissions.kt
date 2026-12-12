@@ -216,11 +216,35 @@ class KioskAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean { instance = null; return super.onUnbind(intent) }
     override fun onDestroy() { instance = null; super.onDestroy() }
 
+    /** The tablet maker's "automatic cleanup of background apps" popup: press "Cancel" by itself. */
+    private fun dismissCleanupPopup() {
+        val root = rootInActiveWindow ?: return
+        val txt = Regex("ניקוי אוטומטי|ניקוי היישומים ברקע|auto.?clean|clean up background|background apps will be cleaned", RegexOption.IGNORE_CASE)
+        fun has(n: android.view.accessibility.AccessibilityNodeInfo?, d: Int = 0): Boolean {
+            if (n == null || d > 12) return false
+            if (txt.containsMatchIn(n.text?.toString() ?: "")) return true
+            for (i in 0 until n.childCount) if (has(n.getChild(i), d + 1)) return true
+            return false
+        }
+        if (!has(root)) return
+        val cancel = Regex("^(ביטול|לא תודה|סגירה|cancel|no thanks|close)$", RegexOption.IGNORE_CASE)
+        fun find(n: android.view.accessibility.AccessibilityNodeInfo?, d: Int = 0): android.view.accessibility.AccessibilityNodeInfo? {
+            if (n == null || d > 12) return null
+            if (cancel.matches(n.text?.toString()?.trim() ?: "")) return n
+            for (i in 0 until n.childCount) find(n.getChild(i), d + 1)?.let { return it }
+            return null
+        }
+        var b = find(root)
+        while (b != null && !b.isClickable) b = b.parent
+        b?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         Prefs.init(this)
         runCatching { NavBar.onWindow(this, e.packageName?.toString(), e.className?.toString()) }
         runCatching { AppTimer.onWindow(this, e.packageName?.toString()) }
+        runCatching { dismissCleanupPopup() }
         runCatching { Rotation.update(this) }
         runCatching { Overlay.restore(this) }
         if (e.packageName?.toString() == "com.google.android.gms") runCatching { PlayInstaller.fillEmail(this) }

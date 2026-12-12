@@ -23,15 +23,19 @@ object Care {
 
     // ---------- permissions approved in advance (like Scalefusion) ----------
     /** Every runtime permission the app asks for is granted by the device owner, so it never shows a prompt. */
-    fun grantAll(ctx: Context, pkg: String) {
+    fun grantAll(ctx: Context, pkg: String, camera: Boolean? = null) {
         if (!Policy.isOwner(ctx)) return
         val d = ctx.getSystemService(DevicePolicyManager::class.java)
         val a = Policy.admin(ctx)
         val info: PackageInfo = runCatching { ctx.packageManager.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS) }.getOrNull() ?: return
         info.requestedPermissions?.forEach { perm ->
             val pi = runCatching { ctx.packageManager.getPermissionInfo(perm, 0) }.getOrNull() ?: return@forEach
-            if (pi.protection == PermissionInfo.PROTECTION_DANGEROUS)
-                runCatching { d.setPermissionGrantState(a, pkg, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED) }
+            if (pi.protection == PermissionInfo.PROTECTION_DANGEROUS) {
+                // camera: only the apps the profile allows, when the camera is blocked for the rest
+                val state = if (perm == android.Manifest.permission.CAMERA && camera == false) DevicePolicyManager.PERMISSION_GRANT_STATE_DENIED
+                    else DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED
+                runCatching { d.setPermissionGrantState(a, pkg, perm, state) }
+            }
         }
     }
 

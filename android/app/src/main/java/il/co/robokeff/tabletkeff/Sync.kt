@@ -156,8 +156,11 @@ object Sync {
             }
         }
         // every app of the profile (APK and Play) gets its permissions in advance – no prompts on the tablet
-        if (apps != null) for (i in 0 until apps.length()) apps.optJSONObject(i)?.optString("package")?.trim()?.takeIf { it.isNotEmpty() }?.let { pk ->
-            if (Installer.installedVersion(ctx, pk) != null) runCatching { Care.grantAll(ctx, pk) }
+        val camBlocked = settings.optBoolean("block_camera", false)
+        if (apps != null) for (i in 0 until apps.length()) apps.optJSONObject(i)?.let { ap ->
+            val pk = ap.optString("package").trim()
+            if (pk.isNotEmpty() && Installer.installedVersion(ctx, pk) != null)
+                runCatching { Care.grantAll(ctx, pk, if (camBlocked) ap.optBoolean("camera_ok", false) else null) }
         }
         val managed = Prefs.managedApps
         (managed - wanted).forEach { pkg ->
