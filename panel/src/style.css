@@ -348,7 +348,7 @@ html.a11y-nomotion *, html.a11y-nomotion *::before, html.a11y-nomotion *::after 
 .dhead.on { background: linear-gradient(90deg, #6fb23a, var(--green)); }
 .dhead.off { background: linear-gradient(90deg, #6b7a8f, #8a97a8); }
 .dhead.pend { background: linear-gradient(90deg, #2b8fc7, var(--blue)); }
-.dname { background: transparent; border: 0; color: #fff; font-size: 22px; font-weight: 700; padding: 0; width: 100%; }
+.dname { background: transparent; border: 0; color: #fff; font-size: 17px; text-overflow: ellipsis; font-weight: 700; padding: 0; width: 100%; }
 .dname:focus { background: #ffffff22; border-radius: 8px; padding: 2px 6px; }
 .dacts { display: flex; gap: 6px; }
 .dacts button { background: #ffffff33; font-size: 18px; padding: 6px 10px; }
@@ -981,3 +981,6 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
   .topbar .gsearch { order: 5; flex-basis: 100%; max-width: none; }
   .shell main { padding: 14px 12px 80px; }
 }
+.dhead { flex-wrap: wrap; }
+.dhead > div:nth-child(2) { min-width: 180px; }
+@media (max-width: 900px) { .dname { font-size: 15px; } .dhead .dacts { flex-basis: 100%; justify-content: flex-start; flex-wrap: wrap; } }
