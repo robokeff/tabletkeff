@@ -999,3 +999,4 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .btn-apk:hover { filter: brightness(1.15); }
 .actbtn.ok { background: #e8f6e9; border-color: #8fd19e; color: #1e7b34; font-weight: 700; }
 .ac-head img, .ac-head .noicon { width: 40px; height: 40px; border-radius: 10px; font-size: 28px; flex: none; }
+.btn-like { display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 14px; color: var(--navy); background: #fff; }

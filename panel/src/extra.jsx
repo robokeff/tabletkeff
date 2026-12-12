@@ -142,9 +142,10 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
         const { error: ie } = await sb.storage.from('media').upload(ip, b, { upsert: true, contentType: b.type }); if (!ie) icon = sb.storage.from('media').getPublicUrl(ip).data.publicUrl } } catch {}
       setF(v => ({ ...v, apk_url: url, package: info.package, version_code: info.versionCode, title: v.title || info.label || info.package, icon_url: icon || v.icon_url }))
       setUp(`✓ הועלה: ${info.package} · גרסה ${info.versionName || info.versionCode}`)
-    } catch (e) { setUp(''); toast('העלאה נכשלה: ' + (e.message || e)) }
+    } catch (e) { const m = String(e.message || e); setUp('⚠️ העלאה נכשלה: ' + (/size|exceed|too large|413/i.test(m) ? 'הקובץ גדול מדי לשרת' : m)); toast('העלאה נכשלה: ' + m) }
   }
   async function save() {
+    if (f.kind === 'app' && !(f.package || '').trim()) return toast('לאפליקציה חסר שם חבילה – מעלים קובץ APK (או מקלידים שם חבילה). בלי זה היא לא תותקן בטאבלטים.')
     if (!f.title?.trim()) return toast('חסר שם')
     const patch = x.kind === 'link' ? { title: f.title.trim(), url: f.url?.trim(), show_default: !!f.show_default }
       : { title: f.title.trim(), package: f.package?.trim(), apk_url: f.apk_url?.trim(), version_code: +f.version_code || 0 }
