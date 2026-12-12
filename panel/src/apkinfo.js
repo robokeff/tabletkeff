@@ -41,11 +41,17 @@ export async function apkIcon(file) {
   // shrunk apps hide the names (res/ab.png): take the biggest square PNG between 96 and 512 px
   if (!pick) {
     let best = null
-    for (const e of all.filter(e => /\.png$/i.test(e.name)).sort((a, b) => b.usize - a.usize).slice(0, 25)) {
+    for (const e of all.sort((a, b) => b.usize - a.usize).slice(0, 40)) {
       const b = await entryBytes(buf, e)
-      if (b.length < 24 || b[12] !== 0x49 || b[13] !== 0x48) continue   // IHDR
       const dv = new DataView(b.buffer, b.byteOffset, b.byteLength)
-      const w = dv.getUint32(16), h = dv.getUint32(20)
+      let w = 0, h = 0
+      if (b.length > 24 && b[12] === 0x49 && b[13] === 0x48) { w = dv.getUint32(16); h = dv.getUint32(20) }      // PNG IHDR
+      else if (b.length > 30 && b[0] === 0x52 && b[8] === 0x57) {                                                    // WEBP
+        const kind = String.fromCharCode(b[12], b[13], b[14], b[15])
+        if (kind === 'VP8X') { w = 1 + (b[24] | b[25] << 8 | b[26] << 16); h = 1 + (b[27] | b[28] << 8 | b[29] << 16) }
+        else if (kind === 'VP8 ') { w = dv.getUint16(26, true) & 0x3fff; h = dv.getUint16(28, true) & 0x3fff }
+        else if (kind === 'VP8L') { const v = dv.getUint32(21, true); w = (v & 0x3fff) + 1; h = ((v >> 14) & 0x3fff) + 1 }
+      }
       if (w === h && w >= 96 && w <= 512 && (!best || w > best.w)) best = { e, b, w }
     }
     if (!best) return null
