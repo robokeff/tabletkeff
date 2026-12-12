@@ -150,6 +150,7 @@ export default function App() {
             <div className="sn-user" title={session.user.email}><span className="sn-av">{(session.user.email || '?')[0].toUpperCase()}</span><span className="sn-mail">{session.user.email}</span></div>
             <button className="ghost small" onClick={() => sb.auth.signOut()}>יציאה ↩</button>
           </div>
+          <button className="sn-upd" onClick={e => { e.stopPropagation(); refreshPanel() }} title="טעינה מחדש של הפאנל בגרסה האחרונה">🔄 עדכון הפאנל · {typeof __BUILD__ !== 'undefined' ? new Date(+__BUILD__).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</button>
         </aside>
         <div className="sn-dim" onClick={() => setMenu(false)} />
         <div className="shell-main">
@@ -898,18 +899,37 @@ function Log({ settings }) {
   )
 }
 
+async function refreshPanel() {
+  try { const rs = await navigator.serviceWorker?.getRegistrations(); await Promise.all((rs || []).map(r => r.update())) } catch {}
+  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))) } catch {}
+  location.reload()
+}
+
 // cookie notice + "new version" prompt
 function Banners() {
   const [cookie, setCookie] = useState(() => { try { return !localStorage.getItem('tk_cookie_ok') } catch { return false } })
   const [update, setUpdate] = useState(false)
   useEffect(() => {
     const mine = typeof __BUILD__ !== 'undefined' ? __BUILD__ : ''
-    const check = () => fetch('/tabletkeff/version.json?t=' + Date.now()).then(r => r.json()).then(v => { if (mine && v.build !== mine) setUpdate(true) }).catch(() => {})
-    const t = setInterval(check, 3 * 60 * 1000); check()
+    const check = () => fetch('/tabletkeff/version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(v => { if (mine && v.build !== mine) setUpdate(true) }).catch(() => {})
+    const t = setInterval(check, 45 * 1000); check()
+    window.tkCheckUpdate = check
     return () => clearInterval(t)
   }, [])
+  // a new panel version refreshes by itself once nobody is typing or has a window open (20 s without touching)
+  useEffect(() => {
+    if (!update) return
+    let last = Date.now()
+    const touch = () => { last = Date.now() }
+    ;['mousemove', 'keydown', 'touchstart', 'scroll'].forEach(e => addEventListener(e, touch, { passive: true }))
+    const t = setInterval(() => {
+      const busy = document.querySelector('.modal-bg') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
+      if (!busy && Date.now() - last > 20000) refreshPanel()
+    }, 5000)
+    return () => { clearInterval(t); ['mousemove', 'keydown', 'touchstart', 'scroll'].forEach(e => removeEventListener(e, touch)) }
+  }, [update])
   if (update) return <div className="banner"><span>🎉 יש גרסה חדשה של הפאנל.</span><div className="spacer" />
-    <button className="green" onClick={async () => { try { const rs = await navigator.serviceWorker?.getRegistrations(); rs?.forEach(r => r.update()) } catch {} location.reload() }}>רענון עכשיו</button></div>
+    <button className="green" onClick={refreshPanel}>רענון עכשיו</button></div>
   if (cookie) return <div className="banner"><span>🍪 האתר משתמש בעוגיות ובאחסון מקומי חיוניים בלבד, לצורך התחברות ושמירת העדפות. אין עוגיות פרסום או מעקב.</span>
     <button className="yellow" onClick={() => { try { localStorage.setItem('tk_cookie_ok', '1') } catch {} setCookie(false) }}>הבנתי</button></div>
   return null
