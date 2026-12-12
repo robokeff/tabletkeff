@@ -11,6 +11,7 @@ function wifiCmd(wifi, adb) {
 export function downloadAdbInstaller(secret, wifi) {
   const safe = String(secret || '').replace(/[^A-Za-z0-9+/=_.-]/g, '')
   const bat = `@echo off
+chcp 65001 >nul
 setlocal EnableDelayedExpansion
 title Tabletkeff - USB installer (no camera)
 cd /d "%~dp0"
@@ -48,8 +49,11 @@ rem Approved by the admin: Play Protect blocks this device-manager app (not from
 "%ADB%" shell settings put global verifier_verify_adb_installs 0 >nul 2>&1
 "%ADB%" install -r -g tabletkeff.apk > "%TEMP%\\tk.txt" 2>&1
 findstr /c:"Success" "%TEMP%\\tk.txt" >nul || ( type "%TEMP%\\tk.txt" & echo. & echo *** App install failed. & goto :next )
-${wifiCmd(wifi, '"%ADB%"') ? `echo Connecting to Wi-Fi ${wclean(wifi.ssid)}...
-${wifiCmd(wifi, '"%ADB%"')} >nul 2>&1` : ''}
+${wifiCmd(wifi, '"%ADB%"') ? `echo Connecting to Wi-Fi: ${wclean(wifi.ssid)}
+"%ADB%" shell svc wifi enable >nul 2>&1
+${wifiCmd(wifi, '"%ADB%"')}
+timeout /t 6 /nobreak >nul
+"%ADB%" shell cmd wifi status | findstr /i /c:"connected to" || echo *** Wi-Fi not connected yet - check the network name/password in the panel, or connect on the screen.` : ''}
 rem files access, so photos can be deleted from the panel
 "%ADB%" shell appops set %PKG% MANAGE_EXTERNAL_STORAGE allow >nul 2>&1
 echo Making Tabletkeff the device manager...
@@ -131,8 +135,11 @@ while true; do
   if ! echo "$OUT" | grep -q Success; then
     echo "$OUT"; echo "*** App install failed."
   else
-${wifiCmd(wifi, '"$ADB"') ? `    echo "Connecting to Wi-Fi ${wclean(wifi.ssid)}..."
-    ${wifiCmd(wifi, '"$ADB"')} >/dev/null 2>&1` : ''}
+${wifiCmd(wifi, '"$ADB"') ? `    echo "Connecting to Wi-Fi: ${wclean(wifi.ssid)}"
+    "$ADB" shell svc wifi enable >/dev/null 2>&1
+    ${wifiCmd(wifi, '"$ADB"')}
+    sleep 6
+    "$ADB" shell cmd wifi status | grep -i "connected to" || echo "*** Wi-Fi not connected yet - check the network name/password in the panel, or connect on the screen."` : ''}
     # files access, so photos can be deleted from the panel
     "$ADB" shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
     echo "Making Tabletkeff the device manager..."

@@ -777,6 +777,7 @@ function Enroll({ settings, groups = [], load, toast }) {
             <li>אם בטאבלט כתוב "אין אינטרנט" – מחברים אותו לוויי-פיי עם הפקודה השנייה למטה.</li>
           </ol>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span className={ssid ? 'pill p-open' : 'pill p-pending'} style={{ fontSize: 13 }}>{ssid ? `📶 בקובץ: ${ssid}` : '📶 בלי וויי-פיי – ממלאים רשת למעלה ואז מורידים'}</span>
             <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret, { ssid, pass })}>🪟 הורדה ל-Windows</button>
             <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstallerMac(settings.enroll_secret, { ssid, pass })}>🍎 הורדה למק</button>
           </div>
