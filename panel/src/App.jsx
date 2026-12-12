@@ -703,6 +703,11 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
                     toast(error ? error.message : `${label} נשלחה ל-${ids.length} טאבלטים${t === 'code_lock' ? ` · נפתח עם הקוד ${g.lock_code || ''}` : ''}`)
                   }}>{label}</button>)}
               </div></div>
+            <div className="gfield"><label>😴 כיבוי מסך (מצב שינה)</label>
+              <select value={g.screen_timeout_sec ?? 300} onChange={e => { patch(g, { screen_timeout_sec: +e.target.value }); toast('נשמר · הטאבלטים בקבוצה יתעדכנו בסנכרון הבא (עד דקה)') }} style={{ maxWidth: 220 }}>
+                {[[60, 'אחרי דקה'], [120, 'אחרי 2 דקות'], [300, 'אחרי 5 דקות (ברירת מחדל)'], [600, 'אחרי 10 דקות'], [1800, 'אחרי 30 דקות'], [3600, 'אחרי שעה'], [2147483, '☀️ תמיד דולק']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                {![60, 120, 300, 600, 1800, 3600, 2147483].includes(g.screen_timeout_sec ?? 300) && <option value={g.screen_timeout_sec}>{g.screen_timeout_sec} שניות</option>}
+              </select></div>
             <div className="gfield"><label>מורים (כניסה עם שם וקוד)</label>
               <button className="small" onClick={() => { setLockFor(g); setTimeout(() => document.getElementById('teachers-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350) }}>👩‍🏫 ניהול מורים</button></div>
             <div className="gfield"><label>וויי-פיי של בית הספר</label>

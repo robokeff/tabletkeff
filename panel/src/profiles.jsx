@@ -404,7 +404,7 @@ function SettingsTab({ draft, set }) {
       <Row title="חסימת אתרים שלא ברשימה" desc="רק אתרים מהפרופיל (במסך הבית או מאושרים) נפתחים"><Sw k="restrict_sites" /></Row>
       {s.restrict_sites && <Row title="דומיינים מותרים נוספים" desc="מופרדים בפסיק, למשל google.com">
         <input dir="ltr" value={(s.allowed_domains || []).join(', ')} onChange={e => set(['settings', 'allowed_domains'], e.target.value.split(',').map(x => x.trim()).filter(Boolean))} style={{ width: 280 }} /></Row>}
-      <Row title="כיבוי מסך (שינה) אחרי" desc="כמה זמן בלי מגע עד שהמסך נכבה. &quot;תמיד דולק&quot; = הטאבלט לא נכנס לשינה">
+      <Row title="כיבוי מסך (שינה) אחרי" desc="נקבע עכשיו בכרטיס הקבוצה (😴 כיבוי מסך), וההגדרה של הקבוצה גוברת על זו">
         <select value={s.screen_timeout_sec || 0} onChange={e => set(['settings', 'screen_timeout_sec'], +e.target.value)}>
           <option value={0}>ברירת המחדל של הטאבלט</option>
           {[[30, '30 שניות'], [60, 'דקה'], [120, '2 דקות'], [300, '5 דקות'], [600, '10 דקות'], [1800, '30 דקות'], [3600, 'שעה'], [2147483, '☀️ תמיד דולק – בלי שינה']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
