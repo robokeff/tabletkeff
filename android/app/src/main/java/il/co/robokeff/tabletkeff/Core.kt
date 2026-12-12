@@ -38,6 +38,8 @@ class App : Application() {
         Kiosk.start(this)
         Remote.start(this)
         Live.start(this)
+        WifiGuard.start(this)
+        Care.startAutoRam(this)
         Remote.autoEnableA11y(this)
         WakeSyncReceiver.schedule(this, 1)
     }

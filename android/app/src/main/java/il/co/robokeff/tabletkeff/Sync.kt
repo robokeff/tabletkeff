@@ -155,6 +155,10 @@ object Sync {
                 runCatching { Installer.installFromUrl(ctx, url) }.onFailure { log("install $pkg failed", it) }
             }
         }
+        // every app of the profile (APK and Play) gets its permissions in advance – no prompts on the tablet
+        if (apps != null) for (i in 0 until apps.length()) apps.optJSONObject(i)?.optString("package")?.trim()?.takeIf { it.isNotEmpty() }?.let { pk ->
+            if (Installer.installedVersion(ctx, pk) != null) runCatching { Care.grantAll(ctx, pk) }
+        }
         val managed = Prefs.managedApps
         (managed - wanted).forEach { pkg ->
             if (Installer.installedVersion(ctx, pkg) != null) Installer.uninstall(ctx, pkg)
@@ -276,6 +280,12 @@ object Sync {
                     }
                     result = "נפתחו הגדרות הנגישות בטאבלט"
                 }
+                "free_ram" -> { val mb = Care.freeRam(ctx); val (f, t) = Care.ramInfo(ctx); result = "שוחררו $mb MB · פנוי עכשיו $f מתוך $t MB" }
+                "wipe_media" -> {
+                    if (!Care.canWipeMedia()) { ack(id, false, "צריך קודם לאשר לטאבלטכיף 'גישה לכל הקבצים' – בפאנל: הרשאות מיוחדות ← Tabletkeff"); return }
+                    result = "נמחקו ${Care.wipeMedia(ctx, p.optBoolean("downloads", false))} קבצים"
+                }
+                "special_access" -> result = Care.openSpecial(ctx, p.optString("package").ifEmpty { ctx.packageName }, onAdminMode)
                 "unlock_kiosk" -> {
                     val m = p.optInt("minutes", 15)
                     Prefs.adminUntil = if (m <= 0) Long.MAX_VALUE else System.currentTimeMillis() + m * 60_000L
@@ -447,6 +457,7 @@ object Telemetry {
         j.put("brand", Build.BRAND)
         j.put("device_owner", Policy.isOwner(ctx))
         j.put("kiosk_locked", !Prefs.adminMode)
+        j.put("files_access", Care.canWipeMedia())
         runCatching {
             val pm = ctx.getSystemService(android.os.PowerManager::class.java)
             j.put("screen_on", pm.isInteractive)
