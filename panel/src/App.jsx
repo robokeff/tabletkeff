@@ -647,6 +647,9 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
             <div className="gfield"><label>נעילה, שעות, שיעור וקישור למורים</label>
               <button className={g.exit_code || g.schedule?.enabled || locked ? 'yellow small' : 'ghost small'} onClick={() => setLockFor(g)}>
                 {lesson ? '🎯 שיעור פעיל' : <>⏰ {locked ? 'נעול' : g.schedule?.enabled ? 'שעות פעילות' : 'הגדרה'}</>}{g.exit_code ? ' · 🔑 קוד' : ''}</button></div>
+            <div className="gfield"><label>⏱ נעילה אוטומטית בקוד</label>
+              <button className={+(g.app_lock?.all ?? 0) > 0 ? 'yellow small' : 'ghost small'} onClick={() => { setLockFor(g); setTimeout(() => document.getElementById('applock-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350) }}>
+                {+(g.app_lock?.all ?? 0) > 0 ? `כל ${g.app_lock.all} דק׳` : 'כבויה'}{g.lock_code ? ` · 🔐 ${g.lock_code}` : ''}</button></div>
             <div className="gfield"><label>מורים (כניסה עם שם וקוד)</label>
               <button className="small" onClick={() => { setLockFor(g); setTimeout(() => document.getElementById('teachers-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350) }}>👩‍🏫 ניהול מורים</button></div>
             <div className="gfield"><label>וויי-פיי של בית הספר</label>

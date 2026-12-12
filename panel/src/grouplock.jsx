@@ -12,6 +12,7 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
   const prof = profiles.find(p => p.id === g.profile_id)
   const [code, setCode] = useState(g.exit_code || '')
   const [lock, setLock] = useState(g.app_lock || {})
+  const [lcode, setLcode] = useState(g.lock_code || '')
   const setLk = (k, v) => setLock(l => { const n = { ...l }; if (v === '') delete n[k]; else n[k] = +v; return n })
   const MINS = [5, 10, 15, 20, 30, 45, 60, 90]
   const [sch, setSch] = useState(g.schedule?.days ? g.schedule : { enabled: false, days: prof?.schedule?.days || {} })
@@ -34,7 +35,7 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
   async function refresh() { if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' }) }
   async function save() {
     setBusy(true)
-    const { error } = await sb.from('groups').update({ exit_code: code || null, schedule: sch, app_lock: lock }).eq('id', g.id)
+    const { error } = await sb.from('groups').update({ exit_code: code || null, schedule: sch, app_lock: lock, lock_code: lcode || null }).eq('id', g.id)
     if (!error) await refresh()
     setBusy(false)
     toast(error ? error.message : `נשמר · נשלח ל-${ids.length} מכשירים`); if (!error) { load(); close() }
@@ -83,9 +84,14 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
           <span className="muted">{code ? 'הקוד הזה גובר על הקוד שבפרופיל' : `ריק = הקוד של הפרופיל (${prof?.settings?.exit_code || '1234'})`}</span>
         </div>
       </section>
-      <section>
+      <section id="applock-box">
         <h4>⏱ נעילה בקוד אחרי זמן באפליקציה</h4>
-        <p className="muted" style={{ margin: '0 0 8px', fontSize: 13 }}>אחרי הזמן שנקבע, מסך נעילה מכסה את האפליקציה, והמורה מקיש את קוד היציאה של הקבוצה כדי להמשיך לסבב נוסף.</p>
+        <p className="muted" style={{ margin: '0 0 8px', fontSize: 13 }}>אחרי הזמן שנקבע, מסך נעילה מכסה את האפליקציה, והמורה מקיש את קוד הנעילה של הקבוצה כדי להמשיך לסבב נוסף.</p>
+        <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+          <b>🔐 קוד הנעילה:</b>
+          <input className="gcode" inputMode="numeric" value={lcode} onChange={e => setLcode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="קוד" />
+          <span className="muted" style={{ fontSize: 13 }}>{lcode && lcode === code ? '⚠️ זהה לקוד היציאה – כדאי קוד אחר' : 'שונה מקוד היציאה: המורה פותח/ת נעילה בלי לדעת איך יוצאים מהקיוסק'}</span>
+        </div>
         <div className="row" style={{ gap: 8 }}>
           <b>כל האפליקציות:</b>
           <select value={lock.all ?? ''} onChange={e => setLk('all', e.target.value)}>
@@ -102,7 +108,7 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
                 {MINS.map(m => <option key={m} value={m}>{m} דק׳</option>)}
               </select></div>)}
           </div></details>}
-        <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>נשמר בלחיצה על "שמירה" למטה. עובד בטאבלטים מגרסה 74 ומעלה.</p>
+        <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>נשמר בלחיצה על "שמירה" למטה. ברירת המחדל בכל בית ספר: נעילה כל 10 דקות.</p>
       </section>
       <section>
         <h4>מצב הטאבלטים</h4>

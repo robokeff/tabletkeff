@@ -34,8 +34,11 @@ object AppTimer {
         return 0
     }
 
-    private fun code() = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
-        ?.optString("exit_code")?.takeIf { it.isNotBlank() } ?: "1234"
+    // the school's lock code (separate from the exit code); old servers send only the exit code
+    private fun code(): String {
+        val st = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")
+        return st?.optString("lock_code")?.takeIf { it.isNotBlank() } ?: st?.optString("exit_code")?.takeIf { it.isNotBlank() } ?: "1234"
+    }
 
     /** Called on every window change from the accessibility service. */
     fun onWindow(svc: KioskAccessibilityService, pkg: String?) {
