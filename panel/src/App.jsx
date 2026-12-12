@@ -536,7 +536,7 @@ export function GroupPick({ groups, profiles = [], value, onPick, placeholder = 
   const cur = groups.find(g => g.id === value)
   const list = [...groups].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'he'))
     .filter(g => !q || (g.name + ' ' + (pn(g) || '')).toLowerCase().includes(q.toLowerCase()))
-  const pick = id => { setOpen(false); setQ(''); onPick(id) }
+  const pick = id => { setOpen(false); setQ(''); if (id) try { const u = JSON.parse(localStorage.getItem('tk_g_used') || '{}'); u[id] = Date.now(); localStorage.setItem('tk_g_used', JSON.stringify(u)) } catch {} onPick(id) }
   return (
     <span className={`gpick ${className}`} onClick={e => e.stopPropagation()}>
       <button type="button" className={`gsel ${cur ? '' : 'none'}`} onClick={() => setOpen(!open)}>{cur ? cur.name : placeholder} ▾</button>
@@ -613,7 +613,15 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
   const pendingCount = devices.filter(d => !d.group_id).length
   const toggleG = id => setOpenG(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all'); setOpenG(new Set([g.id])) } } }, [focus?.at])
+  // order: groups used last first (default), or A–Z. Usage is read once when the tab opens, so cards don't jump while working
+  const [gsort, setGsort] = useState(() => { try { return localStorage.getItem('tk_gsort') || 'recent' } catch { return 'recent' } })
+  useEffect(() => { try { localStorage.setItem('tk_gsort', gsort) } catch {} }, [gsort])
+  const [usedSnap] = useState(() => { try { return JSON.parse(localStorage.getItem('tk_g_used') || '{}') } catch { return {} } })
+  const touchG = id => { try { const u = JSON.parse(localStorage.getItem('tk_g_used') || '{}'); u[id] = Date.now(); localStorage.setItem('tk_g_used', JSON.stringify(u)) } catch {} }
+  const created = g => new Date(g.created_at || 0).getTime()
   const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
+    .sort((a, b) => gsort === 'az' ? a.name.localeCompare(b.name, 'he')
+      : ((usedSnap[b.id] || 0) - (usedSnap[a.id] || 0)) || (created(b) - created(a)))
   async function add() {
     if (!name.trim()) return
     if (groups.some(g => g.name.trim() === name.trim()) && !confirm(`כבר יש קבוצה בשם "${name.trim()}". ליצור עוד אחת?`)) return
@@ -640,6 +648,8 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
         <input placeholder="חיפוש קבוצה…" value={q} onChange={e => setQ(e.target.value)} />
         {[['active', `פעילות (${groups.filter(g => g.active).length})`], ['inactive', `לא פעילות (${groups.filter(g => !g.active).length})`], ['all', `הכול (${groups.length})`]].map(([k, t]) =>
           <button key={k} className={show === k ? 'navy small' : 'ghost small'} onClick={() => setShow(k)}>{t}</button>)}
+        <select value={gsort} onChange={e => setGsort(e.target.value)} title="מיון">
+          <option value="recent">🕘 בשימוש אחרון</option><option value="az">א–ב</option></select>
       </div>
       <div className="gcards">{list.map(g => {
         const ds = devices.filter(d => d.group_id === g.id)
@@ -648,7 +658,7 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
         const lesson = g.lesson?.target && new Date(g.lesson.until) > new Date()
         const locked = ds.some(d => d.manual_state === 'closed')
         const isOpen = openG.has(g.id)
-        return <div key={g.id} className={`gcard ${isOpen ? 'open' : ''} ${g.active ? '' : 'off'}`}>
+        return <div key={g.id} className={`gcard ${isOpen ? 'open' : ''} ${g.active ? '' : 'off'}`} onClickCapture={() => touchG(g.id)}>
           <button className="gcard-h" onClick={() => toggleG(g.id)} aria-expanded={isOpen}>
             <span className="gcard-ic">🏫</span>
             <span className="gcard-t"><b>{g.name}</b><small>{prof ? `📋 ${prof.name}` : 'ללא פרופיל'}{g.notes ? ` · ${g.notes}` : ''}</small></span>
