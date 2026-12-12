@@ -11,6 +11,9 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
   const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
   const prof = profiles.find(p => p.id === g.profile_id)
   const [code, setCode] = useState(g.exit_code || '')
+  const [lock, setLock] = useState(g.app_lock || {})
+  const setLk = (k, v) => setLock(l => { const n = { ...l }; if (v === '') delete n[k]; else n[k] = +v; return n })
+  const MINS = [5, 10, 15, 20, 30, 45, 60, 90]
   const [sch, setSch] = useState(g.schedule?.days ? g.schedule : { enabled: false, days: prof?.schedule?.days || {} })
   const [until, setUntil] = useState(hhmm(new Date(Date.now() + 60 * 60e3)))
   const [busy, setBusy] = useState(false)
@@ -31,7 +34,7 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
   async function refresh() { if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' }) }
   async function save() {
     setBusy(true)
-    const { error } = await sb.from('groups').update({ exit_code: code || null, schedule: sch }).eq('id', g.id)
+    const { error } = await sb.from('groups').update({ exit_code: code || null, schedule: sch, app_lock: lock }).eq('id', g.id)
     if (!error) await refresh()
     setBusy(false)
     toast(error ? error.message : `נשמר · נשלח ל-${ids.length} מכשירים`); if (!error) { load(); close() }
@@ -79,6 +82,27 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
           <input className="gcode" inputMode="numeric" placeholder={prof?.settings?.exit_code || '1234'} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} />
           <span className="muted">{code ? 'הקוד הזה גובר על הקוד שבפרופיל' : `ריק = הקוד של הפרופיל (${prof?.settings?.exit_code || '1234'})`}</span>
         </div>
+      </section>
+      <section>
+        <h4>⏱ נעילה בקוד אחרי זמן באפליקציה</h4>
+        <p className="muted" style={{ margin: '0 0 8px', fontSize: 13 }}>אחרי הזמן שנקבע, מסך נעילה מכסה את האפליקציה, והמורה מקיש את קוד היציאה של הקבוצה כדי להמשיך לסבב נוסף.</p>
+        <div className="row" style={{ gap: 8 }}>
+          <b>כל האפליקציות:</b>
+          <select value={lock.all ?? ''} onChange={e => setLk('all', e.target.value)}>
+            <option value="">לפי הפרופיל</option><option value="0">בלי נעילה</option>
+            {MINS.map(m => <option key={m} value={m}>כל {m} דק׳</option>)}
+          </select>
+        </div>
+        {(prof?.apps || []).length > 0 && <details style={{ marginTop: 8 }}><summary className="muted" style={{ cursor: 'pointer' }}>זמן שונה לאפליקציה מסוימת</summary>
+          <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+            {prof.apps.map(a => <div key={a.package} className="row" style={{ gap: 8 }}>
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
+              <select value={lock[a.package] ?? ''} onChange={e => setLk(a.package, e.target.value)}>
+                <option value="">כמו כולן</option><option value="0">בלי נעילה</option>
+                {MINS.map(m => <option key={m} value={m}>{m} דק׳</option>)}
+              </select></div>)}
+          </div></details>}
+        <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>נשמר בלחיצה על "שמירה" למטה. עובד בטאבלטים מגרסה 74 ומעלה.</p>
       </section>
       <section>
         <h4>מצב הטאבלטים</h4>
