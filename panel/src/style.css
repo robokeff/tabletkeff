@@ -984,3 +984,14 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .dhead { flex-wrap: wrap; }
 .dhead > div:nth-child(2) { min-width: 180px; }
 @media (max-width: 900px) { .dname { font-size: 15px; } .dhead .dacts { flex-basis: 100%; justify-content: flex-start; flex-wrap: wrap; } }
+.govw { display: grid; gap: 8px; }
+.govw-i { display: flex; align-items: center; gap: 12px; width: 100%; text-align: right; background: #fff; color: var(--navy); border: 1.5px solid #e3eaf2; border-radius: 14px; padding: 12px 16px; transition: border-color .15s, box-shadow .15s; }
+.govw-i:hover { border-color: #5AB9E9; box-shadow: 0 4px 14px rgba(30,43,62,.08); filter: none; }
+.govw-i.pend { background: #eef7fd; border-color: #bfe2f6; }
+.govw-ic { font-size: 24px; }
+.govw-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.govw-main b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.govw-stats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.govw-n { font-weight: 700; font-size: 16px; margin-inline-end: 4px; }
+.govw-go { font-size: 22px; color: #9aa7b6; }
+@media (max-width: 700px) { .govw-i { flex-wrap: wrap; } .govw-stats { flex-basis: 100%; justify-content: flex-start; } .govw-go { display: none; } }

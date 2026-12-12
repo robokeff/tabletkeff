@@ -239,6 +239,28 @@ function StatePill({ d }) {
   return <span className="pill p-open">פתוח{d.manual_state ? ' (ידני)' : ''}</span>
 }
 
+function GroupsOverview({ list, groups, profOf, onOpen }) {
+  const by = new Map()
+  list.forEach(d => { const k = d.group_id || 'none'; if (!by.has(k)) by.set(k, []); by.get(k).push(d) })
+  const rows = [...by.entries()].map(([k, ds]) => ({ k, ds, g: groups.find(g => g.id === k) }))
+    .sort((a, b) => (a.k === 'none' ? -1 : b.k === 'none' ? 1 : (a.g?.name || '').localeCompare(b.g?.name || '', 'he')))
+  if (!rows.length) return <p className="muted">אין מכשירים שמתאימים לסינון.</p>
+  return <div className="govw">{rows.map(({ k, ds, g }) => {
+    const on = ds.filter(online).length, low = ds.filter(d => d.battery != null && d.battery < 20).length
+    const closed = ds.filter(d => (d.manual_state || d.kiosk_state) === 'closed').length
+    return <button key={k} className={`govw-i ${k === 'none' ? 'pend' : ''}`} onClick={() => onOpen(k)}>
+      <span className="govw-ic">{k === 'none' ? '⏳' : '🏫'}</span>
+      <span className="govw-main"><b>{k === 'none' ? 'ממתינים לשיוך' : g?.name || 'קבוצה'}</b>
+        <span className="muted">{k === 'none' ? 'לחצו כדי לשייך' : profOf(ds[0])?.name || ''}</span></span>
+      <span className="govw-stats">
+        <span className="govw-n">{ds.length} <small>טאבלטים</small></span>
+        <span className="pill p-open">🟢 {on}</span>
+        {closed > 0 && <span className="pill p-pending">🔒 {closed}</span>}
+        {low > 0 && <span className="pill" style={{ background: '#fde8ee', color: '#c0335a' }}>🔋 {low}</span>}
+      </span><span className="govw-go">‹</span></button>
+  })}</div>
+}
+
 function Devices({ devices, groups, profiles = [], brands = [], library = [], load, toast, focus }) {
   const [q, setQ] = useState('')
   const [fg, setFg] = useState('all')
@@ -251,6 +273,9 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
   const [sort, setSort] = useState({ k: 'last_seen', dir: -1 })
   const [page, setPage] = useState(0)
   const PER = 50
+  // by-groups view: one line per school, click → its tablets
+  const [byGroup, setByGroup] = useState(() => { try { return localStorage.getItem('tk_dev_bygroup') !== '0' } catch { return true } })
+  useEffect(() => { try { localStorage.setItem('tk_dev_bygroup', byGroup ? '1' : '0') } catch {} }, [byGroup])
   const profOf = d => profiles.find(p => p.id === groups.find(g => g.id === d.group_id)?.profile_id)
   const models = [...new Set(devices.map(d => d.model).filter(Boolean))].sort()
   const versions = [...new Set(devices.map(d => d.android_version).filter(Boolean))].sort()
@@ -344,10 +369,15 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
           <select value={fk} onChange={e => setFk(e.target.value)}><option value="all">פתוח/סגור</option><option value="open">פתוח</option><option value="closed">סגור</option><option value="admin">מצב מנהל</option></select>
           <select value={fm} onChange={e => setFm(e.target.value)}><option value="all">כל הדגמים</option>{models.map(m => <option key={m}>{m}</option>)}</select>
           <select value={fa} onChange={e => setFa(e.target.value)}><option value="all">כל גרסאות אנדרואיד</option>{versions.map(m => <option key={m}>{m}</option>)}</select>
+          <button className={byGroup ? 'small' : 'ghost small'} onClick={() => setByGroup(!byGroup)}>🗂️ לפי קבוצות</button>
           <button className="ghost small" onClick={csv}>⬇ ייצוא לאקסל</button>
           <span className="muted">{list.length} מכשירים</span>
         </div>
-        {devices.length === 0 ? <p className="muted">אין עדיין מכשירים. עברו ללשונית "רישום מכשיר" כדי לחבר את הטאבלט הראשון.</p> :
+        {fg !== 'all' && byGroup && <div className="row" style={{ marginBottom: 10 }}>
+          <button className="ghost small" onClick={() => setFg('all')}>→ כל הקבוצות</button>
+          <b style={{ fontSize: 18 }}>{fg === 'none' ? 'ממתינים לשיוך' : gName(fg)}</b></div>}
+        {byGroup && fg === 'all' && devices.length > 0 ? <GroupsOverview list={list} groups={groups} profOf={profOf} onOpen={setFg} /> :
+        devices.length === 0 ? <p className="muted">אין עדיין מכשירים. עברו ללשונית "רישום מכשיר" כדי לחבר את הטאבלט הראשון.</p> :
           <div style={{ overflowX: 'auto' }}>
             <table>
               <thead><tr>
