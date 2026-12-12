@@ -96,7 +96,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
             <Info icon="📶" label="וויי-פיי">{d.ssid ? `${d.ssid}${info.wifi_rssi ? ` · ${info.wifi_rssi} dBm` : ''}` : null}</Info>
             <Info icon="📱" label="דגם ומערכת">{[d.manufacturer, d.model].filter(Boolean).join(' ')} · אנדרואיד {d.android_version}</Info>
-            <Info icon="🧰" label="גרסת Tabletkeff">{d.app_version}{info.agent_version ? ` (${info.agent_version})` : ''}</Info>
+            <Info icon="🧰" label="גרסת Tabletkeff">{d.app_version}{info.agent_version ? ` (${info.agent_version})` : ''}{+info.app_updated_at > 0 && <span className="muted"> · עודכנה {new Date(+info.app_updated_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>}</Info>
             <Info icon="💾" label="אחסון פנוי">{info.storage_free_gb != null ? `${gb(info.storage_free_gb)} מתוך ${gb(info.storage_total_gb)}` : null}</Info>
             <Info icon="🧠" label="זיכרון (RAM)">{info.ram_total_gb != null ? `${gb(info.ram_free_gb)} פנוי מתוך ${gb(info.ram_total_gb)}` : null}</Info>
             <Info icon="🌐" label="כתובת IP">{info.ip}</Info>
