@@ -54,8 +54,17 @@ ${wifiCmd(wifi, '"%ADB%"') ? `echo Connecting to Wi-Fi: ${wclean(wifi.ssid)}
 ${wifiCmd(wifi, '"%ADB%"')}
 timeout /t 6 /nobreak >nul
 "%ADB%" shell cmd wifi status | findstr /i /c:"connected to" || echo *** Wi-Fi not connected yet - check the network name/password in the panel, or connect on the screen.` : ''}
-rem files access, so photos can be deleted from the panel
+rem every special permission approved in advance: files, over other apps, system settings, usage, no battery saving
+echo Approving permissions...
 "%ADB%" shell appops set %PKG% MANAGE_EXTERNAL_STORAGE allow >nul 2>&1
+"%ADB%" shell appops set %PKG% SYSTEM_ALERT_WINDOW allow >nul 2>&1
+"%ADB%" shell appops set %PKG% WRITE_SETTINGS allow >nul 2>&1
+"%ADB%" shell appops set %PKG% GET_USAGE_STATS allow >nul 2>&1
+"%ADB%" shell appops set %PKG% RUN_IN_BACKGROUND allow >nul 2>&1
+"%ADB%" shell appops set %PKG% RUN_ANY_IN_BACKGROUND allow >nul 2>&1
+"%ADB%" shell dumpsys deviceidle whitelist +%PKG% >nul 2>&1
+"%ADB%" shell pm grant %PKG% android.permission.WRITE_SECURE_SETTINGS >nul 2>&1
+"%ADB%" shell pm grant %PKG% android.permission.POST_NOTIFICATIONS >nul 2>&1
 echo Making Tabletkeff the device manager...
 "%ADB%" shell dpm set-device-owner %PKG%/.AdminReceiver > "%TEMP%\\tk.txt" 2>&1
 findstr /c:"Success" "%TEMP%\\tk.txt" >nul && goto :owner
@@ -140,8 +149,14 @@ ${wifiCmd(wifi, '"$ADB"') ? `    echo "Connecting to Wi-Fi: ${wclean(wifi.ssid)}
     ${wifiCmd(wifi, '"$ADB"')}
     sleep 6
     "$ADB" shell cmd wifi status | grep -i "connected to" || echo "*** Wi-Fi not connected yet - check the network name/password in the panel, or connect on the screen."` : ''}
-    # files access, so photos can be deleted from the panel
-    "$ADB" shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+    # every special permission approved in advance: files, over other apps, system settings, usage, no battery saving
+    echo "Approving permissions..."
+    for OP in MANAGE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW WRITE_SETTINGS GET_USAGE_STATS RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND; do
+      "$ADB" shell appops set "$PKG" $OP allow >/dev/null 2>&1
+    done
+    "$ADB" shell dumpsys deviceidle whitelist +"$PKG" >/dev/null 2>&1
+    "$ADB" shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1
+    "$ADB" shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
     echo "Making Tabletkeff the device manager..."
     OUT=$("$ADB" shell dpm set-device-owner "$PKG/.AdminReceiver" 2>&1)
     OK=0
