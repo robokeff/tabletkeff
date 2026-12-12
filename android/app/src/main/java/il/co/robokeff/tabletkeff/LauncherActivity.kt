@@ -540,6 +540,19 @@ class LauncherActivity : Activity() {
             }
         }
         header.addView(updBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        // memory cleanup for the class: closes apps left open in the background
+        header.addView(TextView(this).apply {
+            text = "🧹"; textSize = 21f; gravity = Gravity.CENTER
+            contentDescription = tr("ניקוי זיכרון")
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener {
+                animate().rotationBy(25f).setDuration(120).withEndAction { animate().rotationBy(-25f).setDuration(120).start() }.start()
+                Thread {
+                    val mb = Care.freeRam(this@LauncherActivity); val (f, t) = Care.ramInfo(this@LauncherActivity)
+                    runOnUiThread { if (!isFinishing) Toast.makeText(this@LauncherActivity, "🧹 " + tr("הזיכרון נוקה") + " · ${if (mb > 0) "+$mb MB · " else ""}${f * 100 / maxOf(t, 1)}% " + tr("פנוי"), Toast.LENGTH_LONG).show() }
+                }.start()
+            }
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
         // admin entry: a small gear (protected by the admin code)
         header.addView(TextView(this).apply {
             text = "⚙"; textSize = 22f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER
