@@ -75,7 +75,8 @@ object PlayInstaller {
                 status[pkg] = "installing"
                 setCoverText(tr("מתקין אפליקציות…") + "\n" + (pkgs.indexOf(pkg) + 1) + " / " + pkgs.size)
                 val ok = installOne(ctx, pkg)
-                status[pkg] = if (ok) "installed" else status[pkg]?.takeIf { it.startsWith("failed") } ?: "failed: timeout"
+                status[pkg] = if (ok) (if (Installer.installedVersion(ctx, pkg) != null) "installed" else "downloading")
+                    else status[pkg]?.takeIf { it.startsWith("failed") } ?: "failed: timeout"
                 // the store asked to sign in: the rest would fail the same way, stop now
                 if (status[pkg] == "failed: no google account") cancelled = true
             }
@@ -84,6 +85,11 @@ object PlayInstaller {
                 hideCover(ctx)
                 ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             }
+            // the store keeps downloading in the background while the tablet is already free to use
+            val queued = pkgs.filter { status[it] == "downloading" }
+            val until = System.currentTimeMillis() + 20 * 60_000
+            while (queued.any { Installer.installedVersion(ctx, it) == null } && System.currentTimeMillis() < until && !cancelled) Thread.sleep(5000)
+            queued.forEach { status[it] = if (Installer.installedVersion(ctx, it) != null) "installed" else "failed: timeout" }
             allowStore(ctx, false)
             Sync.now(ctx)   // re-applies "block installs" and shows the new tiles
         }
@@ -95,6 +101,7 @@ object PlayInstaller {
         mainHandler.post { runCatching { ctx.startActivity(open) } }
         val start = System.currentTimeMillis()
         var clicked = false
+        var clickedAt = 0L
         while (System.currentTimeMillis() - start < 3 * 60_000) {
             Thread.sleep(1500)
             if (cancelled) return false
@@ -107,7 +114,9 @@ object PlayInstaller {
             // store asks to sign in → no Google account on this tablet
             if (find(root, Regex("^(כניסה|היכנס|sign in|تسجيل الدخول)$", RegexOption.IGNORE_CASE)) != null && find(root, INSTALL) == null) { status[pkg] = "failed: no google account"; return false }
             val btn = find(root, INSTALL) ?: find(root, ACCEPT)
-            if (btn != null && !clicked) { click(btn); clicked = true; setCoverText(tr("מוריד ומתקין…")) }
+            if (btn != null && !clicked) { click(btn); clicked = true; clickedAt = System.currentTimeMillis(); setCoverText(tr("מוריד ומתקין…")) }
+            // the download started (no install button any more): go on, the store finishes it in the background
+            else if (btn == null && clicked && System.currentTimeMillis() - clickedAt > 4000) return true
             else if (btn != null && clicked && System.currentTimeMillis() - start > 60_000) { click(btn) }   // pressed but nothing happened
         }
         return Installer.installedVersion(ctx, pkg) != null
