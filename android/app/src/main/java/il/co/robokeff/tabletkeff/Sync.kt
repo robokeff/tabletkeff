@@ -554,7 +554,22 @@ object Installer {
     fun installFromUrl(ctx: Context, url: String) {
         val f = File(ctx.cacheDir, "dl-${System.currentTimeMillis()}.apk")
         try {
-            download(url, f)
+            if (url.endsWith(".parts.json")) {
+                // a big APK uploaded in parts (storage allows 50MB per file): download every part and join them
+                val tmp = File(ctx.cacheDir, "parts-${System.currentTimeMillis()}.json")
+                download(url, tmp)
+                val j = org.json.JSONObject(tmp.readText()); tmp.delete()
+                val parts = j.getJSONArray("parts")
+                f.outputStream().use { out ->
+                    for (i in 0 until parts.length()) {
+                        val p = File(ctx.cacheDir, "part-$i")
+                        download(parts.getString(i), p)
+                        p.inputStream().use { it.copyTo(out) }
+                        p.delete()
+                    }
+                }
+                if (j.optLong("size", 0) > 0 && f.length() != j.optLong("size")) throw IllegalStateException("קובץ חלקי (${f.length()})")
+            } else download(url, f)
             install(ctx, f)
         } finally {
             f.delete()

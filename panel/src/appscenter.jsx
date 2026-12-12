@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react'
 import { sb } from './supabase.js'
 import { AppIcon, playSearch } from './profiles.jsx'
-import { apkInfo, apkIcon } from './apkinfo.js'
+import { apkInfo, apkIcon, uploadApkFile } from './apkinfo.js'
 
 export function AppsCenter({ library = [], profiles = [], groups = [], load, toast }) {
   const apps = library.filter(x => x.kind === 'app')
@@ -37,11 +37,7 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
     try {
       setUp('קורא את הקובץ…')
       const info = await apkInfo(file)
-      setUp(`מעלה ${(file.size / 1048576).toFixed(1)}MB…`)
-      const path = `${info.package}/${info.versionCode || Date.now()}-${Date.now().toString(36)}.apk`
-      const { error } = await sb.storage.from('apks').upload(path, file, { upsert: true, contentType: 'application/vnd.android.package-archive' })
-      if (error) throw error
-      const url = sb.storage.from('apks').getPublicUrl(path).data.publicUrl
+      const url = await uploadApkFile(sb, file, info.package, info.versionCode, setUp)
       const old = apps.find(a => a.package === info.package)
       // its picture: from inside the APK, otherwise the store's picture for the same package
       let icon = old?.icon_url || ''
