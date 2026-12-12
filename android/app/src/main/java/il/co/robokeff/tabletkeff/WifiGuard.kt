@@ -33,9 +33,9 @@ object WifiGuard {
         runCatching {
             val cm = app.getSystemService(ConnectivityManager::class.java)
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(n: Network) = check()
-                override fun onLost(n: Network) = check()
-                override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) = check()
+                override fun onAvailable(n: Network) { check() }
+                override fun onLost(n: Network) { check() }
+                override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) { check() }
             })
         }
         tick()
@@ -49,12 +49,12 @@ object WifiGuard {
         c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }.getOrDefault(true)
 
-    private fun check() = mainHandler.post {
+    private fun check() { mainHandler.post {
         if (online()) { lostAt = 0; lastShown = 0; hide(); return@post }
         val now = System.currentTimeMillis()
         if (lostAt == 0L) { lostAt = now; mainHandler.postDelayed({ check() }, FIRST_DELAY + 1000); return@post }
         if (card == null && now - lostAt >= FIRST_DELAY && now - lastShown >= REPEAT && !Prefs.adminMode) show()
-    }
+    } }
 
     private fun show() {
         val svc = KioskAccessibilityService.instance ?: return
