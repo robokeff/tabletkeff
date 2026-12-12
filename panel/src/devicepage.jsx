@@ -26,6 +26,7 @@ const Info = ({ icon, label, children }) => (
 
 export function DevicePage({ d, groups, profiles, brands = [], library = [], load, toast, close }) {
   const [apkPick, setApkPick] = useState(false)
+  const gAcc = !!d.info?.google_account || Object.values(d.info?.play_status || {}).some(v => v === 'installed' || v === 'installing')
   const [tab, setTab] = useState('overview')
   const [remote, setRemote] = useState(false)
   const [cmds, setCmds] = useState([])
@@ -86,7 +87,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
             <Info icon="🏫" label="קבוצה">
               <GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => { await activateGroup(groups, v); patch({ group_id: v, status: 'active' }, 'assign_group') }} /></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
-            <Info icon="👤" label="חשבון Google">{d.info?.google_account || 'לא זוהה (אנדרואיד לפעמים מסתיר)'}</Info>
+            <Info icon="👤" label="חשבון Google">{gAcc ? <span className="pill p-open">✅ מחובר{d.info?.google_account ? ` · ${d.info.google_account}` : ''}</span> : <span className="pill p-pending">לא מחובר / לא זוהה</span>}</Info>
             {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">
               {Object.entries(d.info.play_status).map(([k, v]) => <div key={k} style={{ fontSize: 12 }} dir="ltr">{k.split('.').slice(-1)[0]}: {({ installing: '⏳ מותקנת', installed: '✓ הותקנה' })[v] || (v.startsWith('failed: paid') ? '💳 בתשלום – צריך לקנות' : v.startsWith('failed') ? '✕ נכשלה' : v.includes('google') ? (v.startsWith('failed') ? '✕ אין חשבון Google בחנות' : 'מחכה לחשבון Google') : v.includes('quiet') ? '⏳ מחכה לרגע שקט במסך הבית' : v.includes('using') ? '⏳ מחכה – הטאבלט בשימוש' : v.startsWith('failed: not available') ? '✕ לא זמינה למכשיר הזה' : v.includes('accessibility') ? 'מחכה לנגישות' : v)}</div>)}</Info>}
             <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>
@@ -172,7 +173,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
                 ['restart', '♻️', 'הפעלה מחדש של Tabletkeff', () => cmd('restart_app', {}, 'הפעלה מחדש')],
                 ['relock', '🔐', 'נעילת קיוסק', () => cmd('relock', {}, 'נעילת קיוסק')],
                 ['apps', '📦', 'סנכרון רשימת אפליקציות', () => cmd('sync_apps', {}, 'סנכרון')],
-                ['gacc', '👤', 'חיבור חשבון Google', () => cmd('add_google_account', {}, 'חשבון Google')],
+                ['gacc', gAcc ? '✅' : '👤', gAcc ? `חשבון Google מחובר${d.info?.google_account ? ` · ${d.info.google_account}` : ''}` : 'חיבור חשבון Google', () => gAcc ? toast('חשבון Google כבר מחובר לטאבלט הזה') : cmd('add_google_account', {}, 'חשבון Google')],
                 ['play', '📲', 'התקנת אפליקציות מהחנות', () => cmd('install_play', {}, 'התקנה מהחנות')],
                 ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
                 ['clear', '🧹', 'ניקוי נתוני אפליקציה', () => { const t = prompt('שם החבילה (package)'); t && cmd('clear_app', { package: t.trim() }, 'ניקוי') }],
@@ -182,7 +183,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
                   if (prompt('המכשיר יימחק מהפאנל. אם הוא עדיין מחובר, הוא יירשם מחדש כממתין לשיוך. כדי לאשר הקלידו: מחק') !== 'מחק') return
                   await sb.from('devices').delete().eq('id', d.id); await sb.from('audit_log').insert({ action: 'device_deleted', details: { name: d.name } }); toast('המכשיר נמחק'); load(); close()
                 }],
-              ].map(([k, i, t, f]) => <button key={k} className={`actbtn ${['wipe', 'reboot', 'delete', 'unlockall'].includes(k) ? 'danger' : ''}`} onClick={f}><span>{i}</span>{t}</button>)}
+              ].map(([k, i, t, f]) => <button key={k} className={`actbtn ${['wipe', 'reboot', 'delete', 'unlockall'].includes(k) ? 'danger' : ''} ${k === 'gacc' && gAcc ? 'ok' : ''}`} onClick={f}><span>{i}</span>{t}</button>)}
             </div>)}
           {tab === 'apps' && (!d.installed_apps ? <p className="muted">הרשימה עוד לא התקבלה. לחצו "סנכרון רשימת אפליקציות" בלשונית הפעולות.</p> : <>
             <div className="toolbar"><input className="search" placeholder="חיפוש אפליקציה…" value={aq} onChange={e => setAq(e.target.value)} />
