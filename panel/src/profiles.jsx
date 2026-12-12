@@ -404,8 +404,12 @@ function SettingsTab({ draft, set }) {
       <Row title="חסימת אתרים שלא ברשימה" desc="רק אתרים מהפרופיל (במסך הבית או מאושרים) נפתחים"><Sw k="restrict_sites" /></Row>
       {s.restrict_sites && <Row title="דומיינים מותרים נוספים" desc="מופרדים בפסיק, למשל google.com">
         <input dir="ltr" value={(s.allowed_domains || []).join(', ')} onChange={e => set(['settings', 'allowed_domains'], e.target.value.split(',').map(x => x.trim()).filter(Boolean))} style={{ width: 280 }} /></Row>}
-      <Row title="כיבוי מסך אחרי" desc="בשניות, 0 = ברירת המחדל של המכשיר">
-        <input type="number" value={s.screen_timeout_sec || 0} onChange={e => set(['settings', 'screen_timeout_sec'], +e.target.value)} style={{ width: 110 }} /></Row>
+      <Row title="כיבוי מסך (שינה) אחרי" desc="כמה זמן בלי מגע עד שהמסך נכבה. &quot;תמיד דולק&quot; = הטאבלט לא נכנס לשינה">
+        <select value={s.screen_timeout_sec || 0} onChange={e => set(['settings', 'screen_timeout_sec'], +e.target.value)}>
+          <option value={0}>ברירת המחדל של הטאבלט</option>
+          {[[30, '30 שניות'], [60, 'דקה'], [120, '2 דקות'], [300, '5 דקות'], [600, '10 דקות'], [1800, '30 דקות'], [3600, 'שעה'], [2147483, '☀️ תמיד דולק – בלי שינה']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          {![0, 30, 60, 120, 300, 600, 1800, 3600, 2147483].includes(s.screen_timeout_sec || 0) && <option value={s.screen_timeout_sec}>{s.screen_timeout_sec} שניות</option>}
+        </select></Row>
       <Row title="בהירות מסך" desc="0 = ללא שינוי">
         <input type="range" min="0" max="255" value={s.brightness || 0} onChange={e => set(['settings', 'brightness'], +e.target.value)} /> <span className="muted">{s.brightness ? Math.round(s.brightness / 2.55) + '%' : 'ללא שינוי'}</span></Row>
       <Row title="חסימת מצלמה" desc="חוץ מאפליקציות שסומן להן &quot;📷 מותר להשתמש במצלמה&quot; בדף אפליקציות"><Sw k="block_camera" /></Row>
