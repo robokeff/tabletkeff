@@ -566,7 +566,10 @@ class LauncherActivity : Activity() {
         }
         header.addView(updBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         header.addView(TextView(this).apply {
-            text = "v" + BuildConfig.VERSION_CODE; textSize = 12f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER
+            // version + when this tablet last updated it
+            val upd = runCatching { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }.getOrDefault(0L)
+            text = "v" + BuildConfig.VERSION_CODE + (if (upd > 0) " · " + java.text.SimpleDateFormat("d.M HH:mm", java.util.Locale.US).format(java.util.Date(upd)) else "")
+            textSize = 12f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER
             background = rounded(0xFFEEF2F6.toInt(), dp(10).toFloat()); setPadding(dp(8), dp(2), dp(8), dp(2))
             contentDescription = tr("גרסה")
         }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4); gravity = Gravity.CENTER_VERTICAL })

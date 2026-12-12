@@ -418,6 +418,7 @@ object Telemetry {
         .put("model", Build.MODEL)
         .put("android_version", Build.VERSION.RELEASE)
         .put("app_version", BuildConfig.VERSION_CODE)
+        .put("app_updated_at", runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L))
 
     @Suppress("DEPRECATION")
     fun details(ctx: Context): JSONObject {
