@@ -963,7 +963,7 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .sn-foot .ghost { color: #fff; border-color: rgba(255,255,255,.3); background: transparent; }
 .sn-dim { display: none; }
 .shell-main { min-width: 0; }
-.topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 12px 26px; background: rgba(255,255,255,.88); backdrop-filter: blur(10px); border-bottom: 1px solid #e3eaf2; }
+.topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 12px 26px; background: #fff; border-bottom: 1px solid #e3eaf2; box-shadow: 0 2px 10px rgba(30,43,62,.04); }
 .topbar-title { margin: 0; font-size: 22px; color: var(--navy); white-space: nowrap; flex: 1; }
 .topbar .gsearch { max-width: 380px; }
 .burger2, .topbar-logo { display: none; }
