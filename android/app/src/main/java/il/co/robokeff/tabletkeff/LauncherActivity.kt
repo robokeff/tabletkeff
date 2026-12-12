@@ -121,7 +121,7 @@ class LauncherActivity : Activity() {
         super.onResume()
         applyOrientation(this)
         window.decorView.layoutDirection = if (Lang.rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        Sync.onChange = { render(); if (Kiosk.onHome && singlePending == null) maybeSingleApp() }
+        Sync.onChange = { render(); if (Kiosk.onHome && singlePending == null) maybeSingleApp(); maybeAskAccount() }
         Sync.onMessage = { showMessage(it) }
         Sync.onUpdating = { v -> showUpdating(v) }
         // Google account for Play installs: ask once right after setup, relock when it's added
@@ -437,6 +437,31 @@ class LauncherActivity : Activity() {
         // if the install did not happen (no network…), close the window after 3 minutes
         mainHandler.postDelayed({ if (Prefs.updatingTo == v) { updDialog?.dismiss(); Prefs.updatingTo = 0 } }, 180_000)
     }
+    /**
+     * Store apps waiting but no Google account: open the "add account" screen by itself
+     * (on the home screen, every 30 minutes at most, 4 times a day), so the tablet does not stay without its apps.
+     */
+    private var lastAccountAsk = 0L
+    private var accountAsks = 0
+    private var accountAskDay = 0
+    private fun maybeAskAccount() {
+        if (isFinishing || Prefs.adminMode || Prefs.accountPending || !Kiosk.onHome) return
+        val prof = Prefs.lastSync?.optJSONObject("profile") ?: return
+        if (prof.optJSONObject("settings")?.optBoolean("google_account_setup", true) == false) return
+        if (PlayInstaller.googleAccount(this) != null) return
+        val play = prof.optJSONArray("apps")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+            .filter { it.optString("apk_url").isBlank() }.map { it.optString("package") } } ?: return
+        if (play.isEmpty()) return
+        // an app from the store is already here → the account exists (some tablets hide it from us)
+        if (play.any { Installer.installedVersion(this, it) != null }) return
+        val day = (System.currentTimeMillis() / 86_400_000L).toInt()
+        if (day != accountAskDay) { accountAskDay = day; accountAsks = 0 }
+        if (accountAsks >= 4 || System.currentTimeMillis() - lastAccountAsk < 30 * 60_000L) return
+        lastAccountAsk = System.currentTimeMillis(); accountAsks++
+        Toast.makeText(this, tr("כדי להתקין את האפליקציות צריך לחבר חשבון Google"), Toast.LENGTH_LONG).show()
+        mainHandler.postDelayed({ if (!isFinishing && Kiosk.onHome) PlayInstaller.openAddAccount(this) }, 2500)
+    }
+
     private fun checkUpdated() {
         val now = BuildConfig.VERSION_CODE
         val before = Prefs.lastVersion
