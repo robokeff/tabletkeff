@@ -154,11 +154,20 @@ export async function uploadApkFile(sb, file, pkg, versionCode, onProgress = () 
     onProgress(`מעלה ${Math.round(i * 100 / n)}% · חלק ${i + 1} מתוך ${n} (${(file.size / 1048576).toFixed(0)}MB)…`)
     const p = `${base}.part${i + 1}`
     let error
-    for (let tries = 0; tries < 3; tries++) {   // a part that failed on the way is sent again
-      ({ error } = await sb.storage.from('apks').upload(p, file.slice(i * PART, Math.min(file.size, (i + 1) * PART)), { upsert: true, contentType: 'application/octet-stream' }))
+    for (let tries = 0; tries < 5; tries++) {   // a part that failed or got stuck (no answer for 90s) is sent again
+      if (tries) { onProgress(`חלק ${i + 1} נתקע – מנסה שוב (${tries + 1}/5)…`); await new Promise(r => setTimeout(r, 2000 * tries)) }
+      const blob = file.slice(i * PART, Math.min(file.size, (i + 1) * PART))
+      ;({ error } = await Promise.race([
+        sb.storage.from('apks').upload(p, blob, { upsert: true, contentType: 'application/octet-stream' }),
+        new Promise(r => setTimeout(() => r({ error: new Error('אין תשובה מהשרת 90 שניות') }), 90000)),
+      ]))
       if (!error) break
     }
-    if (error) throw new Error(`חלק ${i + 1} לא עלה: ${error.message}`)
+    if (error) {   // leave no half upload behind
+      const done = Array.from({ length: i + 1 }, (_, k) => `${base}.part${k + 1}`)
+      sb.storage.from('apks').remove(done).catch(() => {})
+      throw new Error(`חלק ${i + 1} לא עלה אחרי 5 ניסיונות: ${error.message}. בדוק את החיבור לאינטרנט ונסה שוב.`)
+    }
     parts.push(pub(p))
   }
   const list = new Blob([JSON.stringify({ size: file.size, parts })], { type: 'application/json' })
