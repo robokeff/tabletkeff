@@ -51,7 +51,7 @@ jobs:
           path: tabletkeff.apk
 
       - name: Publish release
-        if: env.KEYSTORE_PATH != ''
+        if: env.KEYSTORE_PATH != '' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -59,7 +59,7 @@ jobs:
           gh release create "$TAG" tabletkeff.apk --title "Tabletkeff $TAG" --notes "גרסה $GITHUB_RUN_NUMBER" --latest
 
       - name: Tell the tablets about the new version
-        if: env.KEYSTORE_PATH != ''
+        if: env.KEYSTORE_PATH != '' && github.ref == 'refs/heads/main'
         env:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: |
