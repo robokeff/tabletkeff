@@ -71,42 +71,74 @@ object AppTimer {
     private fun show(svc: KioskAccessibilityService, pkg: String) {
         fun dp(v: Int) = (v * svc.resources.displayMetrics.density).toInt()
         fun rnd(bg: Int, r: Int) = GradientDrawable().apply { cornerRadius = dp(r).toFloat(); setColor(bg) }
+        val land = svc.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         var typed = ""
-        val dots = TextView(svc).apply { textSize = 34f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER; text = "····"; setPadding(0, dp(6), 0, dp(10)) }
-        val note = TextView(svc).apply { textSize = 16f; setTextColor(0xFFC0392B.toInt()); gravity = Gravity.CENTER }
-        fun redraw() { dots.text = if (typed.isEmpty()) "····" else "●".repeat(typed.length) }
-        val pad = GridLayout(svc).apply { columnCount = 3 }
-        (listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓")).forEach { k ->
+        // four code boxes that fill up as the teacher types
+        val boxes = LinearLayout(svc).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        val note = TextView(svc).apply { textSize = 15f; setTextColor(0xFFE94E77.toInt()); gravity = Gravity.CENTER; minHeight = dp(22) }
+        fun redraw() {
+            boxes.removeAllViews()
+            val n = maxOf(4, typed.length)
+            for (k in 0 until n) boxes.addView(TextView(svc).apply {
+                text = if (k < typed.length) "●" else ""; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Brand.NAVY)
+                background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(if (k < typed.length) 0xFFE6F4FC.toInt() else Color.WHITE)
+                    setStroke(dp(2), if (k == typed.length) Brand.BLUE else 0xFFD5DEE8.toInt()) }
+            }, LinearLayout.LayoutParams(dp(52), dp(58)).apply { setMargins(dp(5), 0, dp(5), 0) })
+        }
+        redraw()
+        val pad = GridLayout(svc).apply { columnCount = 3; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓").forEach { k ->
             pad.addView(TextView(svc).apply {
-                text = k; textSize = 28f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
-                setTextColor(if (k == "✓") Color.WHITE else Brand.NAVY)
-                background = rnd(if (k == "✓") Brand.BLUE else 0xFFEEF2F6.toInt(), 18)
+                text = k; textSize = 26f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(when (k) { "✓" -> Color.WHITE; "⌫" -> 0xFF6B7A90.toInt(); else -> Brand.NAVY })
+                background = when (k) { "✓" -> rnd(0xFF6FB23A.toInt(), 40); "⌫" -> rnd(0xFFF1F4F8.toInt(), 40); else -> rnd(0xFFEEF6FC.toInt(), 40) }
                 setOnClickListener {
                     when (k) {
                         "⌫" -> typed = typed.dropLast(1)
                         "✓" -> if (typed == code()) { used[pkg] = 0L; lastSeen[pkg] = System.currentTimeMillis(); hide(); return@setOnClickListener }
-                               else { typed = ""; note.text = tr("קוד שגוי") }
-                        else -> if (typed.length < 8) typed += k
+                               else { typed = ""; note.text = tr("קוד שגוי, נסו שוב") }
+                        else -> { note.text = ""; if (typed.length < 8) typed += k }
                     }
                     redraw()
                 }
-            }, GridLayout.LayoutParams().apply { width = dp(96); height = dp(72); setMargins(dp(6), dp(6), dp(6), dp(6)) })
+            }, GridLayout.LayoutParams().apply { width = dp(80); height = dp(66); setMargins(dp(7), dp(6), dp(7), dp(6)) })
         }
-        val box = LinearLayout(svc).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = true
-            setBackgroundColor(0xF01E2B3E.toInt())
-            addView(LinearLayout(svc).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-                background = rnd(Color.WHITE, 28); setPadding(dp(30), dp(24), dp(30), dp(20))
-                addView(TextView(svc).apply { text = "⏱"; textSize = 54f; gravity = Gravity.CENTER })
-                addView(TextView(svc).apply { text = tr("הזמן באפליקציה הסתיים"); textSize = 26f; setTextColor(Brand.NAVY); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
-                addView(TextView(svc).apply { text = tr("כדי להמשיך, המורה מקיש/ה את הקוד"); textSize = 17f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER })
-                addView(dots); addView(note); addView(pad)
-                addView(TextView(svc).apply {
-                    text = "🏠 " + tr("למסך הבית"); textSize = 18f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0)
-                    setOnClickListener { hide(); runCatching { svc.startActivity(Intent(svc, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }
-                })
-            }, LinearLayout.LayoutParams(-2, -2))
+        val head = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(android.widget.ImageView(svc).apply { setImageResource(R.drawable.logo); adjustViewBounds = true },
+                LinearLayout.LayoutParams(-2, dp(if (land) 96 else 110)))
+            addView(TextView(svc).apply {
+                text = "🔒"; textSize = 30f; gravity = Gravity.CENTER
+                background = rnd(0xFFEEF6FC.toInt(), 40); setPadding(dp(14), dp(8), dp(14), dp(8))
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+            addView(TextView(svc).apply { text = tr("הטאבלט נעול"); textSize = 30f; setTextColor(Brand.NAVY); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(2)) })
+            addView(TextView(svc).apply { text = tr("הזמן באפליקציה הסתיים"); textSize = 17f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER })
+            addView(TextView(svc).apply { text = tr("כדי להמשיך, המורה מקיש/ה קוד"); textSize = 17f; setTextColor(Brand.BLUE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
+        }
+        val entry = LinearLayout(svc).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(boxes); addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }); addView(pad)
+            addView(TextView(svc).apply {
+                text = "🏠  " + tr("חזרה למסך הבית"); textSize = 17f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER
+                background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setStroke(dp(2), 0xFFD5DEE8.toInt()) }
+                setPadding(dp(22), dp(10), dp(22), dp(10))
+                setOnClickListener { hide(); runCatching { svc.startActivity(Intent(svc, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+        }
+        val card = LinearLayout(svc).apply {
+            orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = rnd(Color.WHITE, 32); elevation = dp(16).toFloat()
+            setPadding(dp(34), dp(26), dp(34), dp(24))
+            addView(head, LinearLayout.LayoutParams(-2, -2).apply { if (land) marginEnd = dp(40) else bottomMargin = dp(16) })
+            addView(entry)
+        }
+        val box = android.widget.FrameLayout(svc).apply {
+            isClickable = true
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xF21E2B3E.toInt(), 0xF22B4466.toInt(), 0xF21E2B3E.toInt()))
+            addView(card, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            addView(TextView(svc).apply { text = "Tabletkeff · RoboKeff"; textSize = 13f; setTextColor(0x99FFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(14)) },
+                android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         }
         val lp = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT)
