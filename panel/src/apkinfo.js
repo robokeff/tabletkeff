@@ -136,7 +136,7 @@ export async function apkInfo(file) {
 export async function uploadApkFile(sb, file, pkg, versionCode, onProgress = () => {}) {
   const base = `${pkg}/${versionCode || Date.now()}-${Date.now().toString(36)}`
   const pub = p => sb.storage.from('apks').getPublicUrl(p).data.publicUrl
-  const PART = 40 * 1024 * 1024
+  const PART = 8 * 1024 * 1024   // small parts: steady progress, and one slow part does not stall everything
   if (file.size <= 45 * 1024 * 1024) {
     onProgress(`מעלה ${(file.size / 1048576).toFixed(1)}MB…`)
     const { error } = await sb.storage.from('apks').upload(`${base}.apk`, file, { upsert: true, contentType: 'application/vnd.android.package-archive' })
@@ -145,10 +145,14 @@ export async function uploadApkFile(sb, file, pkg, versionCode, onProgress = () 
   }
   const n = Math.ceil(file.size / PART), parts = []
   for (let i = 0; i < n; i++) {
-    onProgress(`מעלה חלק ${i + 1} מתוך ${n} (${(file.size / 1048576).toFixed(0)}MB)…`)
+    onProgress(`מעלה ${Math.round(i * 100 / n)}% · חלק ${i + 1} מתוך ${n} (${(file.size / 1048576).toFixed(0)}MB)…`)
     const p = `${base}.part${i + 1}`
-    const { error } = await sb.storage.from('apks').upload(p, file.slice(i * PART, Math.min(file.size, (i + 1) * PART)), { upsert: true, contentType: 'application/octet-stream' })
-    if (error) throw error
+    let error
+    for (let tries = 0; tries < 3; tries++) {   // a part that failed on the way is sent again
+      ({ error } = await sb.storage.from('apks').upload(p, file.slice(i * PART, Math.min(file.size, (i + 1) * PART)), { upsert: true, contentType: 'application/octet-stream' }))
+      if (!error) break
+    }
+    if (error) throw new Error(`חלק ${i + 1} לא עלה: ${error.message}`)
     parts.push(pub(p))
   }
   const list = new Blob([JSON.stringify({ size: file.size, parts })], { type: 'application/json' })
