@@ -7,6 +7,53 @@ async function inflateRaw(bytes) {
   return new Uint8Array(await out.arrayBuffer())
 }
 
+function entries(buf) {
+  const v = new DataView(buf)
+  let eocd = -1
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break }
+  if (eocd < 0) return []
+  const count = v.getUint16(eocd + 10, true), out = []
+  let p = v.getUint32(eocd + 16, true)
+  for (let n = 0; n < count; n++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), usize = v.getUint32(p + 24, true)
+    const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true)
+    out.push({ name: new TextDecoder().decode(new Uint8Array(buf, p + 46, nlen)), method, csize, usize, local: v.getUint32(p + 42, true) })
+    p += 46 + nlen + xlen + clen
+  }
+  return out
+}
+async function entryBytes(buf, e) {
+  const v = new DataView(buf)
+  const lnlen = v.getUint16(e.local + 26, true), lxlen = v.getUint16(e.local + 28, true)
+  const data = new Uint8Array(buf, e.local + 30 + lnlen + lxlen, e.csize)
+  return e.method === 0 ? data : inflateRaw(data)
+}
+const DENS = ['xxxhdpi', 'xxhdpi', 'xhdpi', 'hdpi', 'mdpi']
+/** The launcher picture inside the APK (png/webp), best density first. → Blob or null */
+export async function apkIcon(file) {
+  const buf = await file.arrayBuffer()
+  const all = entries(buf).filter(e => /^res\/.*\.(png|webp)$/i.test(e.name) && e.usize > 1500)
+  const named = all.filter(e => /(mipmap|drawable)[^/]*\/(ic_launcher|app_icon|icon|ic_app|logo|launcher)[^/]*\.(png|webp)$/i.test(e.name) && !/(foreground|background|round_bg|notification|splash)/i.test(e.name))
+  const score = e => { const d = DENS.findIndex(x => e.name.includes(x)); return (d < 0 ? 9 : d) * 10 + (/round/i.test(e.name) ? 1 : 0) }
+  let pick = named.sort((a, b) => score(a) - score(b))[0] || all.filter(e => /mipmap/i.test(e.name)).sort((a, b) => b.usize - a.usize)[0]
+  let bytes = pick ? await entryBytes(buf, pick) : null
+  // shrunk apps hide the names (res/ab.png): take the biggest square PNG between 96 and 512 px
+  if (!pick) {
+    let best = null
+    for (const e of all.filter(e => /\.png$/i.test(e.name)).sort((a, b) => b.usize - a.usize).slice(0, 25)) {
+      const b = await entryBytes(buf, e)
+      if (b.length < 24 || b[12] !== 0x49 || b[13] !== 0x48) continue   // IHDR
+      const dv = new DataView(b.buffer, b.byteOffset, b.byteLength)
+      const w = dv.getUint32(16), h = dv.getUint32(20)
+      if (w === h && w >= 96 && w <= 512 && (!best || w > best.w)) best = { e, b, w }
+    }
+    if (!best) return null
+    pick = best.e; bytes = best.b
+  }
+  return new Blob([bytes], { type: pick.name.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/png' })
+}
+
 async function manifestBytes(buf) {
   const v = new DataView(buf)
   // end of central directory: scan back from the end

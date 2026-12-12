@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react'
 import { sb } from './supabase.js'
 import { AppIcon, playSearch } from './profiles.jsx'
-import { apkInfo } from './apkinfo.js'
+import { apkInfo, apkIcon } from './apkinfo.js'
 
 export function AppsCenter({ library = [], profiles = [], groups = [], load, toast }) {
   const apps = library.filter(x => x.kind === 'app')
@@ -42,12 +42,24 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
       if (error) throw error
       const url = sb.storage.from('apks').getPublicUrl(path).data.publicUrl
       const old = apps.find(a => a.package === info.package)
-      const row = { kind: 'app', title: old?.title || info.label || file.name.replace(/\.apk$/i, ''), package: info.package, apk_url: url, version_code: info.versionCode, source: 'apk' }
+      // its picture: from inside the APK, otherwise the store's picture for the same package
+      let icon = old?.icon_url || ''
+      try {
+        setUp('מחפש תמונה…')
+        const b = await apkIcon(file)
+        if (b) {
+          const ip = `appicons/${info.package}-${Date.now().toString(36)}.${b.type === 'image/webp' ? 'webp' : 'png'}`
+          const { error: ie } = await sb.storage.from('media').upload(ip, b, { upsert: true, contentType: b.type })
+          if (!ie) icon = sb.storage.from('media').getPublicUrl(ip).data.publicUrl
+        }
+        if (!b && !icon) { const r = await playSearch({ pkg: info.package }); icon = r?.[0]?.icon_url || '' }
+      } catch {}
+      const row = { kind: 'app', title: old?.title || info.label || file.name.replace(/\.apk$/i, ''), package: info.package, apk_url: url, version_code: info.versionCode, source: 'apk', icon_url: icon }
       const { error: e2 } = old ? await sb.from('library').update(row).eq('id', old.id) : await sb.from('library').insert(row)
       if (e2) throw e2
       // profiles that already have it get the new file and version
       for (const p of profiles.filter(p => (p.apps || []).some(a => a.package === info.package)))
-        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === info.package ? { ...a, apk_url: url, version_code: info.versionCode, source: 'apk' } : a), updated_at: new Date().toISOString() }).eq('id', p.id)
+        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === info.package ? { ...a, apk_url: url, version_code: info.versionCode, source: 'apk', icon_url: icon || a.icon_url } : a), updated_at: new Date().toISOString() }).eq('id', p.id)
       setUp(''); toast(`✓ ${row.title} (${info.versionName || info.versionCode}) ${old ? 'עודכנה' : 'נוספה'} – מסמנים עכשיו באילו פרופילים`)
       await load(); setSel(info.package)
     } catch (e) { setUp(''); toast('העלאה נכשלה: ' + (e.message || e)) }
@@ -71,7 +83,9 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
           <div style={{ maxHeight: '62vh', overflow: 'auto', marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
             {list.map(a => <div key={a.id} className={`appcard pick ${a.package === sel ? 'on' : ''}`} onClick={() => setSel(a.package)} style={{ cursor: 'pointer' }}>
               <AppIcon src={a.icon_url} />
-              <div className="lmain"><b>{a.title}</b><span className="muted" dir="ltr">{a.package}</span></div>
+              <div className="lmain"><b>{a.title}</b><span className="muted" dir="ltr">{a.package}</span>
+                {a.apk_url ? <span className="pill" style={{ alignSelf: 'flex-start', background: '#fff4d6', color: '#8a5a00', fontSize: 11 }}>📦 הועלה מהמחשב · APK</span>
+                  : <span className="pill" style={{ alignSelf: 'flex-start', background: '#e8f5e9', color: '#2e7d32', fontSize: 11 }}>▶ Google Play</span>}</div>
               <span className="pill p-open">{count(a.package)} פרופילים</span>
             </div>)}
             {!list.length && <p className="muted">אין אפליקציות. מוסיפים למעלה מהחנות או עם הסוכן.</p>}

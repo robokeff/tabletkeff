@@ -330,7 +330,7 @@ function AppsTab({ draft, set, library, load, toast }) {
             <input type="checkbox" checked={on} readOnly />
             <AppIcon src={x.icon_url} />
             <div className="lmain"><b>{x.title}</b><span className="muted" dir="ltr">{x.package}</span>
-              <span className={`pill ${x.apk_url ? 'p-open' : 'p-pending'}`} style={{ alignSelf: 'flex-start' }}>{x.apk_url ? 'APK · מותקן עכשיו' : 'Google Play'}</span>
+              <span className={`pill ${x.apk_url ? 'p-open' : 'p-pending'}`} style={{ alignSelf: 'flex-start' }}>{x.apk_url ? "📦 הועלה מהמחשב · APK" : "▶ Google Play"}</span>
               {on && <label className="muted" style={{ fontSize: 12, marginTop: 4 }} onClick={e => e.stopPropagation()}>⏱ נעילה בקוד כל{' '}
                 <select value={draft.apps.find(a => a.package === x.package)?.limit_min || 0} onChange={e => set(['apps'], draft.apps.map(a => a.package === x.package ? { ...a, limit_min: +e.target.value || undefined } : a))}>
                   {[0, 5, 10, 15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m ? `${m} דק׳` : 'בלי הגבלה'}</option>)}
