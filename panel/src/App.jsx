@@ -12,6 +12,7 @@ import { KioskUpdate } from './kioskupdate.jsx'
 import { GroupLock } from './grouplock.jsx'
 import { downloadAdbInstaller, downloadAdbInstallerMac } from './adbkit.js'
 import { WifiForm } from './wifiform.jsx'
+import { PlacePicker } from './placepick.jsx'
 import { GroupImport } from './groupimport.jsx'
 import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
@@ -603,6 +604,7 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
   const [name, setName] = useState('')
   const [show, setShow] = useState('active')
   const [wifiFor, setWifiFor] = useState(null)
+  const [placeFor, setPlaceFor] = useState(null)
   const [lockFor, setLockFor] = useState(null)
   const [importing, setImporting] = useState(false)
   const [q, setQ] = useState('')
@@ -685,7 +687,8 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
             <div className="gfield"><label>וויי-פיי של בית הספר</label>
               <button className={g.wifi_networks?.length ? 'green small' : 'ghost small'} onClick={() => setWifiFor(g)}>📶 {g.wifi_networks?.length ? g.wifi_networks.map(n => n.ssid).join(', ') : 'הגדרה'}</button></div>
             <div className="gfield"><label>אזור בית הספר</label><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {g.lat ? <a href={`https://maps.google.com/?q=${g.lat},${g.lng}`} target="_blank">📍 נקבע</a> : <span className="muted">לא נקבע</span>}
+              <button className={g.lat ? 'green small' : 'yellow small'} onClick={() => setPlaceFor(g)}>📍 {g.lat ? 'נקבע · שינוי' : 'חיפוש כתובת במפה'}</button>
+              {g.lat && <a href={`https://maps.google.com/?q=${g.lat},${g.lng}`} target="_blank" rel="noreferrer" className="muted" style={{ fontSize: 13 }}>גוגל מפות ↗</a>}
               <input type="number" title="רדיוס במטרים" value={g.radius_m} onChange={e => patch(g, { radius_m: +e.target.value || 300 })} style={{ width: 80 }} /><span className="muted">מ׳</span>
               <button className="ghost small" onClick={() => {
                 const pts = ds.filter(d => d.lat)
@@ -712,6 +715,7 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
       {importing && <GroupImport groups={groups} profiles={profiles} close={() => setImporting(false)} load={load} toast={toast} />}
       {addFor && <AddDevices g={addFor} groups={groups} devices={devices} close={() => setAddFor(null)} load={load} toast={toast} />}
       {lockFor && <GroupLock g={groups.find(x => x.id === lockFor.id) || lockFor} devices={devices} profiles={profiles} library={library} close={() => setLockFor(null)} load={load} toast={toast} />}
+      {placeFor && <PlacePicker g={placeFor} close={() => setPlaceFor(null)} save={async v => { await patch(placeFor, v); toast('המיקום נשמר'); setPlaceFor(null) }} />}
       {wifiFor && <GroupWifi g={wifiFor} devices={devices} close={() => setWifiFor(null)} load={load} toast={toast} />}
     </div>
   )
