@@ -74,6 +74,13 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
       <p className="muted" style={{ marginTop: 4 }}>{ids.length} מכשירים · פרופיל: {prof?.name || 'ללא'}</p>
 
       <section>
+        <h4>🔑 קוד יציאה לכל המכשירים בקבוצה</h4>
+        <div className="row">
+          <input className="gcode" inputMode="numeric" placeholder={prof?.settings?.exit_code || '1234'} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} />
+          <span className="muted">{code ? 'הקוד הזה גובר על הקוד שבפרופיל' : `ריק = הקוד של הפרופיל (${prof?.settings?.exit_code || '1234'})`}</span>
+        </div>
+      </section>
+      <section>
         <h4>מצב הטאבלטים</h4>
         <div className="tri">
           {[['open', '🔓', 'פתוח', 'כל הזמן, בלי שעות'], ['closed', '🔒', 'סגור', 'עד שתפתחו'], ['sched', '⏰', 'לפי השעות', sch.enabled ? 'השעות של הקבוצה' : prof?.schedule?.enabled ? 'השעות של הפרופיל' : 'אין שעות: פתוח']].map(([k, ic, t, sub]) =>
@@ -116,13 +123,6 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
           </div></>}
       </section>
 
-      <section>
-        <h4>🔑 קוד יציאה לכל המכשירים בקבוצה</h4>
-        <div className="row">
-          <input className="gcode" inputMode="numeric" placeholder={prof?.settings?.exit_code || '1234'} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} />
-          <span className="muted">{code ? 'הקוד הזה גובר על הקוד שבפרופיל' : `ריק = הקוד של הפרופיל (${prof?.settings?.exit_code || '1234'})`}</span>
-        </div>
-      </section>
 
       <section>
         <div className="row"><h4 style={{ margin: 0, flex: 1 }}>🕒 שעות פעילות לקבוצה</h4>
