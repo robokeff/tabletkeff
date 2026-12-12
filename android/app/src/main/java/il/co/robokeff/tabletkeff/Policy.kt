@@ -92,6 +92,9 @@ object Policy {
         if (Prefs.adminMode || !Prefs.permsDone) apps += "com.android.settings"
         // adding the Google account: Google's sign-in screens live in these packages. Without them in the lock-task
         // list the sign-in window opened and closed at once (the kiosk lock refused it)
+        // the store while it installs apps: a sync in the middle re-applies this list and used to throw the store
+        // out of the kiosk → every install ended in "failed: timeout"
+        if (PlayInstaller.busy) apps += listOf("com.android.vending", "com.google.android.gms", "com.google.android.gsf")
         if (Prefs.adminMode || Prefs.accountPending) apps += listOf("com.google.android.gms", "com.google.android.gsf", "com.google.android.gsf.login",
             "com.android.vending", "com.google.android.setupwizard", "com.android.settings")
         runCatching { dpm(ctx).setLockTaskPackages(admin(ctx), apps.distinct().toTypedArray()) }

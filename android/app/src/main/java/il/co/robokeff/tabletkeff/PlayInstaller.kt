@@ -23,6 +23,8 @@ import org.json.JSONObject
  */
 object PlayInstaller {
     @Volatile private var running = false
+    /** while the store installs, the kiosk lock must keep allowing the store */
+    val busy get() = running
     /** pkg -> status (installing / installed / failed: reason) – reported to the panel */
     val status = java.util.concurrent.ConcurrentHashMap<String, String>()
     private var cover: android.view.View? = null
