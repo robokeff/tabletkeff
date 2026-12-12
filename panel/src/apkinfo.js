@@ -1,0 +1,83 @@
+// Reads package name and version from an .apk in the browser (zip → AndroidManifest.xml → binary XML).
+// No outside library: zip central directory + DecompressionStream('deflate-raw') + a tiny AXML reader.
+
+async function inflateRaw(bytes) {
+  const ds = new DecompressionStream('deflate-raw')
+  const out = new Response(new Blob([bytes]).stream().pipeThrough(ds))
+  return new Uint8Array(await out.arrayBuffer())
+}
+
+async function manifestBytes(buf) {
+  const v = new DataView(buf)
+  // end of central directory: scan back from the end
+  let eocd = -1
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break }
+  if (eocd < 0) throw new Error('זה לא קובץ APK תקין')
+  const count = v.getUint16(eocd + 10, true)
+  let p = v.getUint32(eocd + 16, true)
+  for (let n = 0; n < count; n++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true)
+    const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true)
+    const local = v.getUint32(p + 42, true)
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nlen))
+    if (name === 'AndroidManifest.xml') {
+      const lnlen = v.getUint16(local + 26, true), lxlen = v.getUint16(local + 28, true)
+      const data = new Uint8Array(buf, local + 30 + lnlen + lxlen, csize)
+      return method === 0 ? data : inflateRaw(data)
+    }
+    p += 46 + nlen + xlen + clen
+  }
+  throw new Error('לא נמצא AndroidManifest בקובץ')
+}
+
+function readAxml(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  let strings = [], p = 8
+  const attrsOf = {}
+  while (p < b.byteLength) {
+    const type = v.getUint16(p, true), hsize = v.getUint16(p + 2, true), size = v.getUint32(p + 4, true)
+    if (type === 0x0001) {                         // string pool
+      const n = v.getUint32(p + 8, true), flags = v.getUint32(p + 16, true), sStart = v.getUint32(p + 20, true)
+      const utf8 = !!(flags & 0x100)
+      for (let i = 0; i < n; i++) {
+        let q = p + sStart + v.getUint32(p + hsize + i * 4, true)
+        if (utf8) {
+          let len = b[q++]; if (len & 0x80) q++           // utf16 length (skip)
+          len = b[q++]; if (len & 0x80) len = ((len & 0x7f) << 8) | b[q++]
+          strings.push(new TextDecoder().decode(b.subarray(q, q + len)))
+        } else {
+          let len = v.getUint16(q, true); q += 2
+          if (len & 0x8000) { len = ((len & 0x7fff) << 16) | v.getUint16(q, true); q += 2 }
+          let s = ''; for (let k = 0; k < len; k++) s += String.fromCharCode(v.getUint16(q + k * 2, true))
+          strings.push(s)
+        }
+      }
+    } else if (type === 0x0102) {                  // start tag
+      const tag = strings[v.getUint32(p + 20, true)]
+      if (tag === 'manifest' || tag === 'application') {
+        const aStart = v.getUint16(p + 24, true), aSize = v.getUint16(p + 26, true), aCount = v.getUint16(p + 28, true)
+        const out = {}
+        for (let i = 0; i < aCount; i++) {
+          const a = p + 16 + aStart + i * aSize
+          const name = strings[v.getUint32(a + 4, true)], raw = v.getInt32(a + 8, true)
+          const dtype = v.getUint8(a + 15), data = v.getUint32(a + 16, true)
+          out[name] = raw >= 0 ? strings[raw] : dtype === 0x03 ? strings[data] : data
+        }
+        attrsOf[tag] = out
+        if (tag === 'application') break
+      }
+    }
+    p += size || 8
+  }
+  return attrsOf
+}
+
+/** → { package, versionCode, versionName, label? } */
+export async function apkInfo(file) {
+  const m = readAxml(await manifestBytes(await file.arrayBuffer()))
+  const man = m.manifest || {}
+  if (!man.package) throw new Error('לא הצלחתי לקרוא את שם החבילה מהקובץ')
+  const label = typeof m.application?.label === 'string' && !m.application.label.startsWith('res/') ? m.application.label : ''
+  return { package: man.package, versionCode: +man.versionCode || 0, versionName: man.versionName || '', label }
+}
