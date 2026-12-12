@@ -337,6 +337,7 @@ object Sync {
     }
 
     private var lastUpdateTry = 0
+    private var lastUpdateAt = 0L
     /** Home screen shows a "updating…" window while the new version downloads and installs. */
     @Volatile var onUpdating: ((Int) -> Unit)? = null
     private fun announceUpdate(v: Int) {
@@ -375,8 +376,9 @@ object Sync {
         agent ?: return
         val v = agent.optInt("version_code", 0)
         val url = agent.optString("apk_url")
-        if (v > BuildConfig.VERSION_CODE && url.startsWith("https") && v != lastUpdateTry) {
-            lastUpdateTry = v
+        // retry a failed update every 10 minutes (before: only once until the app restarted → stuck on the old version)
+        if (v > BuildConfig.VERSION_CODE && url.startsWith("https") && (v != lastUpdateTry || System.currentTimeMillis() - lastUpdateAt > 10 * 60_000L)) {
+            lastUpdateTry = v; lastUpdateAt = System.currentTimeMillis()
             log("self update to $v")
             announceUpdate(v)
             runCatching { Installer.installFromUrl(ctx, url) }.onFailure { log("self update failed", it) }
