@@ -934,3 +934,9 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .ac-compact .appcard.pick.on{outline:2px solid var(--blue,#2563eb);background:#eff6ff}
 .ac-compact .playbox{margin:0}
 .ac-compact .playbox .appgrid{max-height:40vh;overflow:auto}
+.gpick { position: relative; display: inline-block; }
+.gpick-pop { position: absolute; z-index: 50; top: 100%; inset-inline-start: 0; margin-top: 4px; background: #fff; border: 1px solid #dde3ea; border-radius: 12px; box-shadow: 0 8px 24px rgba(30,43,62,.18); width: 280px; padding: 8px; }
+.gpick-pop input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.gpick-list { max-height: 300px; overflow: auto; }
+.gpick-item { padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.gpick-item:hover, .gpick-item.on { background: #eef6fc; }

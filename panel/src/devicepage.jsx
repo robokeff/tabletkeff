@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { sb } from './supabase.js'
 import { shortUrl, fav } from './profiles.jsx'
-import { GroupOptions, activateGroup } from './App.jsx'
+import { GroupOptions, GroupPick, activateGroup } from './App.jsx'
 import { RemoteScreen } from './remote.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
@@ -84,10 +84,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
           </div>
           <div className="dinfos">
             <Info icon="🏫" label="קבוצה">
-              <select value={d.group_id || ''} onChange={async e => { await activateGroup(groups, e.target.value); patch({ group_id: e.target.value || null, status: 'active' }, 'assign_group') }}>
-                <option value="">ממתין לשיוך</option>
-                <GroupOptions groups={groups} profiles={profiles} />
-              </select></Info>
+              <GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => { await activateGroup(groups, v); patch({ group_id: v, status: 'active' }, 'assign_group') }} /></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
             <Info icon="👤" label="חשבון Google">{d.info?.google_account || 'לא זוהה (אנדרואיד לפעמים מסתיר)'}</Info>
             {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">

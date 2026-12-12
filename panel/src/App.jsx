@@ -338,15 +338,12 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
                     <td><input type="checkbox" checked={sel.has(d.id)} onChange={() => toggle(d.id)} /></td>
                     <td><a href="#" onClick={e => { e.preventDefault(); setDetail(d) }}><b>{d.name}</b></a>
                       <div className="muted">{d.manufacturer} {d.model} · אנדרואיד {d.android_version}</div></td>
-                    <td><select className={`gsel ${d.group_id ? '' : 'none'}`} value={d.group_id || ''} title="שיוך לקבוצה" onChange={async e => {
-                      const v = e.target.value || null; await activateGroup(groups, v)
+                    <td><GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => {
+                      await activateGroup(groups, v)
                       const { error } = await sb.from('devices').update({ group_id: v, status: 'active' }).eq('id', d.id)
                       if (!error) { await sb.from('audit_log').insert({ action: 'assign_group', details: { devices: [d.id], patch: { group_id: v } } }); await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' }) }
                       toast(error ? `שגיאה: ${error.message}` : `שויך ל-${gName(v) || 'ללא קבוצה'}`); load()
-                    }}>
-                      <option value="">— ממתין לשיוך —</option>
-                      <GroupOptions groups={groups} profiles={profiles} />
-                    </select></td>
+                    }} /></td>
                     <td className="muted">{profOf(d)?.name || '—'}</td>
                     <td><StatePill d={d} /></td>
                     <td><Battery v={d.battery} charging={d.charging} /></td>
@@ -369,11 +366,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
         {ids.length > 0 && (
           <div className="actions">
             <b>{ids.length} נבחרו:</b>
-            <select onChange={e => { const v = e.target.value; if (v) { activateGroup(groups, v); update({ group_id: v === 'none' ? null : v, status: 'active' }, 'assign_group') } e.target.value = '' }} defaultValue="">
-              <option value="">שיוך לקבוצה…</option>
-              <GroupOptions groups={groups} profiles={profiles} />
-              <option value="none">ללא קבוצה</option>
-            </select>
+            <GroupPick groups={groups} profiles={profiles} value={null} placeholder="שיוך לקבוצה…" onPick={v => { activateGroup(groups, v); update({ group_id: v, status: 'active' }, 'assign_group') }} />
             <button className="yellow" onClick={() => setModal({ type: 'message' })}>💬 הודעה</button>
             <button className="green" onClick={() => update({ manual_state: 'open' }, 'force_open')}>פתיחה</button>
             <button className="pink" onClick={() => update({ manual_state: 'closed' }, 'force_close')}>סגירה</button>
@@ -481,6 +474,29 @@ export function GroupOptions({ groups, profiles = [] }) {
   const label = g => `${g.name}${pn(g) ? ` · ${pn(g)}` : ''}${g.active ? '' : ' (לא פעילה)'}`
   const sorted = [...groups].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'he'))
   return sorted.map(g => <option key={g.id} value={g.id}>{label(g)}</option>)
+}
+// group chooser with search: a button that opens a list you can type into
+export function GroupPick({ groups, profiles = [], value, onPick, placeholder = 'ממתין לשיוך', allowNone = true, className = '' }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const pn = g => profiles.find(p => p.id === g.profile_id)?.name
+  const cur = groups.find(g => g.id === value)
+  const list = [...groups].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'he'))
+    .filter(g => !q || (g.name + ' ' + (pn(g) || '')).toLowerCase().includes(q.toLowerCase()))
+  const pick = id => { setOpen(false); setQ(''); onPick(id) }
+  return (
+    <span className={`gpick ${className}`} onClick={e => e.stopPropagation()}>
+      <button type="button" className={`gsel ${cur ? '' : 'none'}`} onClick={() => setOpen(!open)}>{cur ? cur.name : placeholder} ▾</button>
+      {open && <div className="gpick-pop">
+        <input autoFocus placeholder="🔍 חיפוש קבוצה / בית ספר" value={q} onChange={e => setQ(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && list[0]) pick(list[0].id); if (e.key === 'Escape') setOpen(false) }} />
+        <div className="gpick-list">
+          {list.map(g => <div key={g.id} className={`gpick-item ${g.id === value ? 'on' : ''}`} onClick={() => pick(g.id)}>
+            <b>{g.name}</b>{pn(g) && <span className="muted"> · {pn(g)}</span>}{!g.active && <span className="muted"> (לא פעילה)</span>}</div>)}
+          {!list.length && <div className="muted" style={{ padding: 8 }}>לא נמצאה קבוצה</div>}
+          {allowNone && <div className="gpick-item muted" onClick={() => pick(null)}>ללא קבוצה</div>}
+        </div></div>}
+    </span>)
 }
 // assigning a device to an inactive group turns the group on
 export async function activateGroup(groups, id) {
