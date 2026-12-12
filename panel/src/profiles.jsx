@@ -306,7 +306,7 @@ function HomeOrder({ draft, set }) {
 }
 
 // ---------------- Apps ----------------
-function AppIcon({ src }) {
+export function AppIcon({ src }) {
   const [bad, setBad] = useState(false)
   return src && !bad ? <img src={src} onError={() => setBad(true)} alt="" /> : <span className="noicon">📱</span>
 }
@@ -342,6 +342,22 @@ function AppsTab({ draft, set, library, load, toast }) {
   const list = mine.filter(x => !q || `${x.title} ${x.package}`.toLowerCase().includes(q.toLowerCase()))
   return (
     <div>
+      <div className="toolbar apps-head" style={{ marginTop: 0 }}>
+        <h3 style={{ margin: 0 }}>📱 מאגר האפליקציות שלי ({mine.length}) · מסמנים מה יהיה בפרופיל הזה</h3>
+        <input className="search" placeholder="חיפוש באפליקציות שלי…" value={q} onChange={e => setQ(e.target.value)} />
+        <span className="muted">{draft.apps.length} בפרופיל</span>
+      </div>
+      {mine.length === 0 ? <p className="muted">עוד אין אפליקציות במאגר. מוסיפים אותן פעם אחת ב"➕ הוספת אפליקציה חדשה למאגר" למטה, ואז הן זמינות לסימון בכל הפרופילים.</p> :
+        <div className="appgrid">{list.map(x => { const on = inProf(x); return (
+          <div key={x.id} className={`appcard pick ${on ? 'on' : ''}`} onClick={() => toggle(x)}>
+            <input type="checkbox" checked={on} readOnly />
+            <AppIcon src={x.icon_url} />
+            <div className="lmain"><b>{x.title}</b><span className="muted" dir="ltr">{x.package}</span>
+              <span className={`pill ${x.apk_url ? 'p-open' : 'p-pending'}`} style={{ alignSelf: 'flex-start' }}>{x.apk_url ? 'APK · מותקן עכשיו' : 'Google Play'}</span></div>
+          </div>) })}</div>}
+      <details className="playbox" style={{ marginTop: 14 }} open={mine.length === 0}>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>➕ הוספת אפליקציה חדשה למאגר (חיפוש בחנות Google Play)</summary>
+        <div style={{ marginTop: 10 }}>
       <div className="playbox agent">
         <div className="row"><b>🤖 סוכן אפליקציות לבתי ספר</b><span className="muted">מחפש בחנות אפליקציות חינמיות, מתאימות לכל הגילאים ובדירוג 3.8 ומעלה</span></div>
         <div className="row" style={{ marginTop: 8 }}>
@@ -384,19 +400,8 @@ function AppsTab({ draft, set, library, load, toast }) {
         <p className="muted" style={{ margin: '8px 0 0' }}>אפליקציות מהחנות נשמרות ב"אפליקציות שלי" ואפשר לבחור אותן בכל פרופיל. אפליקציה עם קובץ APK מותקנת כבר עכשיו. אפליקציה מהחנות (כולל אפליקציות בתשלום שנרכשו) תותקן אוטומטית אחרי החיבור ל-Android Management.</p>
       </div>
 
-      <div className="toolbar apps-head" style={{ marginTop: 14 }}>
-        <h3 style={{ margin: 0 }}>האפליקציות שלי ({mine.length})</h3>
-        <input className="search" placeholder="חיפוש באפליקציות שלי…" value={q} onChange={e => setQ(e.target.value)} />
-        <span className="muted">{draft.apps.length} בפרופיל</span>
-      </div>
-      {mine.length === 0 ? <p className="muted">עוד אין אפליקציות. חפשו בחנות למעלה, או הוסיפו קובץ APK בלשונית "רשימה לבנה".</p> :
-        <div className="appgrid">{list.map(x => { const on = inProf(x); return (
-          <div key={x.id} className={`appcard pick ${on ? 'on' : ''}`} onClick={() => toggle(x)}>
-            <input type="checkbox" checked={on} readOnly />
-            <AppIcon src={x.icon_url} />
-            <div className="lmain"><b>{x.title}</b><span className="muted" dir="ltr">{x.package}</span>
-              <span className={`pill ${x.apk_url ? 'p-open' : 'p-pending'}`} style={{ alignSelf: 'flex-start' }}>{x.apk_url ? 'APK · מותקן עכשיו' : 'Google Play'}</span></div>
-          </div>) })}</div>}
+        </div>
+      </details>
       {draft.settings.sf_apps?.length > 0 && <div className="note">
         <b>אפליקציות שהיו בפרופיל בסקייל פיוז'ן:</b> {draft.settings.sf_apps.join(' · ')}
         <div className="muted">אפשר לחפש כל אחת בחנות למעלה ולהוסיף אותה בלחיצה.</div></div>}

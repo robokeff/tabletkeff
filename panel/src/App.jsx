@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { sb, APK_URL, ADMIN_COMPONENT, setRemember, loginExpired } from './supabase.js'
 import { FloatingWidgets, InfoPage } from './widgets.jsx'
 import { Profiles } from './profiles.jsx'
+import { AppsCenter } from './appscenter.jsx'
 import Landing from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
 import { Reports } from './reports.jsx'
@@ -125,7 +126,7 @@ export default function App() {
         <button className="burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
         <div className={`tabs ${menu ? 'open' : ''}`} onClick={() => setMenu(false)}>
           {[['devices', `מכשירים${pending ? ` (${pending} ממתינים)` : ''}`], ['alerts', `התראות${alertCount ? ` (${alertCount})` : ''}`],
-            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['library', 'רשימה לבנה'], ['videos', 'סרטונים'], ['brands', 'מיתוג'], ['contracts', 'חוזים'],
+            ['map', 'מפה'], ['reports', 'דוחות'], ['auto', 'אוטומציות'], ['groups', 'קבוצות'], ['profiles', 'פרופילים'], ['apps', 'אפליקציות'], ['library', 'רשימה לבנה'], ['videos', 'סרטונים'], ['brands', 'מיתוג'], ['contracts', 'חוזים'],
             ['enroll', 'רישום מכשיר'], ['log', 'יומן'], ['settings', 'הגדרות']].map(([k, t]) =>
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
         </div>
@@ -146,6 +147,7 @@ export default function App() {
         {tab === 'auto' && <Automations {...ctx} />}
         {tab === 'map' && <DeviceMap {...ctx} />}
         {tab === 'library' && <Library {...ctx} />}
+        {tab === 'apps' && <AppsCenter {...ctx} />}
         {tab === 'videos' && <Videos {...ctx} />}
         {tab === 'brands' && <Brands {...ctx} />}
         {tab === 'contracts' && <Contracts {...ctx} />}
