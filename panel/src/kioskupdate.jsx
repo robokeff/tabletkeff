@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import React, { useState } from 'react'
 import { sb } from './supabase.js'
 
@@ -25,7 +26,7 @@ export function KioskUpdate({ devices = [], groups = [], settings, toast, load }
       <button className={`kup ${oldAll.length ? 'has' : ''}`} title="עדכון קיוסק" aria-label="עדכון קיוסק" onClick={() => setOpen(true)}>
         ⟳<span className="kup-t">עדכון קיוסק</span>{oldAll.length > 0 && <b>{oldAll.length}</b>}
       </button>
-      {open && <div className="modal-bg" onClick={() => setOpen(false)}><div className="modal kup-m" onClick={e => e.stopPropagation()}>
+      {open && createPortal(<div className="modal-bg" onClick={() => setOpen(false)}><div className="modal kup-m" onClick={e => e.stopPropagation()}>
         <div className="row"><h3 style={{ margin: 0, flex: 1 }}>⟳ עדכון קיוסק</h3><button className="ghost small" onClick={() => setOpen(false)}>✕</button></div>
         <div className="kup-stats">
           <div><b>v{latest || '—'}</b><span>הגרסה האחרונה</span></div>
@@ -48,7 +49,7 @@ export function KioskUpdate({ devices = [], groups = [], settings, toast, load }
         {old.length > 0 && <details><summary className="muted">מכשירים בגרסה ישנה ({old.length})</summary>
           <div className="kup-list">{old.map(d => <div key={d.id}><span>{online(d) ? '🟢' : '⚪'}</span>{d.name}<span className="muted">v{d.app_version || '?'}</span></div>)}</div></details>}
         <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>הטאבלטים מתעדכנים לבד גם בלי הכפתור, בסנכרון הבא. הכפתור מזרז את זה. מכשיר כבוי יקבל את הפקודה כשיידלק.</p>
-      </div></div>}
+      </div></div>, document.body)}
     </>
   )
 }
