@@ -10,8 +10,6 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
   const [pq, setPq] = useState('')
   const [sel, setSel] = useState(apps[0]?.package || '')
   const [busy, setBusy] = useState('')
-  const [sq, setSq] = useState('')
-  const [res, setRes] = useState(null)
   const app = apps.find(a => a.package === sel)
   const count = pkg => profiles.filter(p => (p.apps || []).some(a => a.package === pkg)).length
   const groupsOf = id => groups.filter(g => g.profile_id === id).map(g => g.name)
@@ -35,22 +33,10 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
     if (!targets.length || !confirm(`${on ? 'להוסיף' : 'להסיר'} את "${app.title}" ${on ? 'ל' : 'מ'}-${targets.length} פרופילים?`)) return
     for (const p of targets) await setIn(p, on)
   }
-  async function search() {
-    if (!sq.trim()) return
-    setBusy('search'); setRes(null)
-    try { const m = sq.match(/id=([A-Za-z0-9_.]+)/); setRes(await playSearch(m ? { pkg: m[1] } : /^[a-z][\w]*(\.[\w]+)+$/i.test(sq.trim()) ? { pkg: sq.trim() } : { q: sq })) }
-    catch (e) { toast('החיפוש נכשל: ' + e.message) }
-    setBusy('')
-  }
-  async function addApp(r) {
-    const { error } = await sb.from('library').insert({ kind: 'app', title: r.title, package: r.package, icon_url: r.icon_url, developer: r.developer, source: 'play' })
-    if (error) return toast(error.message)
-    toast('נוסף למאגר'); setSel(r.package); load()
-  }
-
   return (
-    <div className="card">
+    <div className="card ac-page ac-compact">
       <div className="toolbar"><h2 style={{ margin: 0 }}>📱 אפליקציות</h2><span className="muted">בוחרים אפליקציה, ומסמנים באילו פרופילים היא תהיה</span></div>
+      <div className="ac-compact ac-store"><StoreSearch mine={apps} load={load} toast={toast} onAdded={setSel} /></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px,1fr) 2fr', gap: 16, alignItems: 'start' }}>
         <div>
           <input className="search" placeholder={`🔍 חיפוש ב-${apps.length} אפליקציות…`} value={q} onChange={e => setQ(e.target.value)} style={{ width: '100%' }} />
@@ -60,19 +46,8 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
               <div className="lmain"><b>{a.title}</b><span className="muted" dir="ltr">{a.package}</span></div>
               <span className="pill p-open">{count(a.package)} פרופילים</span>
             </div>)}
-            {!list.length && <p className="muted">אין אפליקציות. מוסיפים למטה מהחנות.</p>}
+            {!list.length && <p className="muted">אין אפליקציות. מוסיפים למעלה מהחנות או עם הסוכן.</p>}
           </div>
-          <details className="playbox" style={{ marginTop: 12 }} open={!apps.length}>
-            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>➕ הוספת אפליקציה חדשה מהחנות</summary>
-            <div className="row" style={{ marginTop: 8 }}>
-              <input className="search" placeholder="שם, שם חבילה או קישור…" value={sq} onChange={e => setSq(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} />
-              <button onClick={search} disabled={busy === 'search'}>{busy === 'search' ? 'מחפש…' : 'חיפוש'}</button>
-            </div>
-            {res && (res.length ? res.map(r => <div key={r.package} className="appcard" style={{ marginTop: 6 }}>
-              <AppIcon src={r.icon_url} /><div className="lmain"><b>{r.title}</b><span className="muted">{r.developer || r.package}</span></div>
-              {apps.some(x => x.package === r.package) ? <span className="pill p-open">✓ במאגר</span> : <button className="green small" onClick={() => addApp(r)}>+ למאגר</button>}
-            </div>) : <p className="muted">לא נמצאו תוצאות.</p>)}
-          </details>
         </div>
         <div>
           {!app ? <p className="muted">בחרו אפליקציה מהרשימה.</p> : <>
@@ -98,6 +73,73 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
           </>}
         </div>
       </div>
+    </div>
+  )
+}
+
+// The store search and the schools apps agent (moved here from the profile editor): found apps go into "my apps".
+function StoreSearch({ mine, load, toast, onAdded }) {
+  const [pq, setPq] = useState('')
+  const [res, setRes] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [topic, setTopic] = useState('')
+  async function search() {
+    if (!pq.trim()) return
+    setBusy(true); setRes(null)
+    try {
+      const m = pq.match(/id=([A-Za-z0-9_.]+)/)
+      setRes(await playSearch(m ? { pkg: m[1] } : /^[a-z][\w]*(\.[\w]+)+$/i.test(pq.trim()) ? { pkg: pq.trim() } : { q: pq }))
+    } catch (e) { toast('החיפוש נכשל: ' + e.message) }
+    setBusy(false)
+  }
+  async function addMine(r) {
+    if (mine.some(x => x.package === r.package)) return
+    const { error } = await sb.from('library').insert({ kind: 'app', title: r.title, package: r.package, icon_url: r.icon_url, developer: r.developer, source: 'play' })
+    if (error) return toast(error.message)
+    toast('נוסף למאגר · עכשיו מסמנים באילו פרופילים'); onAdded?.(r.package); load()
+  }
+  return (
+    <div>
+      <div className="playbox agent">
+        <div className="row"><b>🤖 סוכן אפליקציות לבתי ספר</b><span className="muted">מחפש בחנות אפליקציות חינמיות, מתאימות לכל הגילאים ובדירוג 3.8 ומעלה</span></div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <select value={topic} onChange={e => setTopic(e.target.value)}>
+            <option value="">כל התחומים</option>
+            {['עברית וקריאה', 'מתמטיקה', 'אנגלית', 'ערבית', 'תכנות ורובוטיקה', 'מדעים', 'יצירה ואמנות', 'חשיבה ופאזלים', 'גאוגרפיה'].map(t => <option key={t}>{t}</option>)}
+          </select>
+          <button className="green" disabled={busy} onClick={async () => {
+            setBusy(true); setRes(null)
+            try { setRes(await playSearch({ mode: 'schools', topic: topic || undefined })) } catch (e) { toast('הסוכן נכשל: ' + e.message) }
+            setBusy(false)
+          }}>{busy ? 'הסוכן מחפש… (עד דקה)' : '✨ הפעלת הסוכן'}</button>
+        </div>
+      </div>
+      <div className="playbox">
+        <b>🔎 חיפוש בחנות Google Play</b>
+        <div className="row" style={{ marginTop: 8 }}>
+          <input className="search" placeholder="שם אפליקציה, שם חבילה או קישור מהחנות…" value={pq} onChange={e => setPq(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} />
+          <button onClick={search} disabled={busy}>{busy ? 'מחפש…' : 'חיפוש'}</button>
+        </div>
+        {res && (res.length === 0 ? <p className="muted">לא נמצאו תוצאות.</p> :
+          <div className="appgrid" style={{ marginTop: 10 }}>{res.map(r => (
+            <div key={r.package} className="appcard">
+              <AppIcon src={r.icon_url} />
+              <div className="lmain"><b>{r.title}</b><span className="muted">{r.developer || r.package}</span>
+                <div className="tags">
+                  {r.topic && <span>{r.topic}</span>}
+                  {r.free === true && <span className="g">חינם</span>}
+                  {r.price && <span style={{ background: '#fff3d6', color: '#8a6111' }}>{r.price}</span>}
+                  {r.rating && <span className="g">⭐ {r.rating}</span>}
+                  {r.content_rating && <span className="g">{r.content_rating}</span>}
+                  {r.ads && <span>פרסומות</span>}
+                  {r.in_app_purchases && <span>רכישות בתוך האפליקציה</span>}
+                </div></div>
+              <a className="muted store" href={`https://play.google.com/store/apps/details?id=${r.package}`} target="_blank" title="פתיחה בחנות">↗</a>
+              <div className="acts">{mine.some(x => x.package === r.package) ? <span className="pill p-open">✓ במאגר</span> : <button className="green small" onClick={() => addMine(r)}>+ למאגר</button>}</div>
+            </div>))}</div>)}
+        <p className="muted" style={{ margin: '8px 0 0' }}>אפליקציות מהחנות נשמרות ב"אפליקציות שלי" ואפשר לבחור אותן בכל פרופיל. אפליקציה עם קובץ APK מותקנת כבר עכשיו. אפליקציה מהחנות (כולל אפליקציות בתשלום שנרכשו) תותקן אוטומטית אחרי החיבור ל-Android Management.</p>
+      </div>
+
     </div>
   )
 }

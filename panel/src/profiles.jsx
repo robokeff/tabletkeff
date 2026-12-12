@@ -312,33 +312,10 @@ export function AppIcon({ src }) {
 }
 function AppsTab({ draft, set, library, load, toast }) {
   const [q, setQ] = useState('')
-  const [pq, setPq] = useState('')
-  const [res, setRes] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [topic, setTopic] = useState('')
   const mine = library.filter(x => x.kind === 'app')
   const inProf = x => draft.apps.some(a => a.package === x.package)
   const toggle = x => set(['apps'], inProf(x) ? draft.apps.filter(a => a.package !== x.package)
     : [...draft.apps, { name: x.title, package: x.package, apk_url: x.apk_url || '', version_code: x.version_code || 0, icon_url: x.icon_url || '', source: x.source || (x.apk_url ? 'apk' : 'play') }])
-  async function search() {
-    if (!pq.trim()) return
-    setBusy(true); setRes(null)
-    try {
-      const m = pq.match(/id=([A-Za-z0-9_.]+)/)
-      setRes(await playSearch(m ? { pkg: m[1] } : /^[a-z][\w]*(\.[\w]+)+$/i.test(pq.trim()) ? { pkg: pq.trim() } : { q: pq }))
-    } catch (e) { toast('החיפוש נכשל: ' + e.message) }
-    setBusy(false)
-  }
-  async function addMine(r, alsoProfile) {
-    let item = mine.find(x => x.package === r.package)
-    if (!item) {
-      const { data, error } = await sb.from('library').insert({ kind: 'app', title: r.title, package: r.package, icon_url: r.icon_url, developer: r.developer, source: 'play' }).select().single()
-      if (error) return toast(error.message)
-      item = data
-    }
-    if (alsoProfile && !inProf(item)) toggle(item)
-    toast(alsoProfile ? 'נוסף לאפליקציות שלי ולפרופיל' : 'נוסף לאפליקציות שלי'); load()
-  }
   const list = mine.filter(x => !q || `${x.title} ${x.package}`.toLowerCase().includes(q.toLowerCase()))
   return (
     <div>
@@ -355,53 +332,7 @@ function AppsTab({ draft, set, library, load, toast }) {
             <div className="lmain"><b>{x.title}</b><span className="muted" dir="ltr">{x.package}</span>
               <span className={`pill ${x.apk_url ? 'p-open' : 'p-pending'}`} style={{ alignSelf: 'flex-start' }}>{x.apk_url ? 'APK · מותקן עכשיו' : 'Google Play'}</span></div>
           </div>) })}</div>}
-      <details className="playbox" style={{ marginTop: 14 }} open={mine.length === 0}>
-        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>➕ הוספת אפליקציה חדשה למאגר (חיפוש בחנות Google Play)</summary>
-        <div style={{ marginTop: 10 }}>
-      <div className="playbox agent">
-        <div className="row"><b>🤖 סוכן אפליקציות לבתי ספר</b><span className="muted">מחפש בחנות אפליקציות חינמיות, מתאימות לכל הגילאים ובדירוג 3.8 ומעלה</span></div>
-        <div className="row" style={{ marginTop: 8 }}>
-          <select value={topic} onChange={e => setTopic(e.target.value)}>
-            <option value="">כל התחומים</option>
-            {['עברית וקריאה', 'מתמטיקה', 'אנגלית', 'ערבית', 'תכנות ורובוטיקה', 'מדעים', 'יצירה ואמנות', 'חשיבה ופאזלים', 'גאוגרפיה'].map(t => <option key={t}>{t}</option>)}
-          </select>
-          <button className="green" disabled={busy} onClick={async () => {
-            setBusy(true); setRes(null)
-            try { setRes(await playSearch({ mode: 'schools', topic: topic || undefined })) } catch (e) { toast('הסוכן נכשל: ' + e.message) }
-            setBusy(false)
-          }}>{busy ? 'הסוכן מחפש… (עד דקה)' : '✨ הפעלת הסוכן'}</button>
-        </div>
-      </div>
-      <div className="playbox">
-        <b>🔎 חיפוש בחנות Google Play</b>
-        <div className="row" style={{ marginTop: 8 }}>
-          <input className="search" placeholder="שם אפליקציה, שם חבילה או קישור מהחנות…" value={pq} onChange={e => setPq(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} />
-          <button onClick={search} disabled={busy}>{busy ? 'מחפש…' : 'חיפוש'}</button>
-        </div>
-        {res && (res.length === 0 ? <p className="muted">לא נמצאו תוצאות.</p> :
-          <div className="appgrid" style={{ marginTop: 10 }}>{res.map(r => (
-            <div key={r.package} className="appcard">
-              <AppIcon src={r.icon_url} />
-              <div className="lmain"><b>{r.title}</b><span className="muted">{r.developer || r.package}</span>
-                <div className="tags">
-                  {r.topic && <span>{r.topic}</span>}
-                  {r.free === true && <span className="g">חינם</span>}
-                  {r.price && <span style={{ background: '#fff3d6', color: '#8a6111' }}>{r.price}</span>}
-                  {r.rating && <span className="g">⭐ {r.rating}</span>}
-                  {r.content_rating && <span className="g">{r.content_rating}</span>}
-                  {r.ads && <span>פרסומות</span>}
-                  {r.in_app_purchases && <span>רכישות בתוך האפליקציה</span>}
-                </div></div>
-              <a className="muted store" href={`https://play.google.com/store/apps/details?id=${r.package}`} target="_blank" title="פתיחה בחנות">↗</a>
-              <div className="acts">{mine.some(x => x.package === r.package) ? <span className="pill p-open">✓ ברשימה שלי</span> : <>
-                <button className="green small" onClick={() => addMine(r, true)}>+ לפרופיל</button>
-                <button className="ghost small" onClick={() => addMine(r, false)}>שמירה בלבד</button></>}</div>
-            </div>))}</div>)}
-        <p className="muted" style={{ margin: '8px 0 0' }}>אפליקציות מהחנות נשמרות ב"אפליקציות שלי" ואפשר לבחור אותן בכל פרופיל. אפליקציה עם קובץ APK מותקנת כבר עכשיו. אפליקציה מהחנות (כולל אפליקציות בתשלום שנרכשו) תותקן אוטומטית אחרי החיבור ל-Android Management.</p>
-      </div>
-
-        </div>
-      </details>
+      <p className="muted" style={{ marginTop: 12 }}>אפליקציה חדשה מוסיפים בלשונית <b>"אפליקציות"</b> (חיפוש בחנות והסוכן), ואז מסמנים אותה כאן או שם.</p>
       {draft.settings.sf_apps?.length > 0 && <div className="note">
         <b>אפליקציות שהיו בפרופיל בסקייל פיוז'ן:</b> {draft.settings.sf_apps.join(' · ')}
         <div className="muted">אפשר לחפש כל אחת בחנות למעלה ולהוסיף אותה בלחיצה.</div></div>}
