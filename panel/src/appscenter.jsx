@@ -97,6 +97,17 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
               <AppIcon src={app.icon_url} /><b style={{ fontSize: 18 }}>{app.title}</b>
               <span className="muted">בפרופילים: {count(app.package)} מתוך {profiles.length}</span>
             </div>
+            <label className="row" style={{ gap: 8, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: app.camera_ok ? '#e8f6e9' : '#f6f8fb', border: `1px solid ${app.camera_ok ? '#8fd19e' : '#e2e8f0'}`, cursor: 'pointer' }}>
+              <input type="checkbox" style={{ width: 'auto' }} checked={!!app.camera_ok} onChange={async e => {
+                const v = e.target.checked
+                const { error } = await sb.from('library').update({ camera_ok: v }).eq('id', app.id)
+                if (error) return toast(error.message)
+                await sb.from('audit_log').insert({ action: 'app_camera', details: { app: app.package, camera_ok: v } })
+                toast(v ? `📷 ${app.title} יכולה להשתמש במצלמה בכל הטאבלטים` : `📷 המצלמה חסומה ל${app.title}`); load()
+              }} />
+              <b>📷 מותר להשתמש במצלמה</b>
+              <span className="muted" style={{ fontSize: 13 }}>{app.camera_ok ? 'פתוח לאפליקציה הזו בכל הפרופילים, גם כשהמצלמה חסומה' : 'כשבפרופיל המצלמה חסומה – גם לה'}</span>
+            </label>
             <div className="row" style={{ gap: 8 }}>
               <input className="search" placeholder="🔍 חיפוש פרופיל או בית ספר…" value={pq} onChange={e => setPq(e.target.value)} style={{ flex: 1 }} />
               <button className="small" onClick={() => all(true)}>✓ סימון לכל המוצגים</button>

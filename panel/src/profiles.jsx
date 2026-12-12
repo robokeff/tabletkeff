@@ -335,9 +335,7 @@ function AppsTab({ draft, set, library, load, toast }) {
                 <select value={draft.apps.find(a => a.package === x.package)?.limit_min || 0} onChange={e => set(['apps'], draft.apps.map(a => a.package === x.package ? { ...a, limit_min: +e.target.value || undefined } : a))}>
                   {[0, 5, 10, 15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m ? `${m} דק׳` : 'בלי הגבלה'}</option>)}
                 </select></label>}
-              {on && <label className="muted" style={{ fontSize: 12 }} onClick={e => e.stopPropagation()}>
-                <input type="checkbox" style={{ width: 'auto' }} checked={!!draft.apps.find(a => a.package === x.package)?.camera_ok}
-                  onChange={e => set(['apps'], draft.apps.map(a => a.package === x.package ? { ...a, camera_ok: e.target.checked || undefined } : a))} /> 📷 מותר להשתמש במצלמה</label>}</div>
+              {on && x.camera_ok && <span className="muted" style={{ fontSize: 12 }}>📷 מצלמה מותרת</span>}</div>
           </div>) })}</div>}
       <p className="muted" style={{ marginTop: 12 }}>אפליקציה חדשה מוסיפים בלשונית <b>"אפליקציות"</b> (חיפוש בחנות והסוכן), ואז מסמנים אותה כאן או שם.</p>
       {draft.settings.sf_apps?.length > 0 && <div className="note">
@@ -410,7 +408,7 @@ function SettingsTab({ draft, set }) {
         <input type="number" value={s.screen_timeout_sec || 0} onChange={e => set(['settings', 'screen_timeout_sec'], +e.target.value)} style={{ width: 110 }} /></Row>
       <Row title="בהירות מסך" desc="0 = ללא שינוי">
         <input type="range" min="0" max="255" value={s.brightness || 0} onChange={e => set(['settings', 'brightness'], +e.target.value)} /> <span className="muted">{s.brightness ? Math.round(s.brightness / 2.55) + '%' : 'ללא שינוי'}</span></Row>
-      <Row title="חסימת מצלמה" desc="חוץ מאפליקציות שסימנתם להן &quot;📷 מותר להשתמש במצלמה&quot; בלשונית האפליקציות"><Sw k="block_camera" /></Row>
+      <Row title="חסימת מצלמה" desc="חוץ מאפליקציות שסומן להן &quot;📷 מותר להשתמש במצלמה&quot; בדף אפליקציות"><Sw k="block_camera" /></Row>
       <Row title="חסימת בלוטות'" desc="אי אפשר להפעיל בלוטות' או לחבר מכשירים"><Sw k="block_bluetooth" /></Row>
       <Row title="וויי-פיי תמיד דלוק" desc="אם הוויי-פיי נכבה, הטאבלט מדליק אותו מחדש לבד"><label className="switch"><input type="checkbox" checked={s.keep_wifi_on !== false} onChange={e => set(['settings', 'keep_wifi_on'], e.target.checked)} /><span /></label></Row>
       <Row title="נעילת הגדרות וויי-פיי" desc="אי אפשר לכבות את הוויי-פיי או לשנות רשתות (חוץ ממסך הוויי-פיי של Tabletkeff)"><Sw k="lock_wifi" /></Row>
