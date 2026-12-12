@@ -639,6 +639,12 @@ class LauncherActivity : Activity() {
                 setPadding(0, dp(30), 0, 0)
             }
             addView(closedText)
+            // Wi-Fi works also while closed: a tablet moved to another room can be connected and controlled again
+            addView(TextView(context).apply {
+                text = "📶  " + tr("חיבור לוויי-פיי"); textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                background = rounded(0x33FFFFFF, dp(24).toFloat()); setPadding(dp(24), dp(10), dp(24), dp(10))
+                setOnClickListener { startActivity(Intent(this@LauncherActivity, WifiActivity::class.java)) }
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(24) })
             // subscription ended: a friendly card instead of "closed"
             subBox = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; visibility = View.GONE
