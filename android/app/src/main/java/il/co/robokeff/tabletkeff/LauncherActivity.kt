@@ -540,6 +540,11 @@ class LauncherActivity : Activity() {
             }
         }
         header.addView(updBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+        header.addView(TextView(this).apply {
+            text = "v" + BuildConfig.VERSION_CODE; textSize = 12f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER
+            background = rounded(0xFFEEF2F6.toInt(), dp(10).toFloat()); setPadding(dp(8), dp(2), dp(8), dp(2))
+            contentDescription = tr("גרסה")
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4); gravity = Gravity.CENTER_VERTICAL })
         // memory cleanup for the class: closes apps left open in the background
         header.addView(TextView(this).apply {
             text = "🧹"; textSize = 21f; gravity = Gravity.CENTER
