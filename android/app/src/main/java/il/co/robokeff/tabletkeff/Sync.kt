@@ -280,6 +280,8 @@ object Sync {
                     }
                     result = "נפתחו הגדרות הנגישות בטאבלט"
                 }
+                "code_lock" -> { AppTimer.lockNow(); result = "המסך ננעל בקוד" }
+                "code_unlock" -> { AppTimer.unlockNow(); result = "המסך נפתח" }
                 "free_ram" -> { val mb = Care.freeRam(ctx); val (f, t) = Care.ramInfo(ctx); result = "שוחררו $mb MB · פנוי עכשיו $f מתוך $t MB" }
                 "wipe_media" -> {
                     if (!Care.canWipeMedia()) { ack(id, false, "צריך קודם לאשר לטאבלטכיף 'גישה לכל הקבצים' – בפאנל: הרשאות מיוחדות ← Tabletkeff"); return }

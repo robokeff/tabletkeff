@@ -27,6 +27,12 @@ object AppTimer {
     private var lock: View? = null
     private var lockPkg: String? = null
     private var started = false
+    private const val ALL = "*"   // locked from the panel: stays until the code or "open" from the panel
+
+    /** Lock the screen now (from the panel, per group). */
+    fun lockNow() = h.post { hide(); KioskAccessibilityService.instance?.let { show(it, ALL) } }
+    /** Open it from the panel. */
+    fun unlockNow() = h.post { if (lockPkg == ALL) hide(); cur?.let { used[it] = 0L } }
 
     private fun limitMs(pkg: String): Long {
         val a = Prefs.lastSync?.optJSONObject("profile")?.optJSONArray("apps") ?: return 0
@@ -49,7 +55,7 @@ object AppTimer {
         add(now)
         cur = pkg; since = now
         if ((lastSeen[pkg] ?: 0L) < now - 30 * 60_000L) used.remove(pkg)   // a new session
-        if (lockPkg != null && pkg != lockPkg) hide()
+        if (lockPkg != null && lockPkg != ALL && pkg != lockPkg) hide()
         check(svc)
     }
 
@@ -98,7 +104,7 @@ object AppTimer {
                 setOnClickListener {
                     when (k) {
                         "⌫" -> typed = typed.dropLast(1)
-                        "✓" -> if (typed == code()) { used[pkg] = 0L; lastSeen[pkg] = System.currentTimeMillis(); hide(); return@setOnClickListener }
+                        "✓" -> if (typed == code()) { used[pkg] = 0L; cur?.let { c -> used[c] = 0L }; lastSeen[pkg] = System.currentTimeMillis(); hide(); return@setOnClickListener }
                                else { typed = ""; note.text = tr("קוד שגוי, נסו שוב") }
                         else -> { note.text = ""; if (typed.length < 8) typed += k }
                     }
@@ -115,13 +121,13 @@ object AppTimer {
                 background = rnd(0xFFEEF6FC.toInt(), 40); setPadding(dp(14), dp(8), dp(14), dp(8))
             }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
             addView(TextView(svc).apply { text = tr("הטאבלט נעול"); textSize = 30f; setTextColor(Brand.NAVY); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(2)) })
-            addView(TextView(svc).apply { text = tr("הזמן באפליקציה הסתיים"); textSize = 17f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER })
+            addView(TextView(svc).apply { text = tr(if (pkg == ALL) "המסך ננעל על ידי המורה" else "הזמן באפליקציה הסתיים"); textSize = 17f; setTextColor(0xFF6B7A90.toInt()); gravity = Gravity.CENTER })
             addView(TextView(svc).apply { text = tr("כדי להמשיך, המורה מקיש/ה קוד"); textSize = 17f; setTextColor(Brand.BLUE); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
         }
         val entry = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             addView(boxes); addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }); addView(pad)
-            addView(TextView(svc).apply {
+            if (pkg != ALL) addView(TextView(svc).apply {
                 text = "🏠  " + tr("חזרה למסך הבית"); textSize = 17f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setStroke(dp(2), 0xFFD5DEE8.toInt()) }
                 setPadding(dp(22), dp(10), dp(22), dp(10))
