@@ -54,7 +54,9 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
         }
         if (!b && !icon) { const r = await playSearch({ pkg: info.package }); icon = r?.[0]?.icon_url || '' }
       } catch {}
-      const row = { kind: 'app', title: old?.title || info.label || file.name.replace(/\.apk$/i, ''), package: info.package, apk_url: url, version_code: info.versionCode, source: 'apk', icon_url: icon }
+      let storeName = ''
+      if (!old?.title && !info.label) try { const r = await playSearch({ pkg: info.package }); storeName = r?.[0]?.title || ''; if (!icon) icon = r?.[0]?.icon_url || '' } catch {}
+      const row = { kind: 'app', title: old?.title || info.label || storeName || prompt('שם האפליקציה (יופיע בטאבלטים)', file.name.replace(/\.apk$/i, '').replace(/[-_]+/g, ' ').slice(0, 40)) || info.package, package: info.package, apk_url: url, version_code: info.versionCode, source: 'apk', icon_url: icon }
       const { error: e2 } = old ? await sb.from('library').update(row).eq('id', old.id) : await sb.from('library').insert(row)
       if (e2) throw e2
       // profiles that already have it get the new file and version

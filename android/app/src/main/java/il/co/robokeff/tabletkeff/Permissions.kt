@@ -217,9 +217,9 @@ class KioskAccessibilityService : AccessibilityService() {
     override fun onDestroy() { instance = null; super.onDestroy() }
 
     /** The tablet maker's "automatic cleanup of background apps" popup: press "Cancel" by itself. */
-    private fun dismissCleanupPopup() {
+    fun dismissCleanupPopup() {
         val root = rootInActiveWindow ?: return
-        val txt = Regex("ניקוי אוטומטי|ניקוי היישומים ברקע|auto.?clean|clean up background|background apps will be cleaned", RegexOption.IGNORE_CASE)
+        val txt = Regex("ניקוי אוטומטי|ניקוי היישומים ברקע|ניקוי יישומים|יכול לעזור לחסוך|auto.?clean|clean up background|background apps will be cleaned", RegexOption.IGNORE_CASE)
         fun has(n: android.view.accessibility.AccessibilityNodeInfo?, d: Int = 0): Boolean {
             if (n == null || d > 12) return false
             if (txt.containsMatchIn(n.text?.toString() ?: "")) return true
@@ -227,7 +227,7 @@ class KioskAccessibilityService : AccessibilityService() {
             return false
         }
         if (!has(root)) return
-        val cancel = Regex("^(ביטול|לא תודה|סגירה|cancel|no thanks|close)$", RegexOption.IGNORE_CASE)
+        val cancel = Regex("^(ביטול|בטל|לבטל|לא תודה|לא עכשיו|סגירה|סגור|cancel|no thanks|not now|close)$", RegexOption.IGNORE_CASE)
         fun find(n: android.view.accessibility.AccessibilityNodeInfo?, d: Int = 0): android.view.accessibility.AccessibilityNodeInfo? {
             if (n == null || d > 12) return null
             if (cancel.matches(n.text?.toString()?.trim() ?: "")) return n

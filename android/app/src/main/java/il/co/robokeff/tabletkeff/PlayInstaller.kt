@@ -108,6 +108,8 @@ object PlayInstaller {
             Thread.sleep(1500)
             if (cancelled) return false
             if (Installer.installedVersion(ctx, pkg) != null) return true
+            // the maker's "auto cleanup" popup can cover the store page: close it first
+            runCatching { KioskAccessibilityService.instance?.dismissCleanupPopup() }
             val root = KioskAccessibilityService.instance?.rootInActiveWindow ?: continue
             if (root.packageName?.toString() != "com.android.vending") { if (!clicked) mainHandler.post { runCatching { ctx.startActivity(open) } }; continue }
             // paid app → stop, an admin has to buy it first
