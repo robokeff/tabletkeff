@@ -208,7 +208,8 @@ object PlayInstaller {
     @Volatile private var emailDone = false
     fun fillEmail(svc: android.accessibilityservice.AccessibilityService) {
         if (!Prefs.accountPending || emailDone || System.currentTimeMillis() - emailFilledAt < 20_000) return
-        val email = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("google_email", "")?.trim().orEmpty()
+        val email = (Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optString("google_email", "")?.trim().orEmpty())
+            .ifEmpty { Prefs.lastSync?.optString("google_email_default", "")?.trim().orEmpty() }   // tablet not in a group yet
         if (!email.contains("@")) return
         for (delay in listOf(800L, 2000L, 3500L, 5500L, 8000L)) mainHandler.postDelayed({ tryFill(svc, email) }, delay)
     }
