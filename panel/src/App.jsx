@@ -932,6 +932,20 @@ function useMobileTables() {
 function GroupWifi({ g, devices, close, load, toast }) {
   const [list, setList] = useState(g.wifi_networks?.length ? g.wifi_networks : [{ ssid: '', password: '' }])
   const [show, setShowPw] = useState(false)
+  // saved by itself when a field is left (and with the button); the tablets get it right away
+  const savedRef = React.useRef(JSON.stringify(g.wifi_networks || []))
+  async function autosave(l = list) {
+    const clean = l.filter(n => n.ssid.trim()).map(n => ({ ssid: n.ssid.trim(), password: n.password || '' }))
+    const js = JSON.stringify(clean)
+    if (js === savedRef.current) return
+    const { error } = await sb.from('groups').update({ wifi_networks: clean }).eq('id', g.id)
+    if (error) return toast(error.message)
+    savedRef.current = js
+    const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
+    if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    await sb.from('audit_log').insert({ action: 'group_wifi', details: { group: g.name, networks: clean.map(n => n.ssid) } })
+    toast(`✓ נשמר אוטומטית · נשלח ל-${ids.length} מכשירים`); load()
+  }
   async function save() {
     const clean = list.filter(n => n.ssid.trim()).map(n => ({ ssid: n.ssid.trim(), password: n.password || '' }))
     const { error } = await sb.from('groups').update({ wifi_networks: clean }).eq('id', g.id)
@@ -947,9 +961,9 @@ function GroupWifi({ g, devices, close, load, toast }) {
       <p className="muted">הטאבלטים בקבוצה שומרים את הרשתות האלה, מתחברים אליהן לבד, ומתחברים מחדש אם החיבור נופל. אחרי החיבור הראשון לא צריך לעשות כלום.</p>
       {list.map((n, i) => (
         <div key={i} className="row" style={{ marginBottom: 8 }}>
-          <input placeholder="שם הרשת (SSID)" value={n.ssid} onChange={e => setList(list.map((x, j) => j === i ? { ...x, ssid: e.target.value } : x))} style={{ flex: 1 }} />
-          <input placeholder="סיסמה (ריק = רשת פתוחה)" type={show ? 'text' : 'password'} value={n.password} onChange={e => setList(list.map((x, j) => j === i ? { ...x, password: e.target.value } : x))} style={{ flex: 1 }} />
-          <button className="icon" onClick={() => setList(list.filter((_, j) => j !== i))}>✕</button>
+          <input placeholder="שם הרשת (SSID)" value={n.ssid} onChange={e => setList(list.map((x, j) => j === i ? { ...x, ssid: e.target.value } : x))} onBlur={() => autosave()} style={{ flex: 1 }} />
+          <input placeholder="סיסמה (ריק = רשת פתוחה)" type={show ? 'text' : 'password'} value={n.password} onChange={e => setList(list.map((x, j) => j === i ? { ...x, password: e.target.value } : x))} onBlur={() => autosave()} style={{ flex: 1 }} />
+          <button className="icon" title="מחיקת הרשת" onClick={() => { const l = list.filter((_, j) => j !== i); setList(l); autosave(l) }}>✕</button>
         </div>))}
       <div className="row"><button className="ghost small" onClick={() => setList([...list, { ssid: '', password: '' }])}>+ רשת נוספת</button>
         <label className="muted"><input type="checkbox" checked={show} onChange={e => setShowPw(e.target.checked)} /> הצגת סיסמאות</label></div>
@@ -961,7 +975,8 @@ function GroupWifi({ g, devices, close, load, toast }) {
           <button className="ghost small" onClick={() => { navigator.clipboard.writeText(location.origin + location.pathname + '#/wifi/' + g.wifi_token); toast('הקישור הועתק') }}>🔗 העתקת קישור</button>
         </div></div>
       <p className="muted">טיפ: אפשר להוסיף גם רשת גיבוי (למשל נקודה חמה של המורה), והטאבלט יעבור אליה אם הרשת הראשית לא זמינה.</p>
-      <div className="row"><button className="green" onClick={save}>💾 שמירה ושליחה</button><button className="ghost" onClick={close}>ביטול</button></div>
+      <div className="row" style={{ position: 'sticky', bottom: 0, background: '#fff', paddingTop: 8 }}><button className="green" onClick={save}>💾 שמירה ושליחה</button><button className="ghost" onClick={() => { autosave(); close() }}>סגירה</button>
+        <span className="muted" style={{ fontSize: 13 }}>נשמר גם לבד כשיוצאים משדה</span></div>
     </div></div>
   )
 }
