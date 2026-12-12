@@ -159,6 +159,12 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
           {tab === 'actions' && (
             <div className="actgrid">
               {[['apk', '📦', 'התקנת אפליקציה (APK) בטאבלט הזה', () => setApkPick(true)],
+                ['ram', '🧹', 'ניקוי זיכרון (סגירת אפליקציות ברקע)', () => cmd('free_ram', {}, 'ניקוי זיכרון')],
+                ['special', '🛡️', 'הרשאות מיוחדות לאפליקציה (סוללה, מעל אפליקציות, קבצים)', () => {
+                  const apps = library.filter(x => x.kind === 'app' && x.package)
+                  const t = prompt('שם החבילה של האפליקציה (ריק = Tabletkeff עצמה, כדי לאשר "גישה לכל הקבצים")' + (apps.length ? '\n\nמהרשימה הלבנה:\n' + apps.slice(0, 15).map(x => `${x.title}: ${x.package}`).join('\n') : ''), '')
+                  t !== null && cmd('special_access', { package: t.trim() }, 'הרשאות מיוחדות') }],
+                ['wipemedia', '🗑️', 'מחיקת כל התמונות והסרטונים בטאבלט', () => confirm(`למחוק לצמיתות את כל התמונות, הסרטונים, צילומי המסך וההקלטות ב-${d.name}? אי אפשר לשחזר.`) && cmd('wipe_media', { downloads: confirm('למחוק גם את תיקיית ההורדות?') }, 'מחיקת תמונות')],
                 ['message', '💬', 'שליחת הודעה', () => { const t = prompt('טקסט ההודעה'); t && cmd('message', { text: t }, 'הודעה') }],
                 ['buzz', '🔔', 'צלצול לאיתור', () => cmd('buzz', { seconds: 15 }, 'צלצול')],
                 ['lock', '🔒', 'כיבוי מסך', () => cmd('lock', {}, 'כיבוי מסך')],

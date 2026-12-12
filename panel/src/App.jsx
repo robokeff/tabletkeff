@@ -11,6 +11,7 @@ import { Videos } from './videos.jsx'
 import { KioskUpdate } from './kioskupdate.jsx'
 import { GroupLock } from './grouplock.jsx'
 import { downloadAdbInstaller, downloadAdbInstallerMac } from './adbkit.js'
+import { WifiForm } from './wifiform.jsx'
 import { GroupImport } from './groupimport.jsx'
 import { DevicePage } from './devicepage.jsx'
 import { Automations } from './automations.jsx'
@@ -103,6 +104,8 @@ export default function App() {
     return () => { clearInterval(t); sb.removeChannel(ch) }
   }, [isAdmin, load])
 
+  const wf = hash.match(/^#\/wifi\/([0-9a-f]{30,})/)
+  if (wf) return <WifiForm token={wf[1]} />
   if (/^#\/teacher/.test(hash)) return <TeacherLogin />
   const teacher = hash.match(/^#\/t\/((?:S\.)?[\w-]{20,})(\/links)?/)
   if (teacher) return <TeacherPage key={teacher[1]} token={teacher[1]} start={teacher[2] ? 'links' : null} />
@@ -645,8 +648,12 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
 
 // ======================= Enroll (QR) =======================
 function Enroll({ settings, groups = [], load, toast }) {
-  const [ssid, setSsid] = useState('')
-  const [pass, setPass] = useState('')
+  // the fixed installation network (e.g. home): kept only in this browser, filled in by itself next time
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('tk_install_wifi') || 'null') } catch { return null } })()
+  const [ssid, setSsid] = useState(saved?.ssid || '')
+  const [pass, setPass] = useState(saved?.pass || '')
+  const [keepWifi, setKeepWifi] = useState(!!saved)
+  useEffect(() => { try { keepWifi && ssid ? localStorage.setItem('tk_install_wifi', JSON.stringify({ ssid, pass })) : localStorage.removeItem('tk_install_wifi') } catch {} }, [keepWifi, ssid, pass])
   const [sec, setSec] = useState('WPA')
   const [img, setImg] = useState('')
   const [full, setFull] = useState(false)
@@ -701,6 +708,8 @@ function Enroll({ settings, groups = [], load, toast }) {
           <input placeholder="סיסמה" value={pass} onChange={e => setPass(e.target.value)} />
           <select value={sec} onChange={e => setSec(e.target.value)}><option>WPA</option><option>WEP</option></select>
         </div>
+        <label className="row" style={{ gap: 6, marginTop: 6, fontSize: 14 }}><input type="checkbox" checked={keepWifi} onChange={e => setKeepWifi(e.target.checked)} />
+          ⭐ רשת קבועה להתקנה – תמולא לבד בפעם הבאה, נכנסת לברקוד ולקובץ הכבל (הטאבלט מתחבר לבד)</label>
         <div className="note" style={{ marginTop: 18 }}>
           <b>🔌 התקנה בכבל מהמחשב (בלי ברקוד / בלי מצלמה)</b>
           <p className="muted" style={{ margin: '4px 0', fontSize: 13 }}>עוקף את החסימה של Google Play Protect. אחרי ההתקנה הטאבלט מנוהל בדיוק כמו בברקוד, ואת הכבל צריך רק פעם אחת.</p>
@@ -727,8 +736,8 @@ function Enroll({ settings, groups = [], load, toast }) {
             <li>אם בטאבלט כתוב "אין אינטרנט" – מחברים אותו לוויי-פיי עם הפקודה השנייה למטה.</li>
           </ol>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret)}>🪟 הורדה ל-Windows</button>
-            <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstallerMac(settings.enroll_secret)}>🍎 הורדה למק</button>
+            <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstaller(settings.enroll_secret, { ssid, pass })}>🪟 הורדה ל-Windows</button>
+            <button className="small" disabled={!settings?.enroll_secret} onClick={() => downloadAdbInstallerMac(settings.enroll_secret, { ssid, pass })}>🍎 הורדה למק</button>
           </div>
           <p className="muted" style={{ fontSize: 13, margin: '6px 0' }}><b>Windows:</b> לוחצים פעמיים על הקובץ שהורד. <b>מק:</b> פותחים <b>Terminal</b> (⌘+רווח, כותבים Terminal, Enter), מדביקים את השורה ולוחצים Enter:</p>
           {[['הפעלת ההתקנה (מק)', 'bash ~/Downloads/Tabletkeff-USB-install*.command'],
@@ -849,6 +858,13 @@ function GroupWifi({ g, devices, close, load, toast }) {
         </div>))}
       <div className="row"><button className="ghost small" onClick={() => setList([...list, { ssid: '', password: '' }])}>+ רשת נוספת</button>
         <label className="muted"><input type="checkbox" checked={show} onChange={e => setShowPw(e.target.checked)} /> הצגת סיסמאות</label></div>
+      <div className="note" style={{ margin: '10px 0' }}>
+        <b>📨 שהרכז ימלא בעצמו</b>
+        <p className="muted" style={{ margin: '4px 0', fontSize: 13 }}>קישור לטופס קצר: הרכז כותב שם רשת וסיסמה, וזה מתעדכן כאן ובכל הטאבלטים של הקבוצה לבד.</p>
+        <div className="row">
+          <button className="small" onClick={async () => { const { data, error } = await sb.rpc('wa_send_wifi_form', { p_group: g.id, p_base: location.origin + location.pathname }); toast(error ? error.message : data ? `נשלח בוואטסאפ ל-${data} רכזים` : 'אין לקבוצה רכז עם טלפון (👩‍🏫 ניהול מורים)') }}>💬 שליחה לרכזים בוואטסאפ</button>
+          <button className="ghost small" onClick={() => { navigator.clipboard.writeText(location.origin + location.pathname + '#/wifi/' + g.wifi_token); toast('הקישור הועתק') }}>🔗 העתקת קישור</button>
+        </div></div>
       <p className="muted">טיפ: אפשר להוסיף גם רשת גיבוי (למשל נקודה חמה של המורה), והטאבלט יעבור אליה אם הרשת הראשית לא זמינה.</p>
       <div className="row"><button className="green" onClick={save}>💾 שמירה ושליחה</button><button className="ghost" onClick={close}>ביטול</button></div>
     </div></div>

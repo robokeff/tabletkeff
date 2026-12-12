@@ -1,7 +1,14 @@
 // Builds a Windows .bat that installs Tabletkeff over a USB cable (ADB) on screens without a camera.
 // The enrollment code is put in by the panel at download time, so it never sits in the repository.
 const PKG = 'il.co.robokeff.tabletkeff'
-export function downloadAdbInstaller(secret) {
+// the admin's installation Wi-Fi (typed by him in the panel); characters that break a script line are dropped
+const wclean = v => String(v || '').replace(/["'%!^`$\\\r\n]/g, '')
+function wifiCmd(wifi, adb) {
+  const ssid = wclean(wifi?.ssid), pass = wclean(wifi?.pass)
+  if (!ssid) return ''
+  return `${adb} shell cmd wifi connect-network "${ssid}" ${pass ? `wpa2 "${pass}"` : 'open'}`
+}
+export function downloadAdbInstaller(secret, wifi) {
   const safe = String(secret || '').replace(/[^A-Za-z0-9+/=_.-]/g, '')
   const bat = `@echo off
 setlocal EnableDelayedExpansion
@@ -41,6 +48,10 @@ rem Approved by the admin: Play Protect blocks this device-manager app (not from
 "%ADB%" shell settings put global verifier_verify_adb_installs 0 >nul 2>&1
 "%ADB%" install -r -g tabletkeff.apk > "%TEMP%\\tk.txt" 2>&1
 findstr /c:"Success" "%TEMP%\\tk.txt" >nul || ( type "%TEMP%\\tk.txt" & echo. & echo *** App install failed. & goto :next )
+${wifiCmd(wifi, '"%ADB%"') ? `echo Connecting to Wi-Fi ${wclean(wifi.ssid)}...
+${wifiCmd(wifi, '"%ADB%"')} >nul 2>&1` : ''}
+rem files access, so photos can be deleted from the panel
+"%ADB%" shell appops set %PKG% MANAGE_EXTERNAL_STORAGE allow >nul 2>&1
 echo Making Tabletkeff the device manager...
 "%ADB%" shell dpm set-device-owner %PKG%/.AdminReceiver > "%TEMP%\\tk.txt" 2>&1
 findstr /c:"Success" "%TEMP%\\tk.txt" >nul && goto :owner
@@ -79,7 +90,7 @@ exit /b 1
 }
 
 // Same installer for macOS: a .command file (run with: bash <drag the file> in Terminal).
-export function downloadAdbInstallerMac(secret) {
+export function downloadAdbInstallerMac(secret, wifi) {
   const safe = String(secret || '').replace(/[^A-Za-z0-9+/=_.-]/g, '')
   const sh = `#!/bin/bash
 # Tabletkeff - USB installer for screens without a camera (macOS)
@@ -120,6 +131,10 @@ while true; do
   if ! echo "$OUT" | grep -q Success; then
     echo "$OUT"; echo "*** App install failed."
   else
+${wifiCmd(wifi, '"$ADB"') ? `    echo "Connecting to Wi-Fi ${wclean(wifi.ssid)}..."
+    ${wifiCmd(wifi, '"$ADB"')} >/dev/null 2>&1` : ''}
+    # files access, so photos can be deleted from the panel
+    "$ADB" shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
     echo "Making Tabletkeff the device manager..."
     OUT=$("$ADB" shell dpm set-device-owner "$PKG/.AdminReceiver" 2>&1)
     OK=0
