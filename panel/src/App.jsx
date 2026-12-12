@@ -284,7 +284,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
     toast(error ? `שגיאה: ${error.message}` : 'עודכן'); load()
   }
 
-  if (detail) return <DevicePage d={devices.find(x => x.id === detail.id) || detail} groups={groups} profiles={profiles} brands={brands} load={load} toast={toast} close={() => setDetail(null)} />
+  if (detail) return <DevicePage d={devices.find(x => x.id === detail.id) || detail} groups={groups} profiles={profiles} brands={brands} library={library} load={load} toast={toast} close={() => setDetail(null)} />
   const on = devices.filter(online).length
   const low = devices.filter(d => d.battery != null && d.battery < 20).length
   const pending = devices.filter(d => !d.group_id).length

@@ -6,6 +6,7 @@ import { shortUrl, normUrl, linkKey } from './profiles.jsx'
 import { ManagersBox, contractAlerts } from './business.jsx'
 import { WhatsAppBox } from './whatsapp.jsx'
 import { useLinkIcons } from './linkicons.js'
+import { apkInfo } from './apkinfo.js'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -128,6 +129,22 @@ const fav = u => { const h = host(u); return h ? `https://www.google.com/s2/favi
 
 function LibEdit({ x, onClose, profiles, load, toast }) {
   const [f, setF] = useState({ ...x })
+  const [up, setUp] = useState('')
+  // upload an .apk: package name and version are read from the file itself
+  async function uploadApk(file) {
+    if (!file) return
+    try {
+      setUp('קורא את הקובץ…')
+      const info = await apkInfo(file)
+      setUp(`מעלה ${(file.size / 1048576).toFixed(1)}MB…`)
+      const path = `${info.package}/${info.versionCode || Date.now()}-${Date.now().toString(36)}.apk`
+      const { error } = await sb.storage.from('apks').upload(path, file, { upsert: true, contentType: 'application/vnd.android.package-archive' })
+      if (error) throw error
+      const url = sb.storage.from('apks').getPublicUrl(path).data.publicUrl
+      setF(v => ({ ...v, apk_url: url, package: info.package, version_code: info.versionCode, title: v.title || info.label || info.package }))
+      setUp(`✓ הועלה: ${info.package} · גרסה ${info.versionName || info.versionCode}`)
+    } catch (e) { setUp(''); toast('העלאה נכשלה: ' + (e.message || e)) }
+  }
   async function save() {
     if (!f.title?.trim()) return toast('חסר שם')
     const patch = x.kind === 'link' ? { title: f.title.trim(), url: f.url?.trim(), show_default: !!f.show_default }
@@ -160,6 +177,10 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
             <div className="row">{[[true, '🏠 במסך הבית'], [false, '✅ מאושר בלבד']].map(([v, t]) =>
               <button key={t} className={!!f.show_default === v ? 'green small' : 'ghost small'} onClick={() => setF({ ...f, show_default: v })}>{t}</button>)}</div></div>
         </> : <>
+          <div className="field"><label>📦 קובץ APK מהמחשב</label>
+            <input type="file" accept=".apk,application/vnd.android.package-archive" onChange={e => uploadApk(e.target.files?.[0])} />
+            {up && <small className="muted">{up}</small>}
+            <small className="muted">שם החבילה והגרסה נקראים מהקובץ לבד. אפשר גם להדביק קישור למטה במקום להעלות.</small></div>
           <div className="field"><label>שם החבילה (package)</label><input dir="ltr" value={f.package || ''} onChange={e => setF({ ...f, package: e.target.value })} /></div>
           <div className="field"><label>קישור לקובץ APK</label><input dir="ltr" value={f.apk_url || ''} onChange={e => setF({ ...f, apk_url: e.target.value })} /></div>
           <div className="field"><label>מספר גרסה</label><input type="number" value={f.version_code || ''} onChange={e => setF({ ...f, version_code: e.target.value })} style={{ width: 120 }} /></div>
