@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react'
 import { sb } from './supabase.js'
 import { AppIcon, playSearch } from './profiles.jsx'
+import { apkInfo } from './apkinfo.js'
 
 export function AppsCenter({ library = [], profiles = [], groups = [], load, toast }) {
   const apps = library.filter(x => x.kind === 'app')
@@ -28,6 +29,29 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
     await sb.from('audit_log').insert({ action: on ? 'app_assign' : 'app_unassign', details: { app: app.package, profile: p.name } })
     toast(on ? `"${app.title}" נוסף ל${p.name}` : `"${app.title}" הוסר מ${p.name}`); load()
   }
+  // upload an .apk from the computer: name, package and version are read from the file, then it joins the list
+  const [up, setUp] = useState('')
+  async function uploadApk(file) {
+    if (!file) return
+    try {
+      setUp('קורא את הקובץ…')
+      const info = await apkInfo(file)
+      setUp(`מעלה ${(file.size / 1048576).toFixed(1)}MB…`)
+      const path = `${info.package}/${info.versionCode || Date.now()}-${Date.now().toString(36)}.apk`
+      const { error } = await sb.storage.from('apks').upload(path, file, { upsert: true, contentType: 'application/vnd.android.package-archive' })
+      if (error) throw error
+      const url = sb.storage.from('apks').getPublicUrl(path).data.publicUrl
+      const old = apps.find(a => a.package === info.package)
+      const row = { kind: 'app', title: old?.title || info.label || file.name.replace(/\.apk$/i, ''), package: info.package, apk_url: url, version_code: info.versionCode, source: 'apk' }
+      const { error: e2 } = old ? await sb.from('library').update(row).eq('id', old.id) : await sb.from('library').insert(row)
+      if (e2) throw e2
+      // profiles that already have it get the new file and version
+      for (const p of profiles.filter(p => (p.apps || []).some(a => a.package === info.package)))
+        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === info.package ? { ...a, apk_url: url, version_code: info.versionCode, source: 'apk' } : a), updated_at: new Date().toISOString() }).eq('id', p.id)
+      setUp(''); toast(`✓ ${row.title} (${info.versionName || info.versionCode}) ${old ? 'עודכנה' : 'נוספה'} – מסמנים עכשיו באילו פרופילים`)
+      await load(); setSel(info.package)
+    } catch (e) { setUp(''); toast('העלאה נכשלה: ' + (e.message || e)) }
+  }
   async function all(on) {
     const targets = profs.filter(p => has(p) !== on)
     if (!targets.length || !confirm(`${on ? 'להוסיף' : 'להסיר'} את "${app.title}" ${on ? 'ל' : 'מ'}-${targets.length} פרופילים?`)) return
@@ -35,7 +59,11 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
   }
   return (
     <div className="card ac-page ac-compact">
-      <div className="toolbar"><h2 style={{ margin: 0 }}>📱 אפליקציות</h2><span className="muted">בוחרים אפליקציה, ומסמנים באילו פרופילים היא תהיה</span></div>
+      <div className="toolbar"><h2 style={{ margin: 0 }}>📱 אפליקציות</h2><span className="muted">בוחרים אפליקציה, ומסמנים באילו פרופילים היא תהיה</span>
+        <div className="spacer" />
+        <label className="btn-apk" style={{ cursor: 'pointer' }}>📦 העלאת קובץ APK מהמחשב
+          <input type="file" accept=".apk,application/vnd.android.package-archive" style={{ display: 'none' }} onChange={e => { uploadApk(e.target.files?.[0]); e.target.value = '' }} /></label>
+        {up && <span className="muted">{up}</span>}</div>
       <div className="ac-compact ac-store"><StoreSearch mine={apps} load={load} toast={toast} onAdded={setSel} /></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px,1fr) 2fr', gap: 16, alignItems: 'start' }}>
         <div>
