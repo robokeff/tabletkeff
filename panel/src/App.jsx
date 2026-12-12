@@ -686,7 +686,7 @@ function Enroll({ settings, groups = [], load, toast }) {
   useEffect(() => { payload && QRCode.toDataURL(payload, { width: 720, margin: 4, errorCorrectionLevel: 'L' }).then(setImg) }, [payload])
 
   return (
-    <div className="grid2" style={{ gridTemplateColumns: '1fr 460px' }}>
+    <div className="grid2" style={{ gridTemplateColumns: 'minmax(0, 640px) 380px', maxWidth: 1060, margin: '0 auto', justifyContent: 'center' }}>
       <div className="card">
         <h2>רישום טאבלט חדש</h2>
         <ol style={{ lineHeight: 1.9 }}>
