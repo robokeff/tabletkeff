@@ -95,7 +95,7 @@ object PlayInstaller {
             val queued = pkgs.filter { status[it] == "downloading" }
             val until = System.currentTimeMillis() + 20 * 60_000
             while (queued.any { Installer.installedVersion(ctx, it) == null } && System.currentTimeMillis() < until && !cancelled) Thread.sleep(5000)
-            queued.forEach { status[it] = if (Installer.installedVersion(ctx, it) != null) "installed" else "failed: timeout" }
+            queued.forEach { status[it] = if (Installer.installedVersion(ctx, it) != null) "installed" else "failed: timeout · download started but didn't finish in 20 min" }
             allowStore(ctx, false)
             runCatching { if (wake?.isHeld == true) wake.release() }
             Sync.now(ctx)   // re-applies "block installs" and shows the new tiles
@@ -109,13 +109,15 @@ object PlayInstaller {
         val start = System.currentTimeMillis()
         var clicked = false
         var clickedAt = 0L
+        var seen = "no screen"
         while (System.currentTimeMillis() - start < 3 * 60_000) {
             Thread.sleep(1500)
             if (cancelled) return false
             if (Installer.installedVersion(ctx, pkg) != null) return true
             // the maker's "auto cleanup" popup can cover the store page: close it first
             runCatching { KioskAccessibilityService.instance?.dismissCleanupPopup() }
-            val root = KioskAccessibilityService.instance?.rootInActiveWindow ?: continue
+            val root = KioskAccessibilityService.instance?.rootInActiveWindow ?: run { seen = "no window"; null } ?: continue
+            seen = (root.packageName?.toString() ?: "?") + ": " + texts(root).take(6).joinToString(" | ").take(140)
             if (root.packageName?.toString() != "com.android.vending") { if (!clicked) mainHandler.post { runCatching { ctx.startActivity(open) } }; continue }
             // paid app → stop, an admin has to buy it first
             if (find(root, Regex("^[₪$€]\\s?\\d|^\\d+[.,]\\d+\\s?[₪$€]")) != null && find(root, INSTALL) == null) { status[pkg] = "failed: paid app"; return false }
@@ -128,7 +130,17 @@ object PlayInstaller {
             else if (btn == null && clicked && System.currentTimeMillis() - clickedAt > 4000) return true
             else if (btn != null && clicked && System.currentTimeMillis() - start > 60_000) { click(btn) }   // pressed but nothing happened
         }
-        return Installer.installedVersion(ctx, pkg) != null
+        if (Installer.installedVersion(ctx, pkg) != null) return true
+        status[pkg] = "failed: timeout · " + (if (clicked) "pressed install, nothing happened · " else "install button not found · ") + seen
+        log("play $pkg: ${status[pkg]}")
+        return false
+    }
+
+    private fun texts(n: android.view.accessibility.AccessibilityNodeInfo?, out: MutableList<String> = mutableListOf(), depth: Int = 0): List<String> {
+        if (n == null || depth > 25 || out.size > 12) return out
+        (n.text ?: n.contentDescription)?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 }?.let { out.add(it) }
+        for (i in 0 until n.childCount) texts(n.getChild(i), out, depth + 1)
+        return out
     }
 
     private val INSTALL = Regex("^(התקנה|התקן|install|تثبيت)$", RegexOption.IGNORE_CASE)
