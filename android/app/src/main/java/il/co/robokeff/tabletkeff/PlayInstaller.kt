@@ -143,6 +143,112 @@ object PlayInstaller {
         return out
     }
 
+    // ---- updates: apps of the profile that are already installed ----
+
+    /**
+     * Presses "Update" on the store page of every installed Play app of the profile.
+     * Returns: "started:N", "none", "busy", "no_account", "no_a11y".
+     * The install block is lifted only while this runs and is always put back at the end.
+     */
+    fun updateAll(ctx: Context, profile: JSONObject): String {
+        if (running) return "busy"
+        val apps = profile.optJSONArray("apps") ?: return "none"
+        val pkgs = (0 until apps.length()).mapNotNull { apps.optJSONObject(it) }
+            .filter { it.optString("apk_url").isBlank() }
+            .map { it.optString("package").trim() }
+            .filter { it.isNotEmpty() && Installer.installedVersion(ctx, it) != null }
+            .distinct()
+        if (pkgs.isEmpty()) return "none"
+        if (googleAccount(ctx) == null) return "no_account"
+        if (KioskAccessibilityService.instance == null) return "no_a11y"
+        running = true
+        val app = ctx.applicationContext
+        Thread {
+            try { Thread.sleep(2500); updateRun(app, pkgs) }
+            catch (e: Exception) { log("play update crashed", e) }
+            finally {
+                running = false
+                // always lock the store and the install block again, whatever happened above
+                runCatching { allowStore(app, false) }
+                runCatching { Policy.allowInstalls(app, false) }
+                Sync.now(app)
+            }
+        }.start()
+        return "started:" + pkgs.size
+    }
+
+    private fun updateRun(ctx: Context, pkgs: List<String>) {
+        log("play update: $pkgs")
+        @Suppress("DEPRECATION") val wake = runCatching { ctx.getSystemService(android.os.PowerManager::class.java)
+            .newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "tk:play-update")
+            .also { it.acquire(30 * 60_000L) } }.getOrNull()
+        val before = pkgs.associateWith { Installer.installedVersion(ctx, it) ?: 0L }
+        Policy.allowInstalls(ctx, true)
+        allowStore(ctx, true)
+        cancelled = false
+        mainHandler.post { showCover(ctx) }
+        try {
+            for (pkg in pkgs) {
+                if (cancelled) { status[pkg] = "failed: cancelled"; continue }
+                status[pkg] = "checking update"
+                setCoverText(tr("מעדכן אפליקציות…") + "\n" + (pkgs.indexOf(pkg) + 1) + " / " + pkgs.size)
+                status[pkg] = updateOne(ctx, pkg, before[pkg] ?: 0L)
+                if (status[pkg] == "failed: no google account") cancelled = true
+            }
+        } finally {
+            mainHandler.post {
+                hideCover(ctx)
+                ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }
+            // the store finishes the downloads in the background: wait for the new versions (up to 20 minutes)
+            val queued = pkgs.filter { status[it] == "updating" }
+            val until = System.currentTimeMillis() + 20 * 60_000
+            fun done(p: String) = (Installer.installedVersion(ctx, p) ?: 0L) > (before[p] ?: 0L)
+            while (queued.any { !done(it) } && System.currentTimeMillis() < until && !cancelled) Thread.sleep(5000)
+            queued.forEach { status[it] = if (done(it)) "updated" else "failed: timeout · update started but didn't finish in 20 min" }
+            runCatching { if (wake?.isHeld == true) wake.release() }
+        }
+    }
+
+    /** "updated", "updating" (download started), "up to date" or "failed: …" */
+    private fun updateOne(ctx: Context, pkg: String, before: Long): String {
+        val open = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).setPackage("com.android.vending")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        mainHandler.post { runCatching { ctx.startActivity(open) } }
+        val start = System.currentTimeMillis()
+        var storeSeenAt = 0L
+        var clicked = false
+        var clickedAt = 0L
+        while (System.currentTimeMillis() - start < 90_000) {
+            Thread.sleep(1500)
+            if (cancelled) return "failed: cancelled"
+            if ((Installer.installedVersion(ctx, pkg) ?: 0L) > before) return "updated"
+            runCatching { KioskAccessibilityService.instance?.dismissCleanupPopup() }
+            val root = KioskAccessibilityService.instance?.rootInActiveWindow ?: continue
+            if (root.packageName?.toString() != "com.android.vending") {
+                storeSeenAt = 0L
+                if (!clicked) mainHandler.post { runCatching { ctx.startActivity(open) } }
+                continue
+            }
+            if (storeSeenAt == 0L) storeSeenAt = System.currentTimeMillis()
+            if (find(root, Regex("^(כניסה|היכנס|sign in|تسجيل الدخول)$", RegexOption.IGNORE_CASE)) != null) return "failed: no google account"
+            if (find(root, Regex("^(לא זמין|not available|غير متوفر)", RegexOption.IGNORE_CASE)) != null) return "failed: not available"
+            val btn = find(root, UPDATE)
+            when {
+                btn != null && !clicked -> { click(btn); clicked = true; clickedAt = System.currentTimeMillis(); setCoverText(tr("מוריד עדכון…")) }
+                btn == null && clicked && System.currentTimeMillis() - clickedAt > 4000 -> return "updating"
+                btn != null && clicked && System.currentTimeMillis() - clickedAt > 30_000 -> { click(btn); clickedAt = System.currentTimeMillis() }
+                // the page is up with "Open" and no "Update" for a few seconds: nothing to update
+                btn == null && !clicked && find(root, OPEN) != null && System.currentTimeMillis() - storeSeenAt > 5000 -> return "up to date"
+            }
+        }
+        if (clicked) return "updating"
+        return "failed: timeout · " + texts(KioskAccessibilityService.instance?.rootInActiveWindow).joinToString(" | ").take(120)
+    }
+
+    private val UPDATE = Regex("^(עדכון|עדכן|update|تحديث)$", RegexOption.IGNORE_CASE)
+    private val OPEN = Regex("^(פתיחה|פתח|open|فتح|הפעלה|play)$", RegexOption.IGNORE_CASE)
+
     private val INSTALL = Regex("^(התקנה|התקן|install|تثبيت)$", RegexOption.IGNORE_CASE)
     private val ACCEPT = Regex("^(אישור|קבל|accept|continue|המשך|قبول)$", RegexOption.IGNORE_CASE)
 

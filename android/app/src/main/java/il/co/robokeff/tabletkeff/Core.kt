@@ -100,6 +100,10 @@ object Prefs {
     var updatingTo: Int
         get() = sp.getInt("updating_to", 0)
         set(v) = sp.edit().putInt("updating_to", v).apply()
+    /** the night (yyyyMMdd of its evening) on which the nightly app-update pass already ran */
+    var appUpdatesNight: String
+        get() = sp.getString("app_updates_night", "") ?: ""
+        set(v) = sp.edit().putString("app_updates_night", v).apply()
     var accountPending: Boolean
         get() = sp.getBoolean("account_pending", false)
         set(v) = sp.edit().putBoolean("account_pending", v).apply()

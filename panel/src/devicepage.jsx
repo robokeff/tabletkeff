@@ -26,7 +26,7 @@ const Info = ({ icon, label, children }) => (
 
 export function DevicePage({ d, groups, profiles, brands = [], library = [], load, toast, close }) {
   const [apkPick, setApkPick] = useState(false)
-  const gAcc = !!d.info?.google_account || Object.values(d.info?.play_status || {}).some(v => v === 'installed' || v === 'installing')
+  const gAcc = !!d.info?.google_account || Object.values(d.info?.play_status || {}).some(v => ['installed', 'installing', 'updated', 'updating', 'up to date'].includes(v))
   const [tab, setTab] = useState('overview')
   const [remote, setRemote] = useState(false)
   const [cmds, setCmds] = useState([])
@@ -89,7 +89,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
             <Info icon="👤" label="חשבון Google">{gAcc ? <span className="pill p-open">✅ מחובר{d.info?.google_account ? ` · ${d.info.google_account}` : ''}</span> : <span className="pill p-pending">לא מחובר / לא זוהה</span>}</Info>
             {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">
-              {Object.entries(d.info.play_status).map(([k, v]) => <div key={k} style={{ fontSize: 12 }} dir="ltr">{k.split('.').slice(-1)[0]}: {({ installing: '⏳ מותקנת', installed: '✓ הותקנה' })[v] || (v.startsWith('failed: paid') ? '💳 בתשלום – צריך לקנות' : v.startsWith('failed') ? '✕ נכשלה' : v.includes('google') ? (v.startsWith('failed') ? '✕ אין חשבון Google בחנות' : 'מחכה לחשבון Google') : v.includes('quiet') ? '⏳ מחכה לרגע שקט במסך הבית' : v.includes('using') ? '⏳ מחכה – הטאבלט בשימוש' : v.startsWith('failed: not available') ? '✕ לא זמינה למכשיר הזה' : v.includes('accessibility') ? 'מחכה לנגישות' : v)}</div>)}</Info>}
+              {Object.entries(d.info.play_status).map(([k, v]) => <div key={k} style={{ fontSize: 12 }} dir="ltr">{k.split('.').slice(-1)[0]}: {({ installing: '⏳ מותקנת', installed: '✓ הותקנה', 'checking update': '⏳ בודקת עדכון', updating: '⏳ מתעדכנת', updated: '✓ עודכנה', 'up to date': '✓ מעודכנת' })[v] || (v.startsWith('failed: paid') ? '💳 בתשלום – צריך לקנות' : v.startsWith('failed') ? '✕ נכשלה' : v.includes('google') ? (v.startsWith('failed') ? '✕ אין חשבון Google בחנות' : 'מחכה לחשבון Google') : v.includes('quiet') ? '⏳ מחכה לרגע שקט במסך הבית' : v.includes('using') ? '⏳ מחכה – הטאבלט בשימוש' : v.startsWith('failed: not available') ? '✕ לא זמינה למכשיר הזה' : v.includes('accessibility') ? 'מחכה לנגישות' : v)}</div>)}</Info>}
             <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>
             <Info icon="⚡" label="פקודות מיידיות">{d.info?.live ? "✓ מחובר – פקודות מגיעות תוך שנייה" : "לא מחובר – פקודות מגיעות בסנכרון הבא"}</Info>
             {p && <Info icon="🔑" label="קוד יציאה">{p.settings?.exit_code || "1234"}</Info>}
@@ -175,6 +175,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
                 ['apps', '📦', 'סנכרון רשימת אפליקציות', () => cmd('sync_apps', {}, 'סנכרון')],
                 ['gacc', gAcc ? '✅' : '👤', gAcc ? `חשבון Google מחובר${d.info?.google_account ? ` · ${d.info.google_account}` : ''}` : 'חיבור חשבון Google', () => gAcc ? toast('חשבון Google כבר מחובר לטאבלט הזה') : cmd('add_google_account', {}, 'חשבון Google')],
                 ['play', '📲', 'התקנת אפליקציות מהחנות', () => cmd('install_play', {}, 'התקנה מהחנות')],
+                ['appupd', '🔃', 'עדכון אפליקציות מהחנות עכשיו', () => cmd('update_apps', {}, 'עדכון אפליקציות')],
                 ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
                 ['clear', '🧹', 'ניקוי נתוני אפליקציה', () => { const t = prompt('שם החבילה (package)'); t && cmd('clear_app', { package: t.trim() }, 'ניקוי') }],
                 ['reboot', '🔁', 'אתחול', () => confirm('לאתחל את המכשיר?') && cmd('reboot', {}, 'אתחול')],

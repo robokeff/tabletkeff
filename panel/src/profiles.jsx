@@ -425,6 +425,25 @@ function SettingsTab({ draft, set }) {
         <select value={s.os_updates || 'night'} onChange={e => set(['settings', 'os_updates'], e.target.value)}>
           <option value="night">בלילה בלבד (00:00–05:00)</option><option value="auto">אוטומטי</option><option value="postpone">לדחות (30 יום)</option>
         </select></Row>
+      <Row title="עדכון אפליקציות מהחנות" desc="בחלון הזה הטאבלט משחרר את חסימת ההתקנות כדי שהחנות תעדכן את האפליקציות, ולוחץ 'עדכון' כשהוא לא בשימוש. בסוף החלון החסימה חוזרת לבד">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <select value={s.app_updates || 'night'} onChange={e => set(['settings', 'app_updates'], e.target.value)}>
+            <option value="night">בחלון לילי</option><option value="off">כבוי (האפליקציות לא מתעדכנות)</option>
+          </select>
+          {(s.app_updates || 'night') !== 'off' && <>
+            <span className="muted">מ-</span>
+            <select value={s.app_updates_from ?? 1} onChange={e => set(['settings', 'app_updates_from'], +e.target.value)}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+            <span className="muted">עד</span>
+            <select value={s.app_updates_to ?? 5} onChange={e => set(['settings', 'app_updates_to'], +e.target.value)}>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+          </>}
+        </div>
+        {(s.app_updates || 'night') !== 'off' && (s.app_updates_from ?? 1) === (s.app_updates_to ?? 5) &&
+          <div style={{ color: '#c0392b', fontSize: 13, marginTop: 4 }}>שעת ההתחלה ושעת הסיום זהות, ולכן החלון לא ייפתח והאפליקציות לא יתעדכנו. בחרו שעות שונות.</div>}
+      </Row>
       <Row title="עוצמת קול" desc="-1 = ללא שינוי">
         <input type="range" min="-1" max="100" value={s.volume_level ?? -1} onChange={e => set(['settings', 'volume_level'], +e.target.value)} /> <span className="muted">{(s.volume_level ?? -1) < 0 ? 'ללא שינוי' : s.volume_level + '%'}</span></Row>
       <Row title="מסך דולק בזמן טעינה"><Sw k="stay_on_charging" /></Row>

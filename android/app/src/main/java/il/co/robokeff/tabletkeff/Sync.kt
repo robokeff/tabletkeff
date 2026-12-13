@@ -169,6 +169,8 @@ object Sync {
         Prefs.managedApps = wanted
         // Play-store apps (no APK): install them through the store by itself
         runCatching { PlayInstaller.check(ctx, profile) }
+        // installed store apps: once a night, inside the update window, press "Update" on their store pages
+        runCatching { AppUpdates.maybeRun(ctx, profile) }
 
         // screen-saver images
         val ss = settings.optJSONObject("screensaver")
@@ -270,6 +272,20 @@ object Sync {
                     mainHandler.post { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
                     Prefs.lastSync?.optJSONObject("profile")?.let { prof -> mainHandler.postDelayed({ Thread { PlayInstaller.check(ctx, prof, force = true) }.start() }, 2500) }
                     result = "ההתקנה מהחנות התחילה"
+                }
+                "update_apps" -> {
+                    val prof = Prefs.lastSync?.optJSONObject("profile")
+                        ?: throw IllegalStateException("הטאבלט עוד לא קיבל פרופיל. שייכו אותו לקבוצה שיש לה פרופיל")
+                    mainHandler.post { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+                    val r = PlayInstaller.updateAll(ctx, prof)
+                    when {
+                        r.startsWith("started:") -> result = "העדכון מהחנות התחיל (" + r.substringAfter(':') + " אפליקציות). המצב של כל אפליקציה יופיע בדף הטאבלט"
+                        r == "none" -> result = "אין בטאבלט אפליקציות מהחנות לעדכן"
+                        r == "busy" -> { ok = false; result = "הטאבלט באמצע התקנה או עדכון מהחנות. נסו שוב בעוד כמה דקות" }
+                        r == "no_account" -> { ok = false; result = "אין חשבון Google בטאבלט, ובלי חשבון החנות לא מעדכנת. חברו חשבון: פעולות ← חיבור חשבון Google" }
+                        r == "no_a11y" -> { ok = false; result = "שירות הנגישות של Tabletkeff כבוי בטאבלט, ובלעדיו אי אפשר ללחוץ 'עדכון' בחנות. הפעילו אותו: פעולות ← שליטה מרחוק" }
+                        else -> { ok = false; result = r }
+                    }
                 }
                 // remote control needs the accessibility service: open its settings (kiosk opens for 10 min)
                 "open_a11y" -> {
