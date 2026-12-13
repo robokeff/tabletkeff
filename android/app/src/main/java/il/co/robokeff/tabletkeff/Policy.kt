@@ -128,7 +128,9 @@ object Policy {
             @Suppress("DEPRECATION") if (!wm.isWifiEnabled) wm.isWifiEnabled = true
         }
         restrict(UserManager.DISALLOW_UNINSTALL_APPS, s.optBoolean("block_uninstall", true))
-        restrict(UserManager.DISALLOW_INSTALL_APPS, s.optBoolean("block_installs", true))
+        // while the store is still downloading/installing in the background, a sync must not block installs again
+        // (that was the "failed: timeout": the download finished but Android refused to install it)
+        restrict(UserManager.DISALLOW_INSTALL_APPS, s.optBoolean("block_installs", true) && !PlayInstaller.busy)
         // advanced Android restrictions chosen in the panel: { "no_config_date_time": true, ... }
         s.optJSONObject("restrictions")?.let { r -> r.keys().forEach { k -> restrict(k, r.optBoolean(k)) } }
         runCatching { d.setDeviceOwnerLockScreenInfo(a, s.optString("lockscreen_message").takeIf { it.isNotBlank() && it != "null" }) }
@@ -182,7 +184,7 @@ object Policy {
         val blocked = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optBoolean("block_installs", true) ?: true
         runCatching {
             if (allow) dpm(ctx).clearUserRestriction(admin(ctx), UserManager.DISALLOW_INSTALL_APPS)
-            else if (blocked) dpm(ctx).addUserRestriction(admin(ctx), UserManager.DISALLOW_INSTALL_APPS)
+            else if (blocked && !PlayInstaller.busy) dpm(ctx).addUserRestriction(admin(ctx), UserManager.DISALLOW_INSTALL_APPS)
         }
     }
 
