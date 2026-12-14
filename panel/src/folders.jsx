@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { sb } from './supabase.js'
+import { useLinkIcons } from './linkicons.js'
+
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
+const favOf = u => { const h = hostOf(u); return h ? `https://www.google.com/s2/favicons?sz=64&domain=${h}` : '' }
+function ItemPic({ src, kind }) {
+  const [bad, setBad] = useState(false)
+  return src && !bad ? <img src={src} alt="" onError={() => setBad(true)} /> : <span>{kind === 'app' ? '📱' : '🔗'}</span>
+}
 
 // Folders of links and apps per profile.
 // Agent v100 has no folders: the server sends each folder as one link tile that opens folder.html
@@ -129,6 +137,7 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
   const [q, setQ] = useState('')
   const [drag, setDrag] = useState(null)
   const [customEmoji, setCustomEmoji] = useState('')
+  const li = useLinkIcons(toast)
   const items = [...(f.links || []).map(u => ({ k: 'l:' + u, kind: 'link', v: u })), ...(f.apps || []).map(p => ({ k: 'a:' + p, kind: 'app', v: p }))]
   const folderOfLink = u => folders.find(x => (x.links || []).some(y => linkKeyF(y) === linkKeyF(u)))
   const folderOfApp = p => folders.find(x => (x.apps || []).includes(p))
@@ -202,18 +211,29 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
 
       <h4 style={{ margin: '16px 0 6px' }}>בתוך התיקייה ({items.length})</h4>
       {items.length === 0 ? <p className="muted">התיקייה ריקה. מוסיפים פריטים מהרשימה למטה.</p> :
-        <div className="horder">{items.map((it, i) => {
-          const missing = it.kind === 'link' ? !linkOf(it.v) : !appOf(it.v)
+        <div className="fitems">{items.map((it, i) => {
+          const l = it.kind === 'link' ? linkOf(it.v) : null, a = it.kind === 'app' ? appOf(it.v) : null
+          const missing = it.kind === 'link' ? !l : !a
+          const name = labelOf(it)
+          const pic = it.kind === 'link' ? (l ? li.picOf(l, favOf(l.url)) : favOf(it.v)) : a?.icon_url
           return (
-            <div key={it.k} className={`ho ${drag === i ? 'drag' : ''}`} draggable onDragStart={() => setDrag(i)} onDragOver={e => e.preventDefault()}
-              onDrop={() => { if (drag != null) reorder(drag, i); setDrag(null) }} onDragEnd={() => setDrag(null)} title={missing ? 'לא נמצא בפרופיל – יוצא מהתיקייה בשמירה' : ''}>
-              <span className="hn">{i + 1}</span>
-              <span className="ht" style={missing ? { color: '#c0392b', textDecoration: 'line-through' } : null}>{it.kind === 'app' ? '📱 ' : '🔗 '}{labelOf(it)}</span>
-              {it.kind === 'app' && <span className="pill p-pending" title="יופיע בתיקייה אחרי עדכון אפליקציית הטאבלט">ממתין לעדכון</span>}
-              <button className="icon" onClick={() => reorder(i, i - 1)}>▲</button><button className="icon" onClick={() => reorder(i, i + 1)}>▼</button>
-              {folders.length > 1 && <select value="" title="העברה לתיקייה אחרת" onChange={e => moveTo(it, e.target.value)} style={{ maxWidth: 34 }}>
-                <option value="">↪</option>{folders.filter(x => x.id !== f.id).map(x => <option key={x.id} value={x.id}>{x.emoji} {x.name}</option>)}</select>}
-              <button className="icon" title="הוצאה מהתיקייה" onClick={() => removeItem(it)}>✕</button>
+            <div key={it.k} className={`fitem ${drag === i ? 'drag' : ''} ${missing ? 'missing' : ''}`} draggable onDragStart={() => setDrag(i)} onDragOver={e => e.preventDefault()}
+              onDrop={() => { if (drag != null) reorder(drag, i); setDrag(null) }} onDragEnd={() => setDrag(null)}>
+              <span className="hn" title="אפשר לגרור כדי לשנות סדר">{i + 1}</span>
+              <span className="fic"><ItemPic src={pic} kind={it.kind} /></span>
+              <div className="ftxt">
+                <b title={name}>{name}</b>
+                <small>{missing ? 'לא נמצא בפרופיל, ייצא מהתיקייה בשמירה'
+                  : it.kind === 'app' ? <><span className="pill p-pending" title="יופיע בתיקייה אחרי עדכון אפליקציית הטאבלט">ממתין לעדכון</span> אפליקציה</>
+                  : hostOf(it.v) || 'קישור'}</small>
+              </div>
+              <div className="fact">
+                <button className="icon" title="למעלה" disabled={i === 0} onClick={() => reorder(i, i - 1)}>▲</button>
+                <button className="icon" title="למטה" disabled={i === items.length - 1} onClick={() => reorder(i, i + 1)}>▼</button>
+                {folders.length > 1 && <select value="" title="העברה לתיקייה אחרת" onChange={e => moveTo(it, e.target.value)}>
+                  <option value="">↪</option>{folders.filter(x => x.id !== f.id).map(x => <option key={x.id} value={x.id}>{x.emoji} {x.name}</option>)}</select>}
+                <button className="icon" title="הוצאה מהתיקייה" onClick={() => removeItem(it)}>✕</button>
+              </div>
             </div>)
         })}</div>}
 

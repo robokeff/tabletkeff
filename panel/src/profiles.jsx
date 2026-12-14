@@ -96,6 +96,20 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
   }
 
   const plist = profiles.filter(p => !pq || p.name.includes(pq))
+  // order of the profiles list (saved for all admins; does not touch the profiles or the tablets)
+  const [ordering, setOrdering] = useState(false)
+  async function moveProfile(id, to) {
+    const ids = profiles.map(p => p.id), i = ids.indexOf(id)
+    const j = to === 'first' ? 0 : to === 'last' ? ids.length - 1 : i + to
+    if (i < 0 || j < 0 || j >= ids.length || i === j) return
+    ids.splice(i, 1); ids.splice(j, 0, id)
+    setOrdering(true)
+    const { error } = await sb.from('profile_order').upsert(ids.map((pid, k) => ({ profile_id: pid, pos: k + 1 })))
+    setOrdering(false)
+    if (error) return toast('הסדר לא נשמר: ' + error.message)
+    await load()
+    if (to === 'first') toast(`"${profiles.find(p => p.id === id)?.name}" ראשון ברשימה`)
+  }
   const inFolders = new Set((draft?.folders || []).flatMap(f => (f.links || []).map(linkKeyF)))
   const home = draft?.links.filter(l => l.show !== false && !inFolders.has(linkKeyF(l.url))).length || 0
   const nFolders = (draft?.folders || []).length
@@ -108,12 +122,18 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
           <h2 style={{ margin: 0 }}>פרופילים</h2><div className="spacer" />
           <button className="green small" onClick={() => create()}>+ חדש</button>
         </div>
-        <input placeholder="חיפוש פרופיל…" value={pq} onChange={e => setPq(e.target.value)} style={{ width: '100%', marginBottom: 10 }} />
+        <input placeholder="חיפוש פרופיל…" value={pq} onChange={e => setPq(e.target.value)} style={{ width: '100%', marginBottom: 6 }} />
+        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{pq ? 'כדי לשנות את סדר הפרופילים מנקים את החיפוש.' : 'הסדר נשמר מיד: ⤒ מעביר פרופיל לראש הרשימה, ▲▼ מזיזים אותו.'}</div>
         <div className="side-list">
-          {plist.map(p => (
+          {plist.map((p, i) => (
             <div key={p.id} className={`plist ${p.id === selId ? 'on' : ''}`} onClick={() => { if (dirty && !confirm('יש שינויים שלא נשמרו. לעבור בכל זאת?')) return; setSelId(p.id) }}>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <b style={{ flex: 1 }}>{p.name}</b>
+                {!pq && <span className="porder" onClick={e => e.stopPropagation()}>
+                  <button className="icon" title="להעביר לראש הרשימה" disabled={ordering || i === 0} onClick={() => moveProfile(p.id, 'first')}>⤒</button>
+                  <button className="icon" title="למעלה" disabled={ordering || i === 0} onClick={() => moveProfile(p.id, -1)}>▲</button>
+                  <button className="icon" title="למטה" disabled={ordering || i === plist.length - 1} onClick={() => moveProfile(p.id, 1)}>▼</button>
+                </span>}
                 <button className="icon" title="שכפול פרופיל" onClick={e => { e.stopPropagation(); const n = prompt('שם לפרופיל החדש:', `${p.name} (העתק)`); if (n) create({ ...p, name: n }, true) }}>⧉</button>
                 <button className="icon" title="מחיקה" onClick={e => { e.stopPropagation(); remove(p) }}>🗑</button>
               </div>

@@ -87,7 +87,7 @@ export default function App() {
   }, [session])
 
   const load = useCallback(async () => {
-    const [d, g, p, s, l, b, c] = await Promise.all([
+    const [d, g, p, s, l, b, c, po] = await Promise.all([
       sb.from('devices').select('*').order('enrolled_at', { ascending: false }),
       sb.from('groups').select('*').order('name'),
       sb.from('profiles').select('*').order('name'),
@@ -95,8 +95,12 @@ export default function App() {
       sb.from('library').select('*').order('title'),
       sb.from('brands').select('*').order('name'),
       sb.from('contracts').select('*').order('end_date'),
+      sb.from('profile_order').select('profile_id,pos'),
     ])
-    setData({ devices: d.data || [], groups: g.data || [], profiles: p.data || [], settings: s.data, library: l.data || [], brands: b.data || [], contracts: c.data || [] })
+    // profiles in the order the admin set (profiles with no place yet come last, by name)
+    const pos = Object.fromEntries((po.data || []).map(r => [r.profile_id, r.pos]))
+    const profs = [...(p.data || [])].sort((a, b) => (pos[a.id] ?? 1e9) - (pos[b.id] ?? 1e9) || a.name.localeCompare(b.name, 'he'))
+    setData({ devices: d.data || [], groups: g.data || [], profiles: profs, settings: s.data, library: l.data || [], brands: b.data || [], contracts: c.data || [] })
   }, [])
 
   useEffect(() => {
