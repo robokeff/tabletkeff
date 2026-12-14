@@ -114,7 +114,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
     if (to === 'first') toast(`"${profiles.find(p => p.id === id)?.name}" ראשון ברשימה`)
   }
   const inFolders = new Set((draft?.folders || []).flatMap(f => (f.links || []).map(linkKeyF)))
-  const home = draft?.links.filter(l => l.show !== false && !inFolders.has(linkKeyF(l.url))).length || 0
+  const home = draft?.links.filter(l => l.show !== false).length || 0
   const nFolders = (draft?.folders || []).length
   const allow = draft?.links.filter(l => l.show === false).length || 0
 
@@ -326,12 +326,12 @@ function HomeOrder({ draft, set }) {
   const [open, setOpen] = useState(false)
   const [drag, setDrag] = useState(null)
   const inF = new Set((draft.folders || []).flatMap(f => (f.links || []).map(linkKeyF)))
-  const home = draft.links.filter(l => l.show !== false && !inF.has(linkKeyF(l.url)))
+  const home = draft.links.filter(l => l.show !== false)
   const L = home.map(l => ({ k: 'l:' + l.url, t: l.title, kind: 'link', ref: l })), A = draft.apps.map(a => ({ k: 'a:' + a.package, t: a.name, kind: 'app', ref: a }))
   const items = draft.settings.apps_first ? [...A, ...L] : [...L, ...A]
   function apply(list) {
     const links = list.filter(x => x.kind === 'link').map(x => x.ref)
-    set(['links'], [...links, ...draft.links.filter(l => l.show === false || inF.has(linkKeyF(l.url)))])
+    set(['links'], [...links, ...draft.links.filter(l => l.show === false)])
     set(['apps'], list.filter(x => x.kind === 'app').map(x => x.ref))
     set(['settings', 'apps_first'], list[0]?.kind === 'app')
   }
@@ -341,7 +341,7 @@ function HomeOrder({ draft, set }) {
       <div className="row"><b>↕️ סדר האריחים במסך הבית ({items.length})</b><div className="spacer" />
         <button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'סגירה' : 'סידור'}</button></div>
       {open && <>
-        <p className="muted" style={{ margin: '6px 0' }}>גוררים אריח למקום אחר (או ▲▼ בטלפון), ואחר כך שומרים. האפליקציות מוצגות כקבוצה – לפני הקישורים או אחריהם.{(draft.folders || []).length > 0 && ' קישורים שבתוך תיקייה לא מופיעים כאן; את התיקיות מסדרים בלשונית "📁 תיקיות".'}</p>
+        <p className="muted" style={{ margin: '6px 0' }}>גוררים אריח למקום אחר (או ▲▼ בטלפון), ואחר כך שומרים. האפליקציות מוצגות כקבוצה – לפני הקישורים או אחריהם.{(draft.folders || []).length > 0 && ' קישור שמסומן למסך הבית מופיע גם כאן וגם בתוך התיקייה. קישור "מותר בלבד" מופיע רק בתיקייה. את התיקיות מסדרים בלשונית "📁 תיקיות".'}</p>
         <div className="row" style={{ gap: 6, marginBottom: 6 }}>
           <button className="ghost small" onClick={() => apply([...items].sort((a, b) => a.t.localeCompare(b.t, 'he')))}>א-ב</button>
           <button className="ghost small" onClick={() => apply([...items.filter(x => x.kind === 'app'), ...items.filter(x => x.kind === 'link')])}>אפליקציות קודם</button>

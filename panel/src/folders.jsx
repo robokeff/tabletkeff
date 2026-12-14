@@ -103,7 +103,7 @@ export function FoldersTab({ draft, set, library, toast, Seg }) {
     <div>
       <div className="note legend">
         <b>📁 תיקיות</b> מקבצות כמה קישורים ואפליקציות לאריח אחד במסך הבית. לחיצה על האריח בטאבלט פותחת את התיקייה.
-        קישור שנמצא בתיקייה לא מופיע כאריח נפרד. אחרי שינוי לוחצים <b>💾 שמירה ושליחה לטאבלטים</b>.
+        קישור שמסומן ב-🏠 מופיע גם במסך הבית וגם בתיקייה. בלי 🏠 הוא מופיע רק בתוך התיקייה. אחרי שינוי לוחצים <b>💾 שמירה ושליחה לטאבלטים</b>.
       </div>
       <div className="note" style={{ background: '#eef6fd', marginTop: 0, marginBottom: 12 }}>
         <b>📱 אפליקציות בתיקייה:</b> הטאבלטים כרגע על גרסה 100, שיודעת להציג בתיקייה רק קישורים.
@@ -156,9 +156,15 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
     }))
   }
   function addFromLibrary(x) {
-    if (!linkOf(x.url)) set(['links'], [...draft.links, { title: x.title, url: x.url, show: true }])
+    const had = linkOf(x.url)
+    if (!had) set(['links'], [...draft.links, { title: x.title, url: x.url, show: false }])
     addItem('link', x.url)
-    toast(`"${x.title}" נוסף לפרופיל ולתיקייה`)
+    toast(had && had.show !== false ? `"${x.title}" נוסף לתיקייה ונשאר גם במסך הבית` : `"${x.title}" נוסף לתיקייה (רק בתוך התיקייה)`)
+  }
+  const toggleHome = l => {
+    const on = l.show === false
+    set(['links'], draft.links.map(x => linkKeyF(x.url) === linkKeyF(l.url) ? { ...x, show: on } : x))
+    toast(on ? `"${l.title || l.url}" יופיע גם במסך הבית וגם בתיקייה` : `"${l.title || l.url}" יופיע רק בתוך התיקייה`)
   }
   const removeItem = it => upd(f.id, it.kind === 'link' ? { links: f.links.filter(u => u !== it.v) } : { apps: f.apps.filter(p => p !== it.v) })
   function moveTo(it, toId) {
@@ -231,9 +237,11 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
                 <b title={name}>{name}</b>
                 <small>{missing ? 'לא נמצא בפרופיל, ייצא מהתיקייה בשמירה'
                   : it.kind === 'app' ? <><span className="pill p-pending" title="יופיע בתיקייה אחרי עדכון אפליקציית הטאבלט">ממתין לעדכון</span> אפליקציה</>
-                  : hostOf(it.v) || 'קישור'}</small>
+                  : <>{l.show !== false ? '🏠 גם במסך הבית · ' : ''}{hostOf(it.v) || 'קישור'}</>}</small>
               </div>
               <div className="fact">
+                {l && <button className={`icon ${l.show !== false ? 'on' : ''}`} title={l.show !== false ? 'מופיע גם במסך הבית. לחיצה תשאיר אותו רק בתיקייה' : 'רק בתוך התיקייה. לחיצה תוסיף אותו גם למסך הבית'}
+                  onClick={() => toggleHome(l)} style={{ opacity: l.show !== false ? 1 : .45 }}>🏠</button>}
                 <button className="icon" title="למעלה" disabled={i === 0} onClick={() => reorder(i, i - 1)}>▲</button>
                 <button className="icon" title="למטה" disabled={i === items.length - 1} onClick={() => reorder(i, i + 1)}>▼</button>
                 {folders.length > 1 && <select value="" title="העברה לתיקייה אחרת" onChange={e => moveTo(it, e.target.value)}>
@@ -256,7 +264,7 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
         {candLinks.slice(0, 80).map(l => { const of = folderOfLink(l.url); return (
           <button key={'l' + l.url} className="fadd" onClick={() => { addItem('link', l.url); if (of) toast(`הועבר מהתיקייה "${of.name}"`) }}>
             <span className="fic"><ItemPic src={li.picOf(l, favOf(l.url))} kind="link" /></span>
-            <span className="ftx"><span>{l.title || l.url}</span>{of ? <small>📁 {of.name}</small> : l.show === false ? <small>🔓 מותר בלבד</small> : <small>{isClaude(l.url) ? '🤖 משחקי קלוד · ' : ''}{hostOf(l.url)}</small>}</span></button>) })}
+            <span className="ftx"><span>{l.title || l.url}</span>{of ? <small>📁 {of.name}{l.show !== false ? ' · 🏠 גם במסך הבית' : ''}</small> : l.show === false ? <small>🔓 מותר בלבד</small> : <small>{isClaude(l.url) ? '🤖 משחקי קלוד · ' : ''}{hostOf(l.url)}</small>}</span></button>) })}
         {candLib.map(x => (
           <button key={'x' + x.id} className="fadd lib" onClick={() => addFromLibrary(x)} title="האתר יתווסף לפרופיל ולתיקייה">
             <span className="fic"><ItemPic src={li.picOf(x, favOf(x.url))} kind="link" /></span>
