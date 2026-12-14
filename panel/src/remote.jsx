@@ -53,26 +53,56 @@ export function RemoteScreen({ d, close, toast }) {
   function end() { close() }
 
   // map a pointer to 0..1 of the tablet screen (the picture keeps its aspect ratio)
-  function pos(e) {
+  function pos(e, clamp) {
     const el = img.current; if (!el) return null
     const r = el.getBoundingClientRect()
     const nw = el.naturalWidth || 16, nh = el.naturalHeight || 9
     const s = Math.min(r.width / nw, r.height / nh)
     const w = nw * s, h = nh * s, ox = r.left + (r.width - w) / 2, oy = r.top + (r.height - h) / 2
-    const x = (e.clientX - ox) / w, y = (e.clientY - oy) / h
-    if (x < 0 || x > 1 || y < 0 || y > 1) return null
+    let x = (e.clientX - ox) / w, y = (e.clientY - oy) / h
+    if (clamp) { x = Math.min(1, Math.max(0, x)); y = Math.min(1, Math.max(0, y)) }
+    else if (x < 0 || x > 1 || y < 0 || y > 1) return null
     return { x, y }
   }
-  const onDown = e => { e.preventDefault(); const p = pos(e); if (p) down.current = { ...p, t: Date.now() } }
+  // mouse: click = tap, hold = long tap, drag = swipe / scroll (keeps working when released outside the picture)
+  const onDown = e => {
+    if (e.button !== undefined && e.button !== 0) return
+    e.preventDefault(); const p = pos(e); if (!p) return
+    down.current = { ...p, t: Date.now() }
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch {}
+  }
+  const onCancel = () => { down.current = null }
   const onUp = e => {
     e.preventDefault()
     const a = down.current; down.current = null; if (!a) return
-    const b = pos(e) || a
+    const b = pos(e, true) || a
     const ms = Date.now() - a.t
     const dist = Math.hypot(b.x - a.x, b.y - a.y)
-    if (dist < 0.015) send({ t: ms > 600 ? 'long' : 'tap', x: a.x, y: a.y })
-    else send({ t: 'swipe', x: a.x, y: a.y, x2: b.x, y2: b.y, ms: Math.min(Math.max(ms, 120), 1500) })
+    if (dist < 0.015) { send({ t: ms > 600 ? 'long' : 'tap', x: a.x, y: a.y }); mark(a, ms > 600 ? 'נגיעה ארוכה' : 'נגיעה') }
+    else { send({ t: 'swipe', x: a.x, y: a.y, x2: b.x, y2: b.y, ms: Math.min(Math.max(ms, 150), 1500) }); mark(b, 'החלקה') }
   }
+  // mouse wheel = scroll at the pointer (one swipe per wheel burst)
+  const wheel = useRef({ dy: 0, timer: null, at: null })
+  const onWheel = e => {
+    const p = pos(e); if (!p) return
+    const w = wheel.current; w.dy += e.deltaY; w.at = p
+    clearTimeout(w.timer)
+    w.timer = setTimeout(() => {
+      const dy = w.dy, at = w.at; w.dy = 0; if (!at || Math.abs(dy) < 4) return
+      const len = Math.min(0.45, Math.max(0.18, Math.abs(dy) / 1500))
+      const y1 = Math.min(0.92, Math.max(0.08, at.y)), y2 = Math.min(0.97, Math.max(0.03, dy > 0 ? y1 - len : y1 + len))
+      send({ t: 'swipe', x: at.x, y: y1, x2: at.x, y2, ms: 260 }); mark(at, dy > 0 ? 'גלילה למטה' : 'גלילה למעלה')
+    }, 120)
+  }
+  // a short dot where the action was sent, so it is clear the click went out
+  const [hit, setHit] = useState(null)
+  const hitT = useRef(null)
+  function mark(p, label) {
+    const el = img.current; if (!el) return
+    const r = el.getBoundingClientRect(), pr = el.parentElement.getBoundingClientRect()
+    const nw = el.naturalWidth || 16, nh = el.naturalHeight || 9, sc = Math.min(r.width / nw, r.height / nh)
+    const w = nw * sc, h = nh * sc, ox = r.left + (r.width - w) / 2 - pr.left, oy = r.top + (r.height - h) / 2 - pr.top
+    setHit({ left: ox + p.x * w, top: oy + p.y * h, label, k: Date.now() }); clearTimeout(hitT.current); hitT.current = setTimeout(() => setHit(null), 900) }
   const sendText = () => { if (!text) return; send({ t: 'text', s: text }); setText('') }
 
   const age = info.at ? (Date.now() - new Date(info.at)) / 1000 : null
@@ -95,8 +125,11 @@ export function RemoteScreen({ d, close, toast }) {
 
       <div className="rmt-main">
         <div className="rmt-screen">
-          {frame ? <img ref={img} src={frame} draggable={false} alt="מסך הטאבלט"
-              onPointerDown={onDown} onPointerUp={onUp} onContextMenu={e => e.preventDefault()} />
+          {frame ? <div className="rmt-pic">
+              <img ref={img} src={frame} draggable={false} alt="מסך הטאבלט"
+                onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancel} onWheel={onWheel} onContextMenu={e => e.preventDefault()} />
+              {hit && <span key={hit.k} className="rmt-hit" style={{ left: hit.left, top: hit.top }}>{hit.label}</span>}
+            </div>
             : <div className="rmt-wait">
               {noA11y ? <>
                 <h3>כדי לשלוט מרחוק צריך להפעיל פעם אחת את שירות הנגישות של Tabletkeff בטאבלט</h3>
@@ -128,7 +161,7 @@ export function RemoteScreen({ d, close, toast }) {
               <button className="small ghost" onClick={() => send({ t: 'enter' })}>⏎ אנטר</button>
             </div>
           </div>
-          <p className="muted rmt-help">לחיצה = נגיעה · לחיצה ארוכה = נגיעה ארוכה · גרירה = החלקה</p>
+          <p className="muted rmt-help">עכבר על המסך: לחיצה = נגיעה · לחיצה ארוכה = נגיעה ארוכה · גרירה = החלקה · גלגלת = גלילה</p>
         </div>
       </div>
     </div>
