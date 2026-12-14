@@ -678,7 +678,8 @@ html.nocopy img { -webkit-user-drag: none; user-drag: none; pointer-events: auto
 .wrow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 12px; margin-bottom: 6px; flex-wrap: wrap; }
 .wrow b { flex: 1; min-width: 120px; }
 .gsel { max-width: 200px; padding: 5px 8px; font-size: 14px; border-radius: 10px; }
-.gsel.none { border-color: #f2d48a; background: #fff8e6; }
+.gsel.none { border: 1.5px solid #e0a419; background: #fff3cd; color: #7a4d00; font-weight: 700; }
+.gsel.none:hover { background: #ffe8a3; filter: none; }
 .bpticker { background: #1e2b3ee6; color: #fff; font-size: 10px; font-weight: 700; padding: 4px 0; overflow: hidden; white-space: nowrap; }
 .bpticker span { display: inline-block; padding-inline-start: 100%; animation: tick 14s linear infinite; }
 @keyframes tick { to { transform: translateX(100%); } }
