@@ -179,9 +179,13 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
   const norm = t => (t || '').toLowerCase()
   const words = norm(q).split(/\s+/).filter(Boolean)
   const match = s => words.every(w => norm(s).includes(w))
-  const candLinks = useMemo(() => draft.links.filter(l => !(f.links || []).some(u => linkKeyF(u) === linkKeyF(l.url)) && match(`${l.title} ${l.url}`)), [draft.links, f.links, q])
+  // "משחקי קלוד" (admin-only mark from the whitelist) can be searched here too
+  const claudeKeys = useMemo(() => new Set(library.filter(x => x.kind === 'link' && x.claude_game).map(x => linkKeyF(x.url))), [library])
+  const isClaude = u => claudeKeys.has(linkKeyF(u))
+  const cw = u => isClaude(u) ? ' משחקי קלוד משחקי קלאוד claude' : ''
+  const candLinks = useMemo(() => draft.links.filter(l => !(f.links || []).some(u => linkKeyF(u) === linkKeyF(l.url)) && match(`${l.title} ${l.url}${cw(l.url)}`)), [draft.links, f.links, q, claudeKeys])
   const candApps = useMemo(() => draft.apps.filter(a => !(f.apps || []).includes(a.package) && match(`${a.name} ${a.package}`)), [draft.apps, f.apps, q])
-  const candLib = useMemo(() => words.length ? library.filter(x => x.kind === 'link' && !linkOf(x.url) && match(`${x.title} ${x.url} ${(x.subjects || []).join(' ')}`)).slice(0, 20) : [], [library, draft.links, q])
+  const candLib = useMemo(() => words.length ? library.filter(x => x.kind === 'link' && !linkOf(x.url) && match(`${x.title} ${x.url} ${(x.subjects || []).join(' ')}${x.claude_game ? ' משחקי קלוד משחקי קלאוד claude' : ''}`)).slice(0, 40) : [], [library, draft.links, q])
 
   return (
     <div className="playbox fedit" style={{ marginTop: 14 }}>
@@ -239,7 +243,10 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
         })}</div>}
 
       <h4 style={{ margin: '16px 0 6px' }}>הוספה לתיקייה</h4>
-      <input className="search" placeholder="🔍 חיפוש קישור או אפליקציה בפרופיל, או אתר מהרשימה הלבנה…" value={q} onChange={e => setQ(e.target.value)} style={{ width: '100%' }} />
+      <div className="row" style={{ gap: 6 }}>
+        <input className="search" placeholder="🔍 חיפוש קישור או אפליקציה בפרופיל, או אתר מהרשימה הלבנה…" value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1 }} />
+        {claudeKeys.size > 0 && <button className={`small claudechip ${q === 'משחקי קלוד' ? 'on' : ''}`} title="הצגת המשחקים שנבנו עם Claude (הסימון לא מופיע בטאבלט)" onClick={() => setQ(q === 'משחקי קלוד' ? '' : 'משחקי קלוד')}>🤖 משחקי קלוד</button>}
+      </div>
       <div className="fpick">
         {candApps.slice(0, 40).map(a => { const of = folderOfApp(a.package); return (
           <button key={'a' + a.package} className="fadd" onClick={() => { addItem('app', a.package); if (of) toast(`הועבר מהתיקייה "${of.name}"`) }}>
@@ -248,11 +255,11 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
         {candLinks.slice(0, 80).map(l => { const of = folderOfLink(l.url); return (
           <button key={'l' + l.url} className="fadd" onClick={() => { addItem('link', l.url); if (of) toast(`הועבר מהתיקייה "${of.name}"`) }}>
             <span className="fic"><ItemPic src={li.picOf(l, favOf(l.url))} kind="link" /></span>
-            <span className="ftx"><span>{l.title || l.url}</span>{of ? <small>📁 {of.name}</small> : l.show === false ? <small>🔓 מותר בלבד</small> : <small>{hostOf(l.url)}</small>}</span></button>) })}
+            <span className="ftx"><span>{l.title || l.url}</span>{of ? <small>📁 {of.name}</small> : l.show === false ? <small>🔓 מותר בלבד</small> : <small>{isClaude(l.url) ? '🤖 משחקי קלוד · ' : ''}{hostOf(l.url)}</small>}</span></button>) })}
         {candLib.map(x => (
           <button key={'x' + x.id} className="fadd lib" onClick={() => addFromLibrary(x)} title="האתר יתווסף לפרופיל ולתיקייה">
             <span className="fic"><ItemPic src={li.picOf(x, favOf(x.url))} kind="link" /></span>
-            <span className="ftx"><span>➕ {x.title}</span><small>מהרשימה הלבנה</small></span></button>))}
+            <span className="ftx"><span>➕ {x.title}</span><small>{x.claude_game ? '🤖 משחקי קלוד · ' : ''}מהרשימה הלבנה</small></span></button>))}
         {candApps.length + candLinks.length + candLib.length === 0 && <p className="muted">{q ? 'לא נמצא. נסו מילה אחרת, או הוסיפו את האתר קודם בלשונית "אתרים".' : 'כל הקישורים והאפליקציות של הפרופיל כבר בתיקייה הזו.'}</p>}
         {(candLinks.length > 80 || candApps.length > 40) && <p className="muted">מוצגים חלק מהפריטים. אפשר לחפש כדי למצוא פריט מסוים.</p>}
       </div>

@@ -15,6 +15,9 @@ export const fav = u => { const h = host(u); return h ? `https://www.google.com/
 export const normUrl = u => (u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '')
 // exact identity of one link (query string kept), so choosing one link never changes another
 export const linkKey = u => (u || '').trim().replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '')
+// "משחקי קלוד" = games made with Claude. Admin-only mark (library.claude_game); never sent to the tablets.
+export const CLAUDE_WORDS = 'משחקי קלוד משחקי קלאוד claude'
+export const ClaudeTag = ({ onRemove }) => <span className="ctag" title="משחק שנבנה עם Claude. הסימון נראה רק בניהול ולא מופיע בטאבלט">🤖 משחקי קלוד{onRemove && <button className="ctagx" title="הסרת הסימון" onClick={onRemove}>✕</button>}</span>
 
 export async function playSearch(body) {
   const { data: { session } } = await sb.auth.getSession()
@@ -187,6 +190,7 @@ function SitesTab({ draft, set, library, load, toast }) {
   const [subj, setSubj] = useState('all')
   const [grade, setGrade] = useState('all')
   const [only, setOnly] = useState('all')
+  const [claude, setClaude] = useState('all')
   const [page, setPage] = useState(0)
   const [adding, setAdding] = useState(false)
   const [sel, setSel] = useState(new Set())
@@ -210,8 +214,10 @@ function SitesTab({ draft, set, library, load, toast }) {
   const norm = t => (t || '').toLowerCase().replace(/[ךםןףץ]/g, c => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }[c])).replace(/["'״׳.,\-_/]/g, ' ')
   const words = norm(q).split(/\s+/).filter(Boolean)
   const list = links.filter(x => {
-    const hay = norm(`${x.title} ${x.url} ${x.description || ''} ${(x.subjects || []).join(' ')} ${(x.grades || []).join(' ')}`)
+    const hay = norm(`${x.title} ${x.url} ${x.description || ''} ${(x.subjects || []).join(' ')} ${(x.grades || []).join(' ')} ${x.claude_game ? CLAUDE_WORDS : ''}`)
     if (words.some(w => !hay.includes(w))) return false
+    if (claude === 'only' && !x.claude_game) return false
+    if (claude === 'not' && x.claude_game) return false
     if (subj !== 'all' && !(x.subjects || []).includes(subj)) return false
     if (grade !== 'all' && !(x.grades || []).includes(grade)) return false
     const st = stateOf(x)
@@ -221,7 +227,8 @@ function SitesTab({ draft, set, library, load, toast }) {
     if (only === 'allow' && st !== 'allow') return false
     return true
   }).sort((a, b) => (stateOf(a) === 'none') - (stateOf(b) === 'none') || a.title.localeCompare(b.title, 'he'))
-  useEffect(() => setPage(0), [q, subj, grade, only])
+  useEffect(() => setPage(0), [q, subj, grade, only, claude])
+  const claudeCount = libLinks.filter(x => x.claude_game).length
   const shown = list.slice(page * PER, page * PER + PER)
 
   function apply(items, v) {
@@ -231,6 +238,17 @@ function SitesTab({ draft, set, library, load, toast }) {
     else if (items.some(x => x.orphan) && !confirm('חלק מהקישורים לא נמצאים ברשימה הלבנה. אחרי הסרה הם יימחקו מהפרופיל. להמשיך?')) return
     set(['links'], next)
     if (v === 'allow' && !draft.settings.restrict_sites) set(['settings', 'restrict_sites'], true)
+  }
+
+  // "משחקי קלוד" mark: saved in the whitelist only (admin), never sent to the tablets
+  async function markClaude(items, v) {
+    const ids = items.filter(x => !x.orphan).map(x => x.id)
+    if (!ids.length) return toast('אפשר לסמן רק אתרים שנמצאים ברשימה הלבנה. האתרים שנבחרו נמצאים רק בפרופיל הזה')
+    const { error } = await sb.from('library').update({ claude_game: v }).in('id', ids)
+    if (error) return toast('הסימון לא נשמר: ' + error.message)
+    const skipped = items.length - ids.length
+    toast((v ? `${ids.length} סומנו כ"משחקי קלוד"` : `הסימון הוסר מ-${ids.length}`) + (skipped ? ` · ${skipped} דולגו כי הם לא ברשימה הלבנה` : ''))
+    load()
   }
 
   async function addNew() {
@@ -249,6 +267,7 @@ function SitesTab({ draft, set, library, load, toast }) {
         <input className="search" placeholder={`🔍 חיפוש ב-${links.length} אתרים (שם, כתובת, תחום, כיתה)…`} value={q} onChange={e => setQ(e.target.value)} />
         <select value={subj} onChange={e => setSubj(e.target.value)}><option value="all">כל תחומי הדעת</option>{subjects.map(s => <option key={s}>{s}</option>)}</select>
         <select value={grade} onChange={e => setGrade(e.target.value)}><option value="all">כל הכיתות</option>{grades.map(s => <option key={s}>{s}</option>)}</select>
+        <button className={`small claudechip ${claude === 'only' ? 'on' : ''}`} title='משחקים שנבנו עם Claude. הסימון נראה רק בניהול ולא מופיע בטאבלט' onClick={() => setClaude(claude === 'only' ? 'all' : 'only')}>🤖 משחקי קלוד ({claudeCount})</button>
         <Seg value={only} onChange={setOnly} options={[['all', `הכול (${links.length})`], ['in', `בפרופיל (${draft.links.length})`], ['home', `🏠 במסך הבית (${draft.links.filter(l => l.show !== false).length})`], ['allow', `🔓 מותר בלבד (${draft.links.filter(l => l.show === false).length})`], ['out', 'לא בפרופיל']]} />
       </div>
       <div className="note legend"><b>🏠 מסך הבית</b> = אריח שהתלמידים רואים בטאבלט. <b>🔓 מותר בלבד</b> = בלי אריח – האתר רק לא נחסם כשמגיעים אליו מתוך אתר אחר. אחרי שינוי לוחצים <b>💾 שמירה ושליחה לטאבלטים</b>.</div>
@@ -257,6 +276,8 @@ function SitesTab({ draft, set, library, load, toast }) {
         <button className="small green" onClick={() => { apply(links.filter(x => sel.has(x.id)), 'home'); setSel(new Set()) }}>🏠 למסך הבית</button>
         <button className="small" style={{ background: '#2b6f9c' }} onClick={() => { apply(links.filter(x => sel.has(x.id)), 'allow'); setSel(new Set()) }}>🔓 מותר בלבד (בלי אריח)</button>
         <button className="small ghost" onClick={() => { apply(links.filter(x => sel.has(x.id)), 'none'); setSel(new Set()) }}>✕ הסרה מהפרופיל</button>
+        <button className="small ghost" title="נראה רק בניהול, לא בטאבלט" onClick={() => markClaude(links.filter(x => sel.has(x.id)), true)}>🤖 סימון כמשחקי קלוד</button>
+        <button className="small ghost" onClick={() => markClaude(links.filter(x => sel.has(x.id)), false)}>הסרת סימון קלוד</button>
         <div className="spacer" /><button className="small ghost" onClick={() => setSel(new Set())}>ביטול בחירה</button>
       </div>}
       <div className="bulk">
@@ -285,6 +306,7 @@ function SitesTab({ draft, set, library, load, toast }) {
               <span className="muted" dir="ltr" title={x.url}>{shortUrl(x.url)}</span>
               {folderOf(x.url) && <div className="tags"><span style={{ background: '#eef6fd', color: '#2b6f9c' }}>📁 בתיקייה {folderOf(x.url).name}</span></div>}
               {x.orphan && <div className="tags"><span style={{ background: '#fff3d6', color: '#8a6111' }}>רק בפרופיל הזה</span></div>}
+              {x.claude_game && <div className="tags"><ClaudeTag onRemove={() => confirm(`להסיר את הסימון "משחקי קלוד" מ"${x.title}"?`) && markClaude([x], false)} /></div>}
               {(x.subjects?.length > 0 || x.grades?.length > 0) && <div className="tags">{(x.subjects || []).slice(0, 3).map(s => <span key={s}>{s}</span>)}{(x.grades || []).slice(0, 2).map(s => <span key={s} className="g">{s}</span>)}</div>}
             </div>
             <Seg value={st} onChange={v => apply([x], v)} options={[['home', '🏠 מסך הבית'], ['allow', '🔓 מותר'], ['none', '—']]} />

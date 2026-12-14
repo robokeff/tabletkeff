@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { sb, SUPABASE_URL } from './supabase.js'
-import { shortUrl, normUrl, linkKey } from './profiles.jsx'
+import { shortUrl, normUrl, linkKey, CLAUDE_WORDS, ClaudeTag } from './profiles.jsx'
 import { ManagersBox, contractAlerts } from './business.jsx'
 import { WhatsAppBox } from './whatsapp.jsx'
 import { useLinkIcons } from './linkicons.js'
@@ -147,7 +147,7 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
   async function save() {
     if (f.kind === 'app' && !(f.package || '').trim()) return toast('לאפליקציה חסר שם חבילה – מעלים קובץ APK (או מקלידים שם חבילה). בלי זה היא לא תותקן בטאבלטים.')
     if (!f.title?.trim()) return toast('חסר שם')
-    const patch = x.kind === 'link' ? { title: f.title.trim(), url: f.url?.trim(), show_default: !!f.show_default }
+    const patch = x.kind === 'link' ? { title: f.title.trim(), url: f.url?.trim(), show_default: !!f.show_default, claude_game: !!f.claude_game }
       : { title: f.title.trim(), package: f.package?.trim(), apk_url: f.apk_url?.trim(), version_code: +f.version_code || 0 }
     const { error } = x.id ? await sb.from('library').update(patch).eq('id', x.id) : await sb.from('library').insert({ kind: x.kind, ...patch })
     if (error) return toast(error.message)
@@ -179,6 +179,8 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
           <div className="field"><label>ברירת מחדל כשמוסיפים לפרופיל</label>
             <div className="row">{[[true, '🏠 במסך הבית'], [false, '✅ מאושר בלבד']].map(([v, t]) =>
               <button key={t} className={!!f.show_default === v ? 'green small' : 'ghost small'} onClick={() => setF({ ...f, show_default: v })}>{t}</button>)}</div></div>
+          <div className="field"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!f.claude_game} onChange={e => setF({ ...f, claude_game: e.target.checked })} /> 🤖 משחקי קלוד</label>
+            <small className="muted">סימון לחיפוש בניהול בלבד, לא מופיע בטאבלט. משחקים חדשים שנבנים עם Claude מסומנים לבד.</small></div>
         </> : <>
           <div className="field"><label>📦 קובץ APK מהמחשב</label>
             <input type="file" accept=".apk,application/vnd.android.package-archive" onChange={e => uploadApk(e.target.files?.[0])} />
@@ -219,6 +221,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
   const [use, setUse] = useState('all')
   const [prof, setProf] = useState('all')
   const [dom, setDom] = useState('all')
+  const [claude, setClaude] = useState('all')
   const [sort, setSort] = useState('title')
   const [view, setView] = useState('cards')
   const [sel, setSel] = useState(new Set())
@@ -235,8 +238,9 @@ export function Library({ library, profiles = [], load, toast, focus }) {
   const dupCount = library.filter(isDup).length
   const list = library.filter(x => {
     if (use === 'dups' && !isDup(x)) return false
-    const hay = norm(`${x.title} ${x.url || ''} ${x.package || ''} ${x.description || ''} ${(x.subjects || []).join(' ')} ${(x.grades || []).join(' ')}`)
+    const hay = norm(`${x.title} ${x.url || ''} ${x.package || ''} ${x.description || ''} ${(x.subjects || []).join(' ')} ${(x.grades || []).join(' ')} ${x.claude_game ? CLAUDE_WORDS : ''}`)
     if (words.some(w => !hay.includes(w))) return false
+    if (claude === 'only' && !x.claude_game) return false
     if (kind !== 'all' && x.kind !== kind) return false
     if (vis !== 'all' && x.kind === 'link' && (vis === 'home') !== !!x.show_default) return false
     if (vis !== 'all' && x.kind !== 'link') return false
@@ -247,7 +251,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
     if (dom !== 'all' && host(x.url) !== dom) return false
     return true
   }).sort((a, b) => sort === 'dupkey' ? dupKey(a).localeCompare(dupKey(b)) || a.title.localeCompare(b.title, 'he') : sort === 'title' ? a.title.localeCompare(b.title, 'he') : sort === 'new' ? (b.created_at > a.created_at ? 1 : -1) : usedIn(b).length - usedIn(a).length)
-  useEffect(() => setPage(0), [q, kind, vis, use, prof, dom, sort])
+  useEffect(() => setPage(0), [q, kind, vis, use, prof, dom, sort, claude])
   const shown = list.slice(page * PER, page * PER + PER)
   const toggle = id => { const s = new Set(sel); s.has(id) ? s.delete(id) : s.add(id); setSel(s) }
 
@@ -294,6 +298,13 @@ export function Library({ library, profiles = [], load, toast, focus }) {
     await sb.from('library').update({ show_default: v }).in('id', items.filter(x => x.kind === 'link').map(x => x.id))
     setSel(new Set()); toast('עודכן'); load()
   }
+  async function setClaudeMark(items, v) {
+    const ids = items.filter(x => x.kind === 'link').map(x => x.id)
+    if (!ids.length) return toast('הסימון "משחקי קלוד" מיועד לאתרים בלבד, לא לאפליקציות')
+    const { error } = await sb.from('library').update({ claude_game: v }).in('id', ids)
+    if (error) return toast('הסימון לא נשמר: ' + error.message)
+    setSel(new Set()); toast(v ? `${ids.length} סומנו כ"משחקי קלוד"` : `הסימון הוסר מ-${ids.length}`); load()
+  }
   const chip = (on, t, f, color = 'navy') => <button className={on ? `${color} small` : 'ghost small'} onClick={f}>{t}</button>
   const links = library.filter(x => x.kind === 'link')
 
@@ -324,6 +335,8 @@ export function Library({ library, profiles = [], load, toast, focus }) {
           <span className="muted" style={{ marginRight: 10 }}>שימוש:</span>
           {chip(use === 'all', 'הכול', () => setUse('all'))}{chip(use === 'used', 'בשימוש', () => setUse('used'))}{chip(use === 'unused', 'לא בשימוש', () => setUse('unused'))}
           {chip(use === 'dups', `⚠️ כפילויות (${dupCount})`, () => { setUse('dups'); setSort('dupkey') }, 'yellow')}
+          <span className="muted" style={{ marginRight: 10 }}>מקור:</span>
+          {chip(claude === 'only', `🤖 משחקי קלוד (${links.filter(x => x.claude_game).length})`, () => setClaude(claude === 'only' ? 'all' : 'only'))}
           {use === 'dups' && dupCount > 0 && <button className="danger small" onClick={() => {
             const seen = new Set(); const extra = []
             library.filter(x => isDup(x)).sort((a, b) => usedIn(b).length - usedIn(a).length).forEach(x => { const k = dupKey(x); if (seen.has(k)) extra.push(x); else seen.add(k) })
@@ -346,6 +359,8 @@ export function Library({ library, profiles = [], load, toast, focus }) {
         <b>{sel.size} נבחרו</b>
         <button className="ghost" onClick={() => setDefault(library.filter(x => sel.has(x.id)), true)}>ברירת מחדל: מסך הבית</button>
         <button className="ghost" onClick={() => setDefault(library.filter(x => sel.has(x.id)), false)}>ברירת מחדל: מאושר בלבד</button>
+        <button className="ghost" title="נראה רק בניהול, לא בטאבלט" onClick={() => setClaudeMark(library.filter(x => sel.has(x.id)), true)}>🤖 סימון כמשחקי קלוד</button>
+        <button className="ghost" onClick={() => setClaudeMark(library.filter(x => sel.has(x.id)), false)}>הסרת סימון קלוד</button>
         <button className="green" onClick={() => setPub({ ids: new Set(), mode: 'home' })}>📤 פרסום בפרופילים</button>
         <button className="danger" onClick={() => remove(library.filter(x => sel.has(x.id)))}>🗑 מחיקה</button>
         <button className="ghost" onClick={() => setSel(new Set())}>ביטול בחירה</button>
@@ -387,6 +402,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
               </div>
               <div className="row" style={{ gap: 6 }}>
                 {x.kind === 'link' && <span className={`pill ${x.show_default ? 'p-open' : 'p-pending'}`}>{x.show_default ? '🏠 מסך הבית' : '✅ מאושר בלבד'}</span>}
+                {x.claude_game && <ClaudeTag />}
                 <span className="pill" style={{ background: '#eef2f6' }} title={u.map(p => p.name).join(', ')}>{u.length ? `ב-${u.length} פרופילים` : 'לא בשימוש'}</span>
               </div>
               <div className="row" style={{ gap: 6, marginTop: 'auto' }}>
@@ -404,7 +420,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
           <tbody>{shown.map(x => { const u = usedIn(x); return (
             <tr key={x.id} className={sel.has(x.id) ? 'sel' : ''}>
               <td><input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} /></td>
-              <td><b>{x.kind === 'app' ? '📱 ' : ''}{x.title}</b></td>
+              <td><b>{x.kind === 'app' ? '📱 ' : ''}{x.title}</b>{x.claude_game && <> <ClaudeTag /></>}</td>
               <td className="muted" dir="ltr" style={{ textAlign: 'right', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.url ? <a href={x.url} target="_blank" title={x.url}>{shortUrl(x.url, 45)}</a> : x.package}</td>
               <td>{x.kind === 'link' && <span className={`pill ${x.show_default ? 'p-open' : 'p-pending'}`}>{x.show_default ? 'מסך הבית' : 'מאושר בלבד'}</span>}</td>
               <td className="muted" title={u.map(p => p.name).join(', ')}>{u.length || '—'}</td>

@@ -1118,3 +1118,10 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .fadd .ftx { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .fadd .ftx > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
 .fadd .ftx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* "משחקי קלוד" – admin-only mark on whitelist links made with Claude (never shown on tablets) */
+.ctag, .tags span.ctag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; background: #efe9fb; color: #5b3fa3; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.ctag .ctagx { background: none; border: 0; padding: 0 2px; margin: 0; color: #5b3fa3; font-size: 11px; cursor: pointer; line-height: 1; }
+.ctag .ctagx:hover { color: #c0392b; }
+.claudechip { background: #fff; color: #5b3fa3; border: 1px solid #cdbdf0; white-space: nowrap; }
+.claudechip.on { background: #5b3fa3; color: #fff; border-color: #5b3fa3; }
