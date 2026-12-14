@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { sb } from './supabase.js'
 
 export async function uploadImage(file, folder = 'brand') {
@@ -96,11 +96,47 @@ export function BrandPreview({ b, links = ['ויקידס', 'מתמטיקה', 'ס
 export function BrandEditor({ brand, onClose, load, toast }) {
   const [f, setF] = useState({ ...DEF, ...(brand || {}), widgets: { ...DEF.widgets, ...(brand?.widgets || {}) } })
   const set = (k, v) => setF({ ...f, [k]: v })
+  // profiles that use this brand (directly or through a group) and set their own home-screen sizes: those win over the brand
+  const [own, setOwn] = useState([])
+  async function loadOwn() {
+    if (!f.id) return setOwn([])
+    const [{ data: ps, error: e1 }, { data: gs, error: e2 }] = await Promise.all([
+      sb.from('profiles').select('id,name,settings').eq('settings->>brand_id', f.id),
+      sb.from('groups').select('profile_id').eq('brand_id', f.id)])
+    if (e1 || e2) return toast('לא הצלחתי לבדוק את הפרופילים של המיתוג: ' + (e1 || e2).message)
+    const extra = [...new Set((gs || []).map(g => g.profile_id).filter(x => x && !(ps || []).some(p => p.id === x)))]
+    const { data: more } = extra.length ? await sb.from('profiles').select('id,name,settings').in('id', extra) : { data: [] }
+    setOwn([...(ps || []), ...(more || [])].filter(p => p.settings?.home_icon_size || p.settings?.home_text_size))
+  }
+  useEffect(() => { loadOwn() }, [f.id])
+  async function useBrandSizes() {
+    if (!confirm(`להסיר את גודל האייקונים והמלל שנקבעו בפרופיל ${own.map(p => p.name).join(', ')}?\nכל הטאבלטים בפרופיל יקבלו את הגדלים של המיתוג.`)) return
+    for (const p of own) {
+      const { home_icon_size, home_text_size, home_gap, ...st } = p.settings || {}
+      const { error } = await sb.from('profiles').update({ settings: st }).eq('id', p.id)
+      if (error) return toast(`השמירה בפרופיל ${p.name} נכשלה: ${error.message}`)
+    }
+    toast('הגדלים של המיתוג חלים עכשיו. שומרים כדי לעדכן את הטאבלטים.'); loadOwn()
+  }
+  // the tablets that show this brand get a refresh right away
+  async function refreshDevices(id) {
+    const { data: ps } = await sb.from('profiles').select('id').eq('settings->>brand_id', id)
+    const pids = (ps || []).map(p => p.id)
+    const { data: gs, error } = await sb.from('groups').select('id,brand_id,profile_id')
+    if (error) return 0
+    const gids = (gs || []).filter(g => g.brand_id === id || (!g.brand_id && pids.includes(g.profile_id))).map(g => g.id)
+    if (!gids.length) return 0
+    const { data: ds } = await sb.from('devices').select('id').in('group_id', gids)
+    const ids = (ds || []).map(d => d.id)
+    if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    return ids.length
+  }
   async function save() {
     const { id, created_at, ...rest } = f
     const { error } = id ? await sb.from('brands').update(rest).eq('id', id) : await sb.from('brands').insert(rest)
-    if (error) return toast(error.message)
-    toast('המיתוג נשמר. הטאבלטים יתעדכנו בסנכרון הבא.'); load(); onClose()
+    if (error) return toast('שמירת המיתוג נכשלה: ' + error.message)
+    const n = id ? await refreshDevices(id) : 0
+    toast(n ? `המיתוג נשמר ונשלח רענון ל-${n} טאבלטים` : 'המיתוג נשמר. הטאבלטים יתעדכנו בסנכרון הבא.'); load(); onClose()
   }
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -138,6 +174,8 @@ export function BrandEditor({ brand, onClose, load, toast }) {
             <Slider label="גובה הפס העליון" value={f.header_height} min={56} max={180} onChange={v => set('header_height', v)} />
             <Slider label="גודל הטקסט באריחים" value={f.tile_text_size} min={12} max={32} onChange={v => set('tile_text_size', v)} />
             <Slider label="גודל האייקונים" value={f.icon_size} min={32} max={128} onChange={v => set('icon_size', v)} />
+            {own.length > 0 && <div className="bnote">⚠️ בפרופיל {own.map(p => `${p.name} (אייקון ${p.settings.home_icon_size || '–'}, מלל ${p.settings.home_text_size || '–'})`).join(', ')} נקבעו גדלים משלו במסך "גדלים במסך הבית", והם גוברים על גודל הטקסט והאייקונים כאן.
+              <button type="button" className="small" onClick={useBrandSizes}>להשתמש בגדלים של המיתוג</button></div>}
             <Slider label="עיגול פינות האריחים" value={f.tile_radius} min={0} max={48} onChange={v => set('tile_radius', v)} />
           </div>
           <div className="bside">
