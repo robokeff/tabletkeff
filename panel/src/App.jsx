@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import QRCode from 'qrcode'
 import { sb, APK_URL, ADMIN_COMPONENT, setRemember, loginExpired } from './supabase.js'
-import { FloatingWidgets, InfoPage } from './widgets.jsx'
 import { Profiles } from './profiles.jsx'
 import { AppsCenter } from './appscenter.jsx'
 import Landing from './landing.jsx'
@@ -57,7 +56,6 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(null)
   const [tab, setTab] = useState('devices')
-  const [info, setInfo] = useState(null)
   const [menu, setMenu] = useState(false)
   const [focus, setFocus] = useState(null)
   useMobileTables()
@@ -182,8 +180,6 @@ export default function App() {
       </div>
       {toast && <div className="toast">{toast}</div>}
       <Banners />
-      <FloatingWidgets onOpenPage={setInfo} />
-      {info && <InfoPage page={info} onClose={() => setInfo(null)} />}
     </>
   )
 }

@@ -111,59 +111,67 @@ export function AppsCenter({ library = [], profiles = [], groups = [], load, toa
         {up && <span className="muted">{up}</span>}</div>
       {err && <div className="note" style={{ background: '#fdecef', borderColor: '#f3b6c4', color: '#a8274a', margin: '0 0 10px' }}>⚠️ {err} <button className="ghost small" onClick={() => setErr('')}>✕</button></div>}
       <div className="ac-compact ac-store"><StoreSearch mine={apps} load={load} toast={toast} onAdded={setSel} /></div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px,1fr) 2fr', gap: 16, alignItems: 'start' }}>
-        <div>
-          <input className="search" placeholder={`🔍 חיפוש ב-${apps.length} אפליקציות…`} value={q} onChange={e => setQ(e.target.value)} style={{ width: '100%' }} />
-          <div style={{ maxHeight: '62vh', overflow: 'auto', marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {list.map(a => <div key={a.id} className={`appcard pick ${a.package === sel ? 'on' : ''}`} onClick={() => setSel(a.package)} style={{ cursor: 'pointer' }}>
-              <AppIcon src={a.icon_url} />
-              <div className="lmain"><b>{a.title}</b><span className="muted" dir="ltr">{a.package}</span>
-                {a.apk_url ? <span className="pill" style={{ alignSelf: 'flex-start', background: '#fff4d6', color: '#8a5a00', fontSize: 11 }}>📦 הועלה מהמחשב · APK</span>
-                  : <span className="pill" style={{ alignSelf: 'flex-start', background: '#e8f5e9', color: '#2e7d32', fontSize: 11 }}>▶ Google Play</span>}</div>
-              <span className="pill p-open">{count(a.package)} פרופילים</span>
-            </div>)}
-            {!list.length && <p className="muted">אין אפליקציות. מוסיפים למעלה מהחנות או עם הסוכן.</p>}
+      <div className="ac-layout">
+        <div className="ac-side">
+          <input className="search ac-q" placeholder={`🔍 חיפוש ב-${apps.length} אפליקציות…`} value={q} onChange={e => setQ(e.target.value)} />
+          <div className="ac-table">
+            <div className="ac-th"><span /><span>אפליקציה</span><span>מקור</span><span title="בכמה פרופילים">פרופילים</span></div>
+            <div className="ac-tb">
+              {list.map(a => <div key={a.id} role="button" tabIndex={0} className={`ac-tr ${a.package === sel ? 'on' : ''}`} onClick={() => setSel(a.package)} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSel(a.package))} title={`${a.title}\n${a.package || ''}`}>
+                <span className="ac-ic"><AppIcon src={a.icon_url} /></span>
+                <span className="ac-name"><b>{a.title}</b><small dir="ltr">{a.package || '— בלי שם חבילה —'}</small></span>
+                {a.apk_url ? <span className="ac-src apk" title="הועלה מהמחשב (APK)">📦 APK</span> : <span className="ac-src play" title="Google Play">▶ Play</span>}
+                <span className={`ac-cnt ${count(a.package) ? '' : 'zero'}`}>{count(a.package)}</span>
+              </div>)}
+              {!list.length && <p className="muted ac-empty">{apps.length ? 'לא נמצאו אפליקציות בחיפוש הזה.' : 'אין אפליקציות. מוסיפים למעלה מהחנות או עם הסוכן.'}</p>}
+            </div>
           </div>
         </div>
-        <div>
+        <div className="ac-main">
           {!app ? <p className="muted">בחרו אפליקציה מהרשימה.</p> : <>
-            <div className="row ac-head" style={{ gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-              <AppIcon src={app.icon_url} /><b style={{ fontSize: 18 }}>{app.title}</b>
-              <span className="muted">בפרופילים: {count(app.package)} מתוך {profiles.length}</span>
-              <div className="spacer" />
-              <button className="ghost small" onClick={rename}>✏️ שם</button>
-              <label className="ghost small btn-like" style={{ cursor: 'pointer' }}>🖼️ תמונה<input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { setPicture(e.target.files?.[0]); e.target.value = '' }} /></label>
-              <button className="ghost small" onClick={() => setPicture(null)} title="תמונה מקישור">🔗</button>
-              {(app.apk_url || app.source === 'apk') && <label className="ghost small btn-like" style={{ cursor: 'pointer' }}>🔄 גרסה חדשה<input type="file" accept=".apk" style={{ display: 'none' }} onChange={e => { uploadApk(e.target.files?.[0]); e.target.value = '' }} /></label>}
-              <button className="ghost small" style={{ color: '#c0335a' }} onClick={remove}>🗑️ מחיקה</button>
+            <div className="ac-head">
+              <AppIcon src={app.icon_url} />
+              <div className="ac-title"><b>{app.title}</b><small dir="ltr">{app.package}</small>
+                <span className="muted">בפרופילים: {count(app.package)} מתוך {profiles.length}</span></div>
+              <div className="ac-tools">
+                <button className="ghost small" onClick={rename}>✏️ שם</button>
+                <label className="ghost small btn-like" style={{ cursor: 'pointer' }}>🖼️ תמונה<input type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { setPicture(e.target.files?.[0]); e.target.value = '' }} /></label>
+                <button className="ghost small" onClick={() => setPicture(null)} title="תמונה מקישור">🔗</button>
+                {(app.apk_url || app.source === 'apk') && <label className="ghost small btn-like" style={{ cursor: 'pointer' }}>🔄 גרסה חדשה<input type="file" accept=".apk" style={{ display: 'none' }} onChange={e => { uploadApk(e.target.files?.[0]); e.target.value = '' }} /></label>}
+                <button className="ghost small" style={{ color: '#c0335a' }} onClick={remove}>🗑️ מחיקה</button>
+              </div>
             </div>
             {!app.package && <div className="note" style={{ background: '#fff4d6', margin: '0 0 8px' }}>⚠️ לאפליקציה הזו אין קובץ ואין שם חבילה, ולכן היא לא תותקן בטאבלטים. מוחקים אותה ומעלים שוב את קובץ ה-APK.</div>}
-            <label className="row" style={{ gap: 8, margin: '0 0 10px', padding: '8px 12px', borderRadius: 10, background: (cam[app.package] ?? app.camera_ok) ? '#e8f6e9' : '#f6f8fb', border: `1px solid ${(cam[app.package] ?? app.camera_ok) ? '#8fd19e' : '#e2e8f0'}`, cursor: 'pointer' }}>
-              <input type="checkbox" style={{ width: 18, height: 18, accentColor: '#3a9d4f' }} checked={!!(cam[app.package] ?? app.camera_ok)} onChange={async e => {
+            <label className={`ac-cam ${(cam[app.package] ?? app.camera_ok) ? 'on' : ''}`}>
+              <input type="checkbox" checked={!!(cam[app.package] ?? app.camera_ok)} onChange={async e => {
                 const v = e.target.checked
                 setCam(c => ({ ...c, [app.package]: v }))
                 const { error } = await sb.from('library').update({ camera_ok: v }).eq('id', app.id)
-                if (error) { setCam(c => ({ ...c, [app.package]: !v })); return toast(error.message) }
+                if (error) { setCam(c => ({ ...c, [app.package]: !v })); return toast('שמירת הרשאת המצלמה נכשלה: ' + error.message) }
                 await sb.from('audit_log').insert({ action: 'app_camera', details: { app: app.package, camera_ok: v } })
                 toast(v ? `📷 ${app.title} יכולה להשתמש במצלמה בכל הטאבלטים` : `📷 המצלמה חסומה ל${app.title}`); load()
               }} />
-              <b>📷 מותר להשתמש במצלמה</b>
-              <span className="muted" style={{ fontSize: 13 }}>{(cam[app.package] ?? app.camera_ok) ? 'פתוח לאפליקציה הזו בכל הפרופילים, גם כשהמצלמה חסומה' : 'כשבפרופיל המצלמה חסומה – גם לה'}</span>
+              <span><b>📷 מותר להשתמש במצלמה</b>
+                <small className="muted">{(cam[app.package] ?? app.camera_ok) ? 'פתוח לאפליקציה הזו בכל הפרופילים, גם כשהמצלמה חסומה' : 'כשבפרופיל המצלמה חסומה – גם לה'}</small></span>
             </label>
-            <div className="row" style={{ gap: 8 }}>
-              <input className="search" placeholder="🔍 חיפוש פרופיל או בית ספר…" value={pq} onChange={e => setPq(e.target.value)} style={{ flex: 1 }} />
+            <div className="ac-pbar">
+              <input className="search" placeholder="🔍 חיפוש פרופיל או בית ספר…" value={pq} onChange={e => setPq(e.target.value)} />
               <button className="small" onClick={() => all(true)}>✓ סימון לכל המוצגים</button>
               <button className="ghost small" onClick={() => all(false)}>הסרה מכל המוצגים</button>
             </div>
-            <div style={{ maxHeight: '62vh', overflow: 'auto', marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {[...profs].sort((a, b) => Number(has(b)) - Number(has(a)) || a.name.localeCompare(b.name, 'he')).map(p => {
-                const on = has(p), gs = groupsOf(p.id)
-                return <label key={p.id} className="row" style={{ gap: 10, padding: '8px 10px', border: '1px solid #e2e8f0', borderRadius: 10, background: on ? '#ecfdf5' : '#fff', cursor: 'pointer' }}>
-                  <input type="checkbox" checked={on} disabled={busy === p.id} onChange={e => setIn(p, e.target.checked)} />
-                  <b>{p.name}</b>{gs.length > 0 && <span className="muted" style={{ fontSize: 13 }}>· {gs.join(', ')}</span>}
-                  <span className="spacer" />{busy === p.id && <span className="muted">שומר…</span>}
-                </label>
-              })}
+            <div className="ac-table">
+              <div className="ac-th ac-pth"><span /><span>פרופיל</span><span>קבוצות</span></div>
+              <div className="ac-tb">
+                {[...profs].sort((a, b) => Number(has(b)) - Number(has(a)) || a.name.localeCompare(b.name, 'he')).map(p => {
+                  const on = has(p), gs = groupsOf(p.id)
+                  return <label key={p.id} className={`ac-tr ac-ptr ${on ? 'in' : ''}`}>
+                    <input type="checkbox" checked={on} disabled={busy === p.id} onChange={e => setIn(p, e.target.checked)} />
+                    <b className="ac-pname">{p.name}</b>
+                    <span className="ac-groups muted" title={gs.join(', ')}>{busy === p.id ? 'שומר…' : gs.length ? gs.join(', ') : '—'}</span>
+                  </label>
+                })}
+                {!profs.length && <p className="muted ac-empty">{profiles.length ? 'לא נמצאו פרופילים בחיפוש הזה.' : 'אין עדיין פרופילים.'}</p>}
+              </div>
             </div>
           </>}
         </div>
