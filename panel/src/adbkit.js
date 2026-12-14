@@ -125,6 +125,7 @@ echo "[2/2] Downloading the latest Tabletkeff app..."
 curl -L -s -o tabletkeff.apk https://robokeff.github.io/tabletkeff/t.apk || { echo "*** Download failed. Check the internet and run again."; read -r -p "Press Enter to close"; exit 1; }
 "$ADB" start-server >/dev/null 2>&1
 N=0
+DONE=""
 while true; do
   echo
   echo "------------------------------------------------------------"
@@ -133,35 +134,46 @@ while true; do
   echo " On the screen, approve 'Allow USB debugging' (tick Always)."
   echo " To stop: close this window or press Ctrl+C."
   echo "------------------------------------------------------------"
-  "$ADB" wait-for-device
-  SN=$("$ADB" get-serialno)
+  # next screen: any connected device (cable or wireless) that is not an emulator and was not done already in this run
+  SN=""
+  while [ -z "$SN" ]; do
+    for D in $("$ADB" devices | awk 'NR>1 && $2=="device" {print $1}'); do
+      case "$D" in emulator-*) continue;; esac
+      case " $DONE " in *" $D "*) continue;; esac
+      SN="$D"; break
+    done
+    [ -z "$SN" ] && sleep 2
+  done
   echo
   echo "Screen found: $SN"
   echo "Installing the app..."
   # Approved by the admin: Play Protect blocks this device-manager app (not from the store), so its USB scan is skipped for this install
-  "$ADB" shell settings put global verifier_verify_adb_installs 0 >/dev/null 2>&1
-  OUT=$("$ADB" install -r -g tabletkeff.apk 2>&1)
+  "$ADB" -s "$SN" shell settings put global verifier_verify_adb_installs 0 >/dev/null 2>&1
+  OUT=$("$ADB" -s "$SN" install -r -g tabletkeff.apk 2>&1)
   if ! echo "$OUT" | grep -q Success; then
     echo "$OUT"; echo "*** App install failed."
   else
-${wifiCmd(wifi, '"$ADB"') ? `    echo "Connecting to Wi-Fi: ${wclean(wifi.ssid)}"
-    "$ADB" shell svc wifi enable >/dev/null 2>&1
-    ${wifiCmd(wifi, '"$ADB"')}
+${wifiCmd(wifi, '"$ADB"') ? `    # a screen connected over wireless debugging is already on Wi-Fi: switching networks would cut the connection
+    case "$SN" in *:*|*adb-tls*) echo "Connected over Wi-Fi - keeping the current network.";;
+    *) echo "Connecting to Wi-Fi: ${wclean(wifi.ssid)}"
+    "$ADB" -s "$SN" shell svc wifi enable >/dev/null 2>&1
+    ${wifiCmd(wifi, '"$ADB" -s "$SN"')}
     sleep 6
-    "$ADB" shell cmd wifi status | grep -i "connected to" || echo "*** Wi-Fi not connected yet - check the network name/password in the panel, or connect on the screen."` : ''}
+    "$ADB" -s "$SN" shell cmd wifi status | grep -i "connected to" || echo "*** Wi-Fi not connected yet - check the network name/password in the panel, or connect on the screen.";;
+    esac` : ''}
     # every special permission approved in advance: files, over other apps, system settings, usage, no battery saving
     echo "Approving permissions..."
     for OP in MANAGE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW WRITE_SETTINGS GET_USAGE_STATS RUN_IN_BACKGROUND RUN_ANY_IN_BACKGROUND; do
-      "$ADB" shell appops set "$PKG" $OP allow >/dev/null 2>&1
+      "$ADB" -s "$SN" shell appops set "$PKG" $OP allow >/dev/null 2>&1
     done
-    "$ADB" shell dumpsys deviceidle whitelist +"$PKG" >/dev/null 2>&1
-    "$ADB" shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1
-    "$ADB" shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+    "$ADB" -s "$SN" shell dumpsys deviceidle whitelist +"$PKG" >/dev/null 2>&1
+    "$ADB" -s "$SN" shell pm grant "$PKG" android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1
+    "$ADB" -s "$SN" shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
     echo "Making Tabletkeff the device manager..."
-    OUT=$("$ADB" shell dpm set-device-owner "$PKG/.AdminReceiver" 2>&1)
+    OUT=$("$ADB" -s "$SN" shell dpm set-device-owner "$PKG/.AdminReceiver" 2>&1)
     OK=0
     if echo "$OUT" | grep -q Success; then OK=1
-    elif "$ADB" shell dumpsys device_policy 2>/dev/null | grep -q "$PKG"; then echo "Already managed by Tabletkeff."; OK=1
+    elif "$ADB" -s "$SN" shell dumpsys device_policy 2>/dev/null | grep -q "$PKG"; then echo "Already managed by Tabletkeff."; OK=1
     else
       echo "$OUT"; echo
       echo "$OUT" | grep -qi account && echo "*** There is an account on this screen. Factory reset it and do NOT add a Google account."
@@ -169,7 +181,7 @@ ${wifiCmd(wifi, '"$ADB"') ? `    echo "Connecting to Wi-Fi: ${wclean(wifi.ssid)}
       echo "$OUT" | grep -qi provisioned && echo "*** The screen was already set up. Factory reset and connect right after the welcome screen."
     fi
     if [ $OK = 1 ]; then
-      "$ADB" shell am start -n "$PKG/.LauncherActivity" --es enroll_secret "$SECRET" >/dev/null 2>&1
+      "$ADB" -s "$SN" shell am start -n "$PKG/.LauncherActivity" --es enroll_secret "$SECRET" >/dev/null 2>&1
       N=$((N+1))
       echo
       echo "  ****  DONE - screen $N is managed by Tabletkeff  ****"
@@ -178,8 +190,8 @@ ${wifiCmd(wifi, '"$ADB"') ? `    echo "Connecting to Wi-Fi: ${wclean(wifi.ssid)}
     fi
   fi
   echo
-  echo "Disconnect this screen and connect the next one."
-  "$ADB" wait-for-disconnect
+  DONE="$DONE $SN"
+  echo "Connect the next screen (cable or wireless pairing). To stop: close this window or press Ctrl+C."
 done
 `
   const url = URL.createObjectURL(new Blob([sh], { type: 'application/octet-stream' }))
