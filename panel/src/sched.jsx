@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { sb } from './supabase.js'
+import { ChoiceIcon, favOf } from './choiceicon.jsx'
 import { waReady } from './whatsapp.jsx'
 
 export const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -317,7 +318,7 @@ export function TeacherPage({ token: rawToken, start }) {
   const cur = tabs.some(x => x[0] === tab) ? tab : tabs[0]?.[0]
   const hhmm = t => t ? new Date(t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : null
   const lessonName = x => { const all = [...(d.content?.links || []), ...(d.extra_links || [])]; return all.find(l => l.url === x)?.title || d.content?.apps?.find(a => a.package === x)?.title || x }
-  const items = [...(d.extra_links || []).map(l => ({ t: l.title, v: l.url, k: '⭐' })), ...(d.content?.links || []).map(l => ({ t: l.title, v: l.url, k: '🔗' })), ...(d.content?.apps || []).map(a => ({ t: a.title, v: a.package, k: '📱' }))]
+  const items = [...(d.extra_links || []).map(l => ({ t: l.title, v: l.url, k: '⭐', icon: l.icon || favOf(l.url) })), ...(d.content?.links || []).map(l => ({ t: l.title, v: l.url, k: '🔗', icon: l.icon || favOf(l.url) })), ...(d.content?.apps || []).map(a => ({ t: a.title, v: a.package, k: '📱', icon: a.icon }))]
   return (
     <div className="tpage">
       <div className="thead"><img src="/tabletkeff/logo.png" alt="" /><div style={{ flex: 1 }}><h1>{d.group}</h1><span className="muted">{d.teacher ? `שלום ${d.teacher}${d.role === 'coordinator' ? ' ⭐ רכז/ת' : ''} · ` : ''}{d.devices} טאבלטים · {d.online} מחוברים עכשיו</span></div>
@@ -361,7 +362,7 @@ export function TeacherPage({ token: rawToken, start }) {
           <select value={lmin} onChange={e => setLmin(+e.target.value)}>{[10, 15, 20, 30, 45, 60, 90].map(v => <option key={v} value={v}>{v} דקות</option>)}</select>
           <button className="green" disabled={busy || !target.trim()} onClick={() => lesson(target.trim(), lmin)}>▶ שידור</button>
         </div>
-        <div className="tpick">{items.map((x, i) => <button key={i} className={target === x.v ? 'on' : ''} onClick={() => setTarget(x.v)}>{x.k} {x.t}</button>)}</div>
+        <div className="tpick">{items.map((x, i) => <button key={i} className={target === x.v ? 'on' : ''} onClick={() => setTarget(x.v)}><ChoiceIcon src={x.icon} alt={x.k} />{x.t}</button>)}</div>
       </div>}
 
       {cur === 'links' && links && <div className="card">

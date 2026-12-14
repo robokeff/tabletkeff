@@ -1,6 +1,9 @@
 import { ScheduleEditor, TeacherLinkBox } from './sched.jsx'
 import React, { useState } from 'react'
 import { sb } from './supabase.js'
+import { useLinkIcons } from './linkicons.js'
+import { ChoiceIcon, favOf } from './choiceicon.jsx'
+
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const pad = n => String(n).padStart(2, '0')
@@ -57,9 +60,11 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
   const [lt, setLt] = useState(g.lesson?.target || '')
   const [lq, setLq] = useState('')
   const [lmin, setLmin] = useState(45)
-  const choices = [...(prof?.links || []).map(l => [l.url, '🔗 ' + l.title]), ...(prof?.apps || []).map(a => [a.package, '📱 ' + a.name]),
-    ...library.filter(x => x.kind === 'link' && !(prof?.links || []).some(l => l.url === x.url)).map(x => [x.url, '📋 ' + x.title])]
-  const shownChoices = choices.filter(([v, t]) => !lq || `${t} ${v}`.toLowerCase().includes(lq.toLowerCase())).slice(0, 40)
+  const { picOf } = useLinkIcons(toast, library)
+  const choices = [...(prof?.links || []).map(l => ({ v: l.url, t: l.title, e: '🔗', icon: picOf(l, favOf(l.url)) })),
+    ...(prof?.apps || []).map(a => ({ v: a.package, t: a.name, e: '📱', icon: a.icon_url })),
+    ...library.filter(x => x.kind === 'link' && !(prof?.links || []).some(l => l.url === x.url)).map(x => ({ v: x.url, t: x.title, e: '📋', icon: picOf(x, favOf(x.url)) }))]
+  const shownChoices = choices.filter(c => !lq || `${c.t} ${c.v}`.toLowerCase().includes(lq.toLowerCase())).slice(0, 40)
   async function lesson(start) {
     setBusy(true)
     const val = start ? { target: lt.trim(), until: new Date(Date.now() + lmin * 60e3).toISOString(), started: new Date().toISOString() } : null
@@ -145,7 +150,7 @@ export function GroupLock({ g, devices, profiles, library = [], close, load, toa
         </div> : <>
           <p className="muted" style={{ margin: '0 0 8px' }}>כל הטאבלטים בקבוצה פותחים אתר או אפליקציה אחת בלבד, בלי מסך הבית, עד סוף הזמן. אחר כך הכול חוזר לבד.</p>
           <input placeholder="🔍 חיפוש אתר או אפליקציה… או הדבקת כתובת" value={lq} onChange={e => { setLq(e.target.value); if (/^https?:\/\//.test(e.target.value)) setLt(e.target.value.trim()) }} style={{ width: '100%', marginBottom: 6 }} />
-          <div className="lchoices">{shownChoices.map(([v, t]) => <button key={v} className={lt === v ? 'on' : ''} onClick={() => setLt(v)}>{t}</button>)}</div>
+          <div className="lchoices">{shownChoices.map(c => <button key={c.v} className={lt === c.v ? 'on' : ''} onClick={() => setLt(c.v)}><ChoiceIcon src={c.icon} alt={c.e} />{c.t}</button>)}</div>
           <div className="row glk" style={{ marginTop: 8 }}>
             <span>למשך</span>{[20, 45, 90].map(m => <button key={m} className={`small ${lmin === m ? '' : 'ghost'}`} onClick={() => setLmin(m)}>{m} דק׳</button>)}
             <input type="number" min="5" max="480" value={lmin} onChange={e => setLmin(+e.target.value || 45)} style={{ width: 80 }} />
