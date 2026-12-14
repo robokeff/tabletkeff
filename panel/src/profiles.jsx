@@ -464,6 +464,7 @@ function SettingsTab({ draft, set }) {
       <Row title="חסימת אתרים שלא ברשימה" desc="רק אתרים מהפרופיל (במסך הבית או מאושרים) נפתחים"><Sw k="restrict_sites" /></Row>
       {s.restrict_sites && <Row title="דומיינים מותרים נוספים" desc="מופרדים בפסיק, למשל google.com">
         <input dir="ltr" value={(s.allowed_domains || []).join(', ')} onChange={e => set(['settings', 'allowed_domains'], e.target.value.split(',').map(x => x.trim()).filter(Boolean))} style={{ width: 280 }} /></Row>}
+      <PasswordSave draft={draft} set={set} />
       <Row title="כיבוי מסך (שינה) אחרי" desc="נקבע עכשיו בכרטיס הקבוצה (😴 כיבוי מסך), וההגדרה של הקבוצה גוברת על זו">
         <select value={s.screen_timeout_sec || 0} onChange={e => set(['settings', 'screen_timeout_sec'], +e.target.value)}>
           <option value={0}>ברירת המחדל של הטאבלט</option>
@@ -707,6 +708,95 @@ function ContentFilter({ s, set }) {
         <textarea rows="2" defaultValue={listStr(s.blocked_words)} onBlur={e => set(['settings', 'blocked_words'], e.target.value.split(/[,\n]/).map(x => x.trim().toLowerCase()).filter(Boolean))} /></label>
       <label className="cf-field"><b>אפליקציות נוספות להסתרה</b><span className="muted">שם חבילה, למשל com.google.android.youtube</span>
         <textarea dir="ltr" rows="2" defaultValue={listStr(s.blocked_apps)} onBlur={e => set(['settings', 'blocked_apps'], e.target.value.split(/[,\n\s]/).map(x => x.trim()).filter(Boolean))} /></label>
+    </div>
+  )
+}
+
+// ---- Google password saving: blocked per profile (Android no_autofill), with an exceptions list ----
+const PW_HOST = /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z0-9-]{2,}$/i
+const PW_PKG = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/
+function pwNormalize(kind, raw) {
+  const v = String(raw || '').trim()
+  if (kind === 'site') {
+    if (!v) return { err: 'צריך לכתוב כתובת של אתר, למשל classroom.google.com' }
+    let h
+    try { h = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : 'https://' + v).hostname.toLowerCase() } catch { return { err: `"${v}" היא לא כתובת אתר תקינה. כותבים רק את שם האתר, למשל classroom.google.com` } }
+    h = h.replace(/^www\./, '').replace(/\.$/, '')
+    if (!PW_HOST.test(h)) return { err: `"${v}" היא לא כתובת אתר תקינה. כותבים רק את שם האתר, למשל classroom.google.com` }
+    return { value: h }
+  }
+  if (!v) return { err: 'צריך לבחור אפליקציה מהרשימה או לכתוב שם חבילה, למשל com.google.android.apps.classroom' }
+  if (!PW_PKG.test(v)) return { err: `"${v}" הוא לא שם חבילה תקין של אפליקציה. שם חבילה נראה כך: com.google.android.apps.classroom` }
+  return { value: v }
+}
+function PasswordSave({ draft, set }) {
+  const s = draft.settings || {}
+  const r = s.restrictions || {}
+  const on = !!r.no_autofill
+  const list = Array.isArray(s.password_allow) ? s.password_allow : []
+  const apps = (draft.apps || []).filter(a => a && a.package)
+  const empty = { kind: 'site', value: '', name: '' }
+  const [form, setForm] = useState(empty)
+  const [edit, setEdit] = useState(-1)
+  const [err, setErr] = useState('')
+  const [open, setOpen] = useState(false)
+  const reset = () => { setForm(empty); setEdit(-1); setErr('') }
+  const save = () => {
+    const n = pwNormalize(form.kind, form.value)
+    if (n.err) return setErr(n.err)
+    const dup = list.findIndex((x, i) => i !== edit && x.kind === form.kind && x.value === n.value)
+    if (dup >= 0) return setErr(`${form.kind === 'site' ? 'האתר' : 'האפליקציה'} ${n.value} כבר ברשימת החריגים`)
+    const appName = form.kind === 'app' ? (apps.find(a => a.package === n.value)?.name || '') : ''
+    const item = { kind: form.kind, value: n.value, name: form.name.trim() || appName }
+    const next = edit >= 0 ? list.map((x, i) => i === edit ? item : x) : [...list, item]
+    set(['settings', 'password_allow'], next)
+    reset()
+  }
+  const del = i => {
+    const x = list[i]
+    if (!window.confirm(`למחוק את ${x.name || x.value} מרשימת החריגים?`)) return
+    set(['settings', 'password_allow'], list.filter((_, j) => j !== i))
+    if (edit === i) reset()
+  }
+  const startEdit = i => { const x = list[i]; setForm({ kind: x.kind, value: x.value, name: x.name || '' }); setEdit(i); setErr(''); setOpen(true) }
+  return (
+    <div className="setrow" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+      <div className="row" style={{ width: '100%' }}>
+        <div style={{ flex: 1, minWidth: 0 }}><b>🔑 לא לשמור סיסמאות ב-Google</b>
+          <div className="muted">כשמזינים סיסמה באתר או באפליקציה, הטאבלט לא יציע לשמור אותה ב-Google. זו אותה הגדרה כמו "מילוי אוטומטי" בהגבלות המתקדמות.</div></div>
+        <Switch on={on} onChange={v => set(['settings', 'restrictions'], { ...r, no_autofill: v })} />
+      </div>
+      <div className="row" style={{ width: '100%' }}>
+        <div style={{ flex: 1, minWidth: 0 }}><b>אתרים ואפליקציות שמותר להם לשמור סיסמה</b>
+          <div className="muted">{list.length ? `${list.length} ברשימה` : 'הרשימה ריקה'}</div></div>
+        <button className="ghost small" onClick={() => { setOpen(!open); if (open) reset() }}>{open ? 'סגירה' : 'פתיחה'}</button>
+      </div>
+      {open && <>
+        <div className="muted" style={{ background: '#fff7e0', padding: '6px 10px', borderRadius: 8 }}>
+          ⚠️ גרסה 100 של אפליקציית הטאבלט יודעת רק לחסום בכל הטאבלט. הרשימה נשמרת כבר עכשיו ונשלחת לטאבלטים, והחריגים יתחילו לעבוד בעדכון הבא של האפליקציה (אחרי האישור של Google).
+          {!on && list.length > 0 && <><br />החסימה כבויה בפרופיל הזה, אז כרגע כל האתרים והאפליקציות יכולים לשמור סיסמה.</>}
+        </div>
+        {list.length > 0 && <div className="tags" style={{ gap: 6, flexWrap: 'wrap' }}>{list.map((x, i) =>
+          <span key={x.kind + x.value} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, outline: edit === i ? '2px solid var(--blue)' : 'none' }}>
+            {x.kind === 'site' ? '🌐' : '📱'} {x.name ? <>{x.name} <small dir="ltr" className="muted">{x.value}</small></> : <span dir="ltr">{x.value}</span>}
+            <button className="ghost small" title="עריכה" onClick={() => startEdit(i)}>✏️</button>
+            <button className="ghost small" title="מחיקה" onClick={() => del(i)}>✕</button></span>)}</div>}
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <select value={form.kind} onChange={e => { setForm({ ...form, kind: e.target.value, value: '' }); setErr('') }}>
+            <option value="site">🌐 אתר</option><option value="app">📱 אפליקציה</option></select>
+          {form.kind === 'site'
+            ? <input dir="ltr" placeholder="classroom.google.com" value={form.value} onChange={e => { setForm({ ...form, value: e.target.value }); setErr('') }} onKeyDown={e => e.key === 'Enter' && save()} style={{ width: 220 }} />
+            : <>{apps.length > 0 && <select value={apps.some(a => a.package === form.value) ? form.value : ''} onChange={e => { setForm({ ...form, value: e.target.value }); setErr('') }}>
+                <option value="">בחירה מהאפליקציות בפרופיל…</option>
+                {apps.map(a => <option key={a.package} value={a.package}>{a.name || a.package}</option>)}</select>}
+              <input dir="ltr" placeholder="com.example.app" value={form.value} onChange={e => { setForm({ ...form, value: e.target.value }); setErr('') }} onKeyDown={e => e.key === 'Enter' && save()} style={{ width: 220 }} /></>}
+          <input placeholder="שם לתצוגה (לא חובה)" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} onKeyDown={e => e.key === 'Enter' && save()} style={{ width: 160 }} />
+          <button className="small" onClick={save}>{edit >= 0 ? 'שמירת השינוי' : 'הוספה'}</button>
+          {edit >= 0 && <button className="ghost small" onClick={reset}>ביטול</button>}
+        </div>
+        {err && <div style={{ color: 'var(--red)' }}>{err}</div>}
+        <div className="muted">השינויים נשמרים בטאבלטים אחרי לחיצה על 💾 שמירה ושליחה לטאבלטים.</div>
+      </>}
     </div>
   )
 }
