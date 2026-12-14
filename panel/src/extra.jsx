@@ -154,10 +154,13 @@ function LibEdit({ x, onClose, profiles, load, toast }) {
     let n = 0
     if (x.id) for (const p of profiles) {
       if (x.kind === 'link' && p.links.some(l => l.url === x.url)) {
-        await sb.from('profiles').update({ links: p.links.map(l => l.url === x.url ? { ...l, title: patch.title, url: patch.url } : l) }).eq('id', p.id); n++
+        // folders keep the link when its address changes
+        const folders = (p.folders || []).map(fo => ({ ...fo, links: (fo.links || []).map(u => u === x.url ? patch.url : u) }))
+        await sb.from('profiles').update({ links: p.links.map(l => l.url === x.url ? { ...l, title: patch.title, url: patch.url } : l), folders }).eq('id', p.id); n++
       }
       if (x.kind === 'app' && p.apps.some(a => a.package === x.package)) {
-        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === x.package ? { name: patch.title, package: patch.package, apk_url: patch.apk_url, version_code: patch.version_code } : a) }).eq('id', p.id); n++
+        const folders = (p.folders || []).map(fo => ({ ...fo, apps: (fo.apps || []).map(q => q === x.package ? patch.package : q) }))
+        await sb.from('profiles').update({ apps: p.apps.map(a => a.package === x.package ? { name: patch.title, package: patch.package, apk_url: patch.apk_url, version_code: patch.version_code } : a), folders }).eq('id', p.id); n++
       }
     }
     toast(x.id ? (n ? `נשמר ועודכן ב-${n} פרופילים` : 'נשמר') : 'נוסף לרשימה הלבנה'); onClose(); load()

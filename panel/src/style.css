@@ -1067,3 +1067,25 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
   .ac-main .ac-head { gap: 8px; }
   .ac-tools { width: 100%; }
 }
+
+/* Folders tab (profile editor) */
+.flist { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.fcard { display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 10px; cursor: pointer; min-width: 0; }
+.fcard.on { border-color: var(--blue); box-shadow: 0 0 0 2px #5ab9e955; }
+.fcard .lmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fcard .lmain b, .fcard .lmain .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fcard .icon { padding: 2px 6px; font-size: 12px; }
+.fedit .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); padding: 0; cursor: pointer; }
+.fedit .swatch.on { box-shadow: 0 0 0 3px var(--navy); }
+.fedit input[type=color] { width: 36px; height: 32px; padding: 0; border: 0; background: none; }
+.emojis { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.emojis > button { background: #fff; border: 1.5px solid var(--line); border-radius: 10px; font-size: 22px; padding: 4px 6px; line-height: 1; color: inherit; }
+.emojis > button.on { border-color: var(--navy); background: #eef6fd; }
+.fpick { display: flex; flex-wrap: wrap; gap: 6px; max-height: 320px; overflow: auto; margin-top: 8px; }
+.fadd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: #fff; color: var(--navy); border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 14px; max-width: 260px; text-align: right; }
+.fadd span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+.fadd small { color: var(--muted); font-size: 11px; }
+.fadd.lib { border-style: dashed; }
+.fadd:hover { border-color: var(--blue); }
+.fedit .horder .pill { font-size: 10px; padding: 1px 6px; white-space: nowrap; }
+@media (max-width: 600px) { .flist { grid-template-columns: 1fr; } .fadd { max-width: 100%; } }

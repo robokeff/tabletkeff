@@ -4,6 +4,7 @@ import { sb, SUPABASE_URL } from './supabase.js'
 import { useLinkIcons } from './linkicons.js'
 import { BrandEditor, uploadImage } from './brands.jsx'
 import { ProfileVideos } from './videos.jsx'
+import { FoldersTab, prepareFolders, linkKeyF } from './folders.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 export const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
@@ -28,7 +29,7 @@ export async function playSearch(body) {
 }
 
 const emptyProfile = () => ({
-  name: 'פרופיל חדש', apps: [], links: [],
+  name: 'פרופיל חדש', apps: [], links: [], folders: [],
   settings: { landscape: true, exit_code: String(Math.floor(1000 + Math.random() * 9000)), restrict_sites: true, allowed_domains: [], wallpaper_url: '', screen_timeout_sec: 0 },
   schedule: { enabled: false, days: {} },
 })
@@ -76,13 +77,16 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
     await load(); setSelId(data.id); toast(from ? 'הפרופיל שוכפל' : 'נוצר פרופיל חדש')
   }
   async function save() {
-    const { id, created_at, updated_at, sf_id, ...rest } = draft
+    const folders = await prepareFolders(draft, toast)
+    if (!folders) return
+    const { id, created_at, updated_at, sf_id, ...rest } = { ...draft, folders }
     const { error } = await sb.from('profiles').update(rest).eq('id', id)
     if (error) return toast(error.message)
     const gids = groupsOf(id).map(g => g.id)
     const ids = devices.filter(d => gids.includes(d.group_id)).map(d => d.id)
     if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
     await sb.from('audit_log').insert({ action: 'profile_saved', details: { profile: draft.name } })
+    setDraft(d => d && d.id === id ? { ...d, folders } : d)
     toast(`נשמר ונשלח ל-${ids.length} מכשירים`); load()
   }
   async function remove(p) {
@@ -92,7 +96,9 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
   }
 
   const plist = profiles.filter(p => !pq || p.name.includes(pq))
-  const home = draft?.links.filter(l => l.show !== false).length || 0
+  const inFolders = new Set((draft?.folders || []).flatMap(f => (f.links || []).map(linkKeyF)))
+  const home = draft?.links.filter(l => l.show !== false && !inFolders.has(linkKeyF(l.url))).length || 0
+  const nFolders = (draft?.folders || []).length
   const allow = draft?.links.filter(l => l.show === false).length || 0
 
   return (
@@ -111,7 +117,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
                 <button className="icon" title="שכפול פרופיל" onClick={e => { e.stopPropagation(); const n = prompt('שם לפרופיל החדש:', `${p.name} (העתק)`); if (n) create({ ...p, name: n }, true) }}>⧉</button>
                 <button className="icon" title="מחיקה" onClick={e => { e.stopPropagation(); remove(p) }}>🗑</button>
               </div>
-              <div className="muted">🔗 {p.links.length} · 📱 {p.apps.length}</div>
+              <div className="muted">🔗 {p.links.length} · 📱 {p.apps.length}{p.folders?.length ? ` · 📁 ${p.folders.length}` : ''}</div>
               <div className="muted" style={{ fontSize: 12 }} title="קבוצות פעילות = קבוצות שיש בהן טאבלטים · מסונכרנים = טאבלטים שקיבלו את הגרסה האחרונה של הפרופיל">{statLine(stats(p))}</div>
             </div>))}
         </div>
@@ -124,17 +130,19 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
             <div className="row" style={{ gap: 6 }}>
               <span className="pill p-open">🏠 {home} במסך הבית</span>
               <span className="pill p-pending">🔓 {allow} מותר בלבד</span>
+              {nFolders > 0 && <span className="pill" style={{ background: '#eef6fd' }}>📁 {nFolders} תיקיות</span>}
               <span className="pill" style={{ background: '#eef2f6' }}>📱 {draft.apps.length} אפליקציות</span>
               {(() => { const st = stats(cur || draft); return <span className={`pill ${st.devs && st.synced < st.devs ? 'p-pending' : 'p-open'}`} title={`${st.online} מחוברים עכשיו · קבוצות פעילות = קבוצות שיש בהן טאבלטים`}>{statLine(st)}</span> })()}
               <button className="ghost small" onClick={() => { if (dirty && !confirm('יש שינויים שלא נשמרו – השכפול יכלול אותם. להמשיך?')) return; const n = prompt('שם לפרופיל החדש:', `${draft.name} (העתק)`); if (n) create({ ...draft, name: n }, true) }}>⧉ שכפול פרופיל</button>
             </div>
           </div>
           <div className="tabs2">
-            {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['kiosk', '🔒 קיוסק'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות']].map(([k, t]) =>
+            {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['folders', '📁 תיקיות'], ['kiosk', '🔒 קיוסק'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות']].map(([k, t]) =>
               <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
           </div>
           {tab === 'sites' && <SitesTab draft={draft} set={set} library={library} load={load} toast={toast} />}
           {tab === 'apps' && <AppsTab draft={draft} set={set} library={library} load={load} toast={toast} />}
+          {tab === 'folders' && <FoldersTab draft={draft} set={set} library={library} toast={toast} Seg={Seg} />}
           {tab === 'kiosk' && <KioskTab draft={draft} set={set} toast={toast} />}
           {tab === 'brand' && <BrandTab draft={draft} set={set} brands={brands} load={load} toast={toast} />}
           {tab === 'settings' && <SettingsTab draft={draft} set={set} />}
@@ -177,6 +185,7 @@ function SitesTab({ draft, set, library, load, toast }) {
   }, [library, draft.links])
   const subjects = useMemo(() => [...new Set(links.flatMap(x => x.subjects || []))].sort(), [library])
   const grades = useMemo(() => [...new Set(links.flatMap(x => x.grades || []))].sort(), [library])
+  const folderOf = u => (draft.folders || []).find(f => (f.links || []).some(y => linkKeyF(y) === linkKeyF(u)))
   const stateOf = x => { const l = draft.links.find(l => linkKey(l.url) === linkKey(x.url)); return !l ? 'none' : l.show === false ? 'allow' : 'home' }
   const norm = t => (t || '').toLowerCase().replace(/[ךםןףץ]/g, c => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }[c])).replace(/["'״׳.,\-_/]/g, ' ')
   const words = norm(q).split(/\s+/).filter(Boolean)
@@ -254,6 +263,7 @@ function SitesTab({ draft, set, library, load, toast }) {
             <div className="lmain">
               <b>{x.title}</b>
               <span className="muted" dir="ltr" title={x.url}>{shortUrl(x.url)}</span>
+              {folderOf(x.url) && <div className="tags"><span style={{ background: '#eef6fd', color: '#2b6f9c' }}>📁 בתיקייה {folderOf(x.url).name}</span></div>}
               {x.orphan && <div className="tags"><span style={{ background: '#fff3d6', color: '#8a6111' }}>רק בפרופיל הזה</span></div>}
               {(x.subjects?.length > 0 || x.grades?.length > 0) && <div className="tags">{(x.subjects || []).slice(0, 3).map(s => <span key={s}>{s}</span>)}{(x.grades || []).slice(0, 2).map(s => <span key={s} className="g">{s}</span>)}</div>}
             </div>
@@ -273,12 +283,13 @@ function SitesTab({ draft, set, library, load, toast }) {
 function HomeOrder({ draft, set }) {
   const [open, setOpen] = useState(false)
   const [drag, setDrag] = useState(null)
-  const home = draft.links.filter(l => l.show !== false)
+  const inF = new Set((draft.folders || []).flatMap(f => (f.links || []).map(linkKeyF)))
+  const home = draft.links.filter(l => l.show !== false && !inF.has(linkKeyF(l.url)))
   const L = home.map(l => ({ k: 'l:' + l.url, t: l.title, kind: 'link', ref: l })), A = draft.apps.map(a => ({ k: 'a:' + a.package, t: a.name, kind: 'app', ref: a }))
   const items = draft.settings.apps_first ? [...A, ...L] : [...L, ...A]
   function apply(list) {
     const links = list.filter(x => x.kind === 'link').map(x => x.ref)
-    set(['links'], [...links, ...draft.links.filter(l => l.show === false)])
+    set(['links'], [...links, ...draft.links.filter(l => l.show === false || inF.has(linkKeyF(l.url)))])
     set(['apps'], list.filter(x => x.kind === 'app').map(x => x.ref))
     set(['settings', 'apps_first'], list[0]?.kind === 'app')
   }
@@ -288,7 +299,7 @@ function HomeOrder({ draft, set }) {
       <div className="row"><b>↕️ סדר האריחים במסך הבית ({items.length})</b><div className="spacer" />
         <button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'סגירה' : 'סידור'}</button></div>
       {open && <>
-        <p className="muted" style={{ margin: '6px 0' }}>גוררים אריח למקום אחר (או ▲▼ בטלפון), ואחר כך שומרים. האפליקציות מוצגות כקבוצה – לפני הקישורים או אחריהם.</p>
+        <p className="muted" style={{ margin: '6px 0' }}>גוררים אריח למקום אחר (או ▲▼ בטלפון), ואחר כך שומרים. האפליקציות מוצגות כקבוצה – לפני הקישורים או אחריהם.{(draft.folders || []).length > 0 && ' קישורים שבתוך תיקייה לא מופיעים כאן; את התיקיות מסדרים בלשונית "📁 תיקיות".'}</p>
         <div className="row" style={{ gap: 6, marginBottom: 6 }}>
           <button className="ghost small" onClick={() => apply([...items].sort((a, b) => a.t.localeCompare(b.t, 'he')))}>א-ב</button>
           <button className="ghost small" onClick={() => apply([...items.filter(x => x.kind === 'app'), ...items.filter(x => x.kind === 'link')])}>אפליקציות קודם</button>
