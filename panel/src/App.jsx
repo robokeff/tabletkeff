@@ -19,6 +19,7 @@ import { computeAlerts, Alerts, DeviceMap, Library, SettingsTab, MfaPrompt, Libr
 import { Brands } from './brands.jsx'
 import { Contracts, contractAlerts, ManagerApp } from './business.jsx'
 import { TeacherPage, TeacherLogin } from './sched.jsx'
+import { ErrorLog, useOpenErrors } from './errorlog.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000
@@ -45,7 +46,7 @@ const NAV = [
   ['ראשי', [['devices', '📱', 'מכשירים'], ['alerts', '🔔', 'התראות'], ['map', '🗺️', 'מפה'], ['reports', '📊', 'דוחות']]],
   ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות']]],
   ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג']]],
-  ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['settings', '⚙️', 'הגדרות']]],
+  ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['settings', '⚙️', 'הגדרות']]],
 ]
 
 export default function App() {
@@ -62,6 +63,7 @@ export default function App() {
   const [toast, showToast] = useToast()
   const [data, setData] = useState({ devices: [], groups: [], profiles: [], settings: null, library: [], brands: [], contracts: [] })
   const [isManager, setIsManager] = useState(null)
+  const openErrors = useOpenErrors(isAdmin === true)
 
   useEffect(() => {
     sb.auth.getSession().then(async ({ data }) => {
@@ -141,10 +143,10 @@ export default function App() {
             {NAV.map(([sec, items]) => <div key={sec} className="sn-sec">
               <div className="sn-h">{sec}</div>
               {items.map(([k, ic, t]) => {
-                const badge = k === 'devices' ? pending : k === 'alerts' ? alertCount : 0
+                const badge = k === 'devices' ? pending : k === 'alerts' ? alertCount : k === 'errors' ? openErrors : 0
                 return <button key={k} className={`sn-i ${tab === k ? 'on' : ''}`} onClick={() => { setTab(k); window.scrollTo(0, 0) }}>
                   <span className="sn-ic">{ic}</span><span className="sn-t">{t}</span>
-                  {badge > 0 && <span className={`sn-b ${k === 'alerts' ? 'warn' : ''}`}>{badge}</span>}</button>
+                  {badge > 0 && <span className={`sn-b ${k === 'alerts' || k === 'errors' ? 'warn' : ''}`}>{badge}</span>}</button>
               })}
             </div>)}
           </nav>
@@ -169,6 +171,7 @@ export default function App() {
         {tab === 'profiles' && <Profiles {...ctx} />}
         {tab === 'enroll' && <Enroll {...ctx} />}
         {tab === 'log' && <Log {...ctx} />}
+        {tab === 'errors' && <ErrorLog {...ctx} />}
         {tab === 'alerts' && <Alerts {...ctx} />}
         {tab === 'reports' && <Reports {...ctx} />}
         {tab === 'auto' && <Automations {...ctx} />}

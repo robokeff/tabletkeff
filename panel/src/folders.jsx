@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { reportError } from './errlog.js'
 import { sb } from './supabase.js'
 import { useLinkIcons } from './linkicons.js'
 
@@ -60,7 +61,7 @@ export async function prepareFolders(draft, toast) {
         const { error } = await sb.storage.from('media').upload(path, blob, { upsert: true, contentType: 'image/png' })
         if (error) throw error
         g.icon = sb.storage.from('media').getPublicUrl(path).data.publicUrl; g.icon_key = key
-      } catch (e) { iconFail.push(g.name); console.warn(e) }
+      } catch (e) { iconFail.push(g.name); console.warn(e); if (!e?.statusCode) reportError(`סמל תיקייה: ${g.name}`, e, { profile: draft.name || draft.id }) }
     }
     out.push(g)
   }
