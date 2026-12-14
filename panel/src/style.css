@@ -1148,3 +1148,12 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .chic-e { display: inline-flex; align-items: center; justify-content: center; background: transparent; font-size: 15px; }
 
 .bnote { background:#FFF6E0; border:1px solid #F2B945; color:#5a4300; border-radius:10px; padding:8px 10px; font-size:13px; margin:6px 0 10px; display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+/* המלצת היום */
+.playbox.daily { background: linear-gradient(135deg, #fff4e0, #fdeef4); }
+.daily .dgrid { display: grid; grid-template-columns: 1fr 2fr auto; gap: 10px; margin-top: 10px; }
+.daily .dprev { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.daily .dprev > div { background: #fff; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.daily .btnlink { text-decoration: none; padding: 6px 12px; border-radius: 10px; border: 1px solid #d5dee8; color: inherit; }
+.dstar { font-size: 18px; color: #c9a24a; }
+.dstar.on { filter: drop-shadow(0 0 3px #f7c66f); }
+@media (max-width: 700px) { .daily .dgrid, .daily .dprev { grid-template-columns: 1fr; } }

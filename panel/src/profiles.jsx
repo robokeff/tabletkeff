@@ -211,6 +211,18 @@ function SitesTab({ draft, set, library, load, toast }) {
   const grades = useMemo(() => [...new Set(links.flatMap(x => x.grades || []))].sort(), [library])
   const folderOf = u => (draft.folders || []).find(f => (f.links || []).some(y => linkKeyF(y) === linkKeyF(u)))
   const stateOf = x => { const l = draft.links.find(l => linkKey(l.url) === linkKey(x.url)); return !l ? 'none' : l.show === false ? 'allow' : 'home' }
+  // "המלצת היום" marks (settings.daily.urls)
+  const dailyUrls = draft.settings.daily?.urls || []
+  const isDaily = x => dailyUrls.some(u => linkKey(u) === linkKey(x.url))
+  function toggleDaily(x) {
+    const d = draft.settings.daily || {}
+    const l = draft.links.find(l => linkKey(l.url) === linkKey(x.url))
+    if (!l) return toast('קודם מוסיפים את האתר לפרופיל, ואז מסמנים אותו להמלצת היום')
+    const next = isDaily(x) ? dailyUrls.filter(u => linkKey(u) !== linkKey(x.url)) : [...dailyUrls, l.url]
+    set(['settings', 'daily'], { count: 3, emoji: '⭐', title: 'המלצת היום', ...d, urls: next })
+    if (!isDaily(x)) toast(d.enabled ? `⭐ "${l.title}" נוסף להמלצת היום` : `⭐ "${l.title}" סומן. כדי שיופיע בטאבלט, מפעילים את "המלצת היום" למעלה`)
+  }
+
   const norm = t => (t || '').toLowerCase().replace(/[ךםןףץ]/g, c => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }[c])).replace(/["'״׳.,\-_/]/g, ' ')
   const words = norm(q).split(/\s+/).filter(Boolean)
   const list = links.filter(x => {
@@ -225,6 +237,7 @@ function SitesTab({ draft, set, library, load, toast }) {
     if (only === 'out' && st !== 'none') return false
     if (only === 'home' && st !== 'home') return false
     if (only === 'allow' && st !== 'allow') return false
+    if (only === 'daily' && !isDaily(x)) return false
     return true
   }).sort((a, b) => (stateOf(a) === 'none') - (stateOf(b) === 'none') || a.title.localeCompare(b.title, 'he'))
   useEffect(() => setPage(0), [q, subj, grade, only, claude])
@@ -270,12 +283,13 @@ function SitesTab({ draft, set, library, load, toast }) {
     <div>
       <ProfileVideos draft={draft} set={set} />
       <HomeOrder draft={draft} set={set} />
+      <DailyBox draft={draft} set={set} toast={toast} />
       <div className="toolbar">
         <input className="search" placeholder={`🔍 חיפוש ב-${links.length} אתרים (שם, כתובת, תחום, כיתה)…`} value={q} onChange={e => setQ(e.target.value)} />
         <select value={subj} onChange={e => setSubj(e.target.value)}><option value="all">כל תחומי הדעת</option>{subjects.map(s => <option key={s}>{s}</option>)}</select>
         <select value={grade} onChange={e => setGrade(e.target.value)}><option value="all">כל הכיתות</option>{grades.map(s => <option key={s}>{s}</option>)}</select>
         <button className={`small claudechip ${claude === 'only' ? 'on' : ''}`} title='משחקים שנבנו עם Claude. הסימון נראה רק בניהול ולא מופיע בטאבלט' onClick={() => setClaude(claude === 'only' ? 'all' : 'only')}>🤖 משחקי קלוד ({claudeCount})</button>
-        <Seg value={only} onChange={setOnly} options={[['all', `הכול (${links.length})`], ['in', `בפרופיל (${draft.links.length})`], ['home', `🏠 במסך הבית (${draft.links.filter(l => l.show !== false).length})`], ['allow', `🔓 מותר (${draft.links.filter(l => l.show === false).length})`], ['out', 'לא בפרופיל']]} />
+        <Seg value={only} onChange={setOnly} options={[['all', `הכול (${links.length})`], ['in', `בפרופיל (${draft.links.length})`], ['home', `🏠 במסך הבית (${draft.links.filter(l => l.show !== false).length})`], ['allow', `🔓 מותר (${draft.links.filter(l => l.show === false).length})`], ['daily', `⭐ המלצה (${dailyUrls.length})`], ['out', 'לא בפרופיל']]} />
       </div>
       <div className="note legend"><b>🏠 מסך הבית</b> = אריח שהתלמידים רואים בטאבלט. <b>🔓 מותר</b> = בלי אריח – האתר רק לא נחסם כשמגיעים אליו מתוך אתר אחר. הלחצן "מותר" לא מוריד אתרים שכבר במסך הבית. אחרי שינוי לוחצים <b>💾 שמירה ושליחה לטאבלטים</b>.</div>
       {sel.size > 0 && <div className="bulk selbar">
@@ -316,6 +330,7 @@ function SitesTab({ draft, set, library, load, toast }) {
               {x.claude_game && <div className="tags"><ClaudeTag onRemove={() => confirm(`להסיר את הסימון "משחקי קלוד" מ"${x.title}"?`) && markClaude([x], false)} /></div>}
               {(x.subjects?.length > 0 || x.grades?.length > 0) && <div className="tags">{(x.subjects || []).slice(0, 3).map(s => <span key={s}>{s}</span>)}{(x.grades || []).slice(0, 2).map(s => <span key={s} className="g">{s}</span>)}</div>}
             </div>
+            {st !== 'none' && <button className={`icon dstar ${isDaily(x) ? 'on' : ''}`} title={isDaily(x) ? 'מסומן להמלצת היום. לחיצה מסירה' : 'סימון להמלצת היום'} onClick={() => toggleDaily(x)}>{isDaily(x) ? '⭐' : '☆'}</button>}
             <Seg value={st} onChange={v => apply([x], v)} options={[['home', '🏠 מסך הבית'], ['allow', '🔓 מותר'], ['none', '—']]} />
           </div>) })}
       </div>
@@ -324,6 +339,76 @@ function SitesTab({ draft, set, library, load, toast }) {
         <span className="muted">עמוד {page + 1} מתוך {Math.ceil(list.length / PER)}</span>
         <button className="ghost small" disabled={(page + 1) * PER >= list.length} onClick={() => setPage(page + 1)}>הבא</button></div>}
 
+    </div>
+  )
+}
+
+/** "המלצת היום": the Israel-time day number, the same one the server uses to pick the day's links. */
+const jdDay = off => Math.floor(Date.parse(new Date(Date.now() + off * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }) + 'T00:00:00Z') / 864e5)
+export const dailyPicks = (list, k, day) => { const n = list.length; if (n <= k) return list; const s = (day * k) % n; return Array.from({ length: k }, (_, i) => list[(s + i) % n]) }
+
+/** Daily recommendation: links marked in the profile, 2–3 shown each day in a designed window that opens from a ⭐ tile. */
+function DailyBox({ draft, set, toast }) {
+  const d = draft.settings.daily || {}
+  const upd = patch => set(['settings', 'daily'], { ...d, ...patch })
+  const urls = d.urls || []
+  const marked = urls.map(u => ({ u, l: draft.links.find(l => linkKey(l.url) === linkKey(u)) }))
+  const valid = marked.filter(x => x.l).map(x => x.l)
+  const missing = marked.filter(x => !x.l)
+  const k = d.count || 3
+  const [open, setOpen] = useState(false)
+  const [add, setAdd] = useState('')
+  const options = draft.links.filter(l => l.url && !urls.some(u => linkKey(u) === linkKey(l.url))).sort((a, b) => (a.title || '').localeCompare(b.title || '', 'he'))
+  const move = (i, j) => { if (j < 0 || j >= urls.length) return; const a = [...urls]; const [x] = a.splice(i, 1); a.splice(j, 0, x); upd({ urls: a }) }
+  function addOne() {
+    if (!add) return toast('בחרו קישור מהרשימה')
+    upd({ urls: [...urls, add] }); setAdd('')
+  }
+  function toggle(v) {
+    if (v && !valid.length) setOpen(true)
+    upd({ enabled: v, count: d.count || 3, emoji: d.emoji ?? '⭐', title: d.title || 'המלצת היום' })
+    if (v && !valid.length) toast('המלצת היום הופעלה. סמנו לפחות קישור אחד, אחרת האריח לא יופיע בטאבלט')
+  }
+  const days = [['היום', 0], ['מחר', 1], ['מחרתיים', 2]]
+  return (
+    <div className="playbox daily" style={{ marginBottom: 12 }}>
+      <div className="row"><b>⭐ המלצת היום ({valid.length} מסומנים)</b><div className="spacer" />
+        <Switch on={d.enabled} onChange={toggle} />
+        <button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'סגירה' : 'ניהול'}</button></div>
+      <p className="muted" style={{ margin: '6px 0 0' }}>אריח {d.emoji ?? '⭐'} בתחילת מסך הבית שפותח חלון מעוצב עם {k} קישורים מתוך מה שסימנתם. ההמלצות מתחלפות כל יום בחצות.
+        {!d.enabled && ' כבוי כרגע.'}{d.enabled && !valid.length && ' ⚠️ אין קישורים מסומנים, ולכן האריח לא מופיע בטאבלט.'}</p>
+      {open && <>
+        <div className="dgrid">
+          <label className="cf-field"><b>כמה קישורים בכל יום</b><Seg value={k} onChange={v => upd({ count: v })} options={[[2, '2'], [3, '3']]} /></label>
+          <label className="cf-field"><b>כותרת</b><input value={d.title ?? ''} placeholder="המלצת היום" maxLength={40} onChange={e => upd({ title: e.target.value })} /></label>
+          <label className="cf-field"><b>סמל</b><input value={d.emoji ?? ''} placeholder="⭐" maxLength={4} style={{ width: 70 }} onChange={e => upd({ emoji: e.target.value })} /></label>
+          <label className="cf-field" style={{ gridColumn: '1 / -1' }}><b>משפט לתלמידים (לא חובה)</b><input value={d.note ?? ''} placeholder="למשל: מי שמסיים את שלושתם מקבל כוכב!" maxLength={200} onChange={e => upd({ note: e.target.value })} /></label>
+        </div>
+        <b style={{ display: 'block', margin: '12px 0 6px' }}>הקישורים המסומנים ({valid.length}) · אפשר לסמן גם ב-⭐ ליד כל אתר ברשימה למטה</b>
+        {missing.length > 0 && <div className="note" style={{ marginTop: 0, marginBottom: 8 }}>⚠️ {missing.length} קישורים שסומנו כבר לא בפרופיל, ולכן לא יוצגו.
+          <button className="ghost small" style={{ marginInlineStart: 8 }} onClick={() => upd({ urls: urls.filter(u => draft.links.some(l => linkKey(l.url) === linkKey(u))) })}>להסיר אותם מהרשימה</button></div>}
+        {valid.length > 0 && valid.length <= k && <div className="muted" style={{ marginBottom: 6 }}>מסומנים {valid.length} קישורים בלבד, ולכן אותם קישורים יוצגו כל יום. כדי שיתחלפו, סמנו יותר מ-{k}.</div>}
+        <div className="horder">{urls.map((u, i) => { const l = marked[i].l; return (
+          <div key={u} className="ho" style={{ opacity: l ? 1 : .5 }}>
+            <span className="hn">{i + 1}</span><span className="ht">{l ? l.title || l.url : u + ' (לא בפרופיל)'}</span>
+            <button className="icon" title="למעלה" onClick={() => move(i, i - 1)}>▲</button><button className="icon" title="למטה" onClick={() => move(i, i + 1)}>▼</button>
+            <button className="icon" title="הסרה מההמלצות" onClick={() => upd({ urls: urls.filter((_, j) => j !== i) })}>✕</button>
+          </div>) })}</div>
+        <div className="row" style={{ marginTop: 8 }}>
+          <select value={add} onChange={e => setAdd(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
+            <option value="">+ הוספת קישור מהפרופיל…</option>
+            {options.map(l => <option key={l.url} value={l.url}>{l.title || l.url}{l.show === false ? ' (מותר)' : ''}</option>)}
+          </select>
+          <button className="green small" onClick={addOne}>הוספה</button>
+          {urls.length > 0 && <button className="ghost small" onClick={() => confirm(`להסיר את כל ${urls.length} הקישורים מהמלצת היום?`) && upd({ urls: [] })}>ניקוי הכול</button>}
+        </div>
+        {valid.length > 0 && <div className="dprev">{days.map(([t, off]) => (
+          <div key={t}><b>{t}</b>{dailyPicks(valid, k, jdDay(off)).map(l => <span key={l.url}>⭐ {l.title || l.url}</span>)}</div>))}</div>}
+        <div className="row" style={{ marginTop: 8, gap: 8 }}>
+          <a className="ghost small btnlink" href={`https://robokeff.github.io/tabletkeff/daily.html?p=${draft.id}`} target="_blank" rel="noreferrer">👁️ לראות את החלון (אחרי שמירה)</a>
+          <span className="muted">התלמידים פותחים את החלון מהאריח. חלון שקופץ לבד במסך הבית יגיע בגרסה הבאה של אפליקציית הטאבלט.</span>
+        </div>
+      </>}
     </div>
   )
 }

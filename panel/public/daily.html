@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>המלצת היום</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="daily-icon.png" />
+<style>
+  :root { --navy: #1e2b3e; --muted: #6b7a8f; --a: #f7a43a; --b: #f06a3c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; overflow-x: hidden; }
+  body { font-family: 'Heebo', 'Rubik', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: var(--navy); min-height: 100vh; user-select: none;
+    background: radial-gradient(circle at 15% 20%, #ffe7b8 0, transparent 40%), radial-gradient(circle at 85% 80%, #ffd0e1 0, transparent 45%), linear-gradient(160deg, #fff6e6, #fdeef4 60%, #eef7ff);
+    display: flex; align-items: center; justify-content: center; padding: 3vh 3vw; }
+  .win { width: min(1100px, 100%); background: #fff; border-radius: 34px; box-shadow: 0 24px 60px rgba(30,43,62,.18); overflow: hidden; animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.9); opacity: 0 } to { transform: none; opacity: 1 } }
+  .top { background: linear-gradient(120deg, var(--a), var(--b)); color: #fff; padding: 26px 34px 24px; display: flex; align-items: center; gap: 18px; position: relative; overflow: hidden; }
+  .top::after { content: '✦  ✧   ✦     ✧  ✦'; position: absolute; left: 24px; top: 12px; font-size: 26px; opacity: .45; letter-spacing: 6px; }
+  .em { width: 76px; height: 76px; border-radius: 22px; background: #ffffff33; display: grid; place-items: center; font-size: 44px; flex: none; animation: wob 3s ease-in-out infinite; }
+  @keyframes wob { 50% { transform: rotate(-8deg) scale(1.06) } }
+  .top h1 { margin: 0; font-size: 36px; line-height: 1.15; }
+  .top .date { font-size: 17px; opacity: .92; margin-top: 4px; }
+  .note { margin: 22px 34px 0; padding: 14px 18px; border-radius: 18px; background: #fff6e6; border: 2px dashed #f7c66f; font-size: 20px; line-height: 1.4; }
+  .grid { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 22px; padding: 26px 34px 34px; }
+  .t { position: relative; background: #fff; border-radius: 26px; padding: 22px 14px 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-decoration: none; color: inherit;
+    border: 3px solid #f1e6d8; box-shadow: 0 8px 22px rgba(30,43,62,.08); transition: transform .12s; animation: up .5s both; }
+  .t:nth-child(2) { animation-delay: .08s } .t:nth-child(3) { animation-delay: .16s }
+  @keyframes up { from { transform: translateY(18px); opacity: 0 } }
+  .t:active { transform: scale(.96); }
+  .t .num { position: absolute; top: -2px; right: 18px; background: linear-gradient(var(--a), var(--b)); color: #fff; font-weight: 800; font-size: 18px; padding: 6px 12px 8px; border-radius: 0 0 14px 14px; }
+  .pic { width: 120px; height: 120px; border-radius: 26px; background: #f3f6fa; display: grid; place-items: center; overflow: hidden; flex: none; }
+  .pic img { width: 100%; height: 100%; object-fit: contain; }
+  .pic.wide img { object-fit: cover; }
+  .pic .ltr { font-size: 54px; font-weight: 800; color: #fff; }
+  .t b { font-size: 22px; text-align: center; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .go { background: linear-gradient(120deg, var(--a), var(--b)); color: #fff; font-weight: 700; font-size: 19px; padding: 10px 28px; border-radius: 30px; }
+  .msg { text-align: center; padding: 60px 20px; font-size: 22px; }
+  .msg button { margin-top: 18px; font-size: 18px; padding: 12px 26px; border-radius: 30px; border: 0; background: var(--navy); color: #fff; font-family: inherit; cursor: pointer; }
+  .spin { width: 48px; height: 48px; border: 5px solid #f4dfc4; border-top-color: var(--b); border-radius: 50%; margin: 70px auto; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg) } }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 14px; padding: 18px; } .t { flex-direction: row; justify-content: flex-start; padding: 14px; } .pic { width: 80px; height: 80px; } .t b { text-align: right; font-size: 19px; flex: 1; } .go { display: none; } .top { padding: 20px; } .top h1 { font-size: 28px; } .note { margin: 16px 18px 0; font-size: 17px; } }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="top"><div class="em" id="em">⭐</div><div><h1 id="title">המלצת היום</h1><div class="date" id="date"></div></div></div>
+  <div id="main"><div class="spin"></div></div>
+</div>
+<script src="errlog-page.js"></script>
+<script>
+const RPC = 'https://ewsmzimfccmnxpfjyoor.supabase.co/rest/v1/rpc/daily_view'
+const KEY = 'sb_publishable_KrFYK1NL3ZSzmRNrY9waNw_8xBSC67G'
+const P = new URLSearchParams(location.search)
+const $ = id => document.getElementById(id)
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const COLORS = ['#f7a43a', '#d85984', '#5ab9e9', '#8eb946', '#7b6cd9']
+
+function message(text, retry) {
+  $('main').innerHTML = `<div class="msg">${text}${retry ? '<br><button id="again">🔄 לנסות שוב</button>' : ''}</div>`
+  if (retry) $('again').onclick = load
+}
+
+async function load() {
+  $('main').innerHTML = '<div class="spin"></div>'
+  const p = P.get('p')
+  if (!p) return message('😕 הקישור להמלצת היום לא שלם.')
+  let data
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 15000)
+    const r = await fetch(RPC, { method: 'POST', signal: ctl.signal, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_profile: p }) })
+    clearTimeout(tm)
+    if (!r.ok) throw new Error('server ' + r.status)
+    data = await r.json()
+  } catch (e) {
+    window.tkReport && tkReport('המלצת היום', 'הדף לא נטען: ' + e.message, { profile: p })
+    return message(navigator.onLine === false ? '📶 אין חיבור לאינטרנט, ולכן אי אפשר לטעון את המלצת היום.' : '⚠️ לא הצלחנו לטעון את המלצת היום.', true)
+  }
+  if (!data) return message('😕 ההמלצה הזו כבר לא קיימת.<br><small>חזרו למסך הבית.</small>')
+  if (data.off) return message('💤 אין המלצה היום.<br><small>חזרו למסך הבית.</small>')
+  document.title = data.title || 'המלצת היום'
+  $('em').textContent = data.emoji || '⭐'
+  $('title').textContent = data.title || 'המלצת היום'
+  $('date').textContent = data.date ? 'ההמלצות של ' + data.date : ''
+  const links = (data.links || []).filter(l => /^https?:\/\//i.test(l.url || ''))
+  if (!links.length) return message('📭 עוד לא נבחרו המלצות להיום.')
+  document.documentElement.style.setProperty('--n', Math.min(links.length, 3))
+  $('main').innerHTML = (data.note ? `<div class="note">${esc(data.note)}</div>` : '') + '<div class="grid">' + links.map((l, i) => `
+    <a class="t" href="${esc(l.url)}">
+      <span class="num">${i + 1}</span>
+      <span class="pic" data-i="${i}">${/^https:\/\//.test(l.icon || '') ? `<img src="${esc(l.icon)}" alt="" />` : ''}<span class="ltr" ${/^https:\/\//.test(l.icon || '') ? 'hidden' : ''}>${esc((l.title || '?').trim().charAt(0))}</span></span>
+      <b>${esc(l.title || l.url)}</b>
+      <span class="go">יאללה, משחקים ▶</span>
+    </a>`).join('') + '</div>'
+  document.querySelectorAll('.pic').forEach(el => {
+    const img = el.querySelector('img'), ltr = el.querySelector('.ltr')
+    const noPic = () => { if (img) img.remove(); ltr.hidden = false; el.style.background = COLORS[+el.dataset.i % COLORS.length] }
+    if (!img) return noPic()
+    img.onerror = () => { noPic(); window.tkReport && tkReport('סמל בהמלצת היום', 'הסמל של "' + (links[+el.dataset.i].title || '') + '" לא נטען', { icon: img.src, link: links[+el.dataset.i].url }) }
+    img.onload = () => { if (img.naturalWidth < 24) noPic(); else if (img.naturalWidth > img.naturalHeight * 1.3) el.classList.add('wide') }
+  })
+}
+load()
+</script>
+</body>
+</html>
