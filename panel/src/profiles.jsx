@@ -194,7 +194,7 @@ function SitesTab({ draft, set, library, load, toast }) {
   const [nl, setNl] = useState({ title: '', url: '' })
   const PER = 40
   // site pictures are shared by all profiles (same picture for a site everywhere)
-  const li = useLinkIcons(toast)
+  const li = useLinkIcons(toast, library)
   useEffect(() => { li.fetchIcons(draft.links.map(l => l.url)) }, [])
   const libLinks = library.filter(x => x.kind === 'link')
   // one list: the whitelist + links that are only in this profile (imported / added by hand) – so search and bulk actions cover everything

@@ -6,6 +6,7 @@ const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, '') } c
 const favOf = u => { const h = hostOf(u); return h ? `https://www.google.com/s2/favicons?sz=64&domain=${h}` : '' }
 function ItemPic({ src, kind }) {
   const [bad, setBad] = useState(false)
+  useEffect(() => setBad(false), [src])
   return src && !bad ? <img src={src} alt="" onError={() => setBad(true)} /> : <span>{kind === 'app' ? '📱' : '🔗'}</span>
 }
 
@@ -137,7 +138,7 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
   const [q, setQ] = useState('')
   const [drag, setDrag] = useState(null)
   const [customEmoji, setCustomEmoji] = useState('')
-  const li = useLinkIcons(toast)
+  const li = useLinkIcons(toast, library)
   const items = [...(f.links || []).map(u => ({ k: 'l:' + u, kind: 'link', v: u })), ...(f.apps || []).map(p => ({ k: 'a:' + p, kind: 'app', v: p }))]
   const folderOfLink = u => folders.find(x => (x.links || []).some(y => linkKeyF(y) === linkKeyF(u)))
   const folderOfApp = p => folders.find(x => (x.apps || []).includes(p))
@@ -242,13 +243,16 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
       <div className="fpick">
         {candApps.slice(0, 40).map(a => { const of = folderOfApp(a.package); return (
           <button key={'a' + a.package} className="fadd" onClick={() => { addItem('app', a.package); if (of) toast(`הועבר מהתיקייה "${of.name}"`) }}>
-            <span>📱 {a.name || a.package}</span>{of && <small>📁 {of.name}</small>}</button>) })}
+            <span className="fic"><ItemPic src={a.icon_url} kind="app" /></span>
+            <span className="ftx"><span>{a.name || a.package}</span>{of ? <small>📁 {of.name}</small> : <small>אפליקציה</small>}</span></button>) })}
         {candLinks.slice(0, 80).map(l => { const of = folderOfLink(l.url); return (
           <button key={'l' + l.url} className="fadd" onClick={() => { addItem('link', l.url); if (of) toast(`הועבר מהתיקייה "${of.name}"`) }}>
-            <span>🔗 {l.title || l.url}</span>{of ? <small>📁 {of.name}</small> : l.show === false ? <small>🔓 מותר בלבד</small> : null}</button>) })}
+            <span className="fic"><ItemPic src={li.picOf(l, favOf(l.url))} kind="link" /></span>
+            <span className="ftx"><span>{l.title || l.url}</span>{of ? <small>📁 {of.name}</small> : l.show === false ? <small>🔓 מותר בלבד</small> : <small>{hostOf(l.url)}</small>}</span></button>) })}
         {candLib.map(x => (
           <button key={'x' + x.id} className="fadd lib" onClick={() => addFromLibrary(x)} title="האתר יתווסף לפרופיל ולתיקייה">
-            <span>➕ {x.title}</span><small>מהרשימה הלבנה</small></button>))}
+            <span className="fic"><ItemPic src={li.picOf(x, favOf(x.url))} kind="link" /></span>
+            <span className="ftx"><span>➕ {x.title}</span><small>מהרשימה הלבנה</small></span></button>))}
         {candApps.length + candLinks.length + candLib.length === 0 && <p className="muted">{q ? 'לא נמצא. נסו מילה אחרת, או הוסיפו את האתר קודם בלשונית "אתרים".' : 'כל הקישורים והאפליקציות של הפרופיל כבר בתיקייה הזו.'}</p>}
         {(candLinks.length > 80 || candApps.length > 40) && <p className="muted">מוצגים חלק מהפריטים. אפשר לחפש כדי למצוא פריט מסוים.</p>}
       </div>

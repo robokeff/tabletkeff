@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { sb } from './supabase.js'
 
 // One picture per website for all profiles: the one the admin chose, or the icon the site shows in the browser.
 const uk = u => (u || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '')
-export function useLinkIcons(toast) {
+export function useLinkIcons(toast, library) {
   const [icons, setIcons] = useState({})
+  // pictures already in the shared whitelist (e.g. ImmersiveKeff games bring their own icon)
+  const libPics = useMemo(() => Object.fromEntries((library || []).filter(x => x.kind === 'link' && x.image_url).map(x => [uk(x.url), x.image_url])), [library])
   const [fetching, setFetching] = useState(false)
   const load = () => sb.from('link_icons').select('url_key,icon,custom').then(({ data }) => setIcons(Object.fromEntries((data || []).map(r => [r.url_key, r]))))
   useEffect(() => { load() }, [])
@@ -21,7 +23,8 @@ export function useLinkIcons(toast) {
     setFetching(false); load()
     if (force) toast?.(`נמצאו תמונות ל-${found} אתרים`)
   }
-  const picOf = (x, fallback) => icons[uk(x.url)]?.custom ? icons[uk(x.url)].icon : (x.image_url || icons[uk(x.url)]?.icon || fallback)
+  // same order the tablets get: admin's picture, the link's own, the whitelist picture, the site's icon, then the favicon
+  const picOf = (x, fallback) => { const k = uk(x.url); return icons[k]?.custom ? icons[k].icon : (x.icon || x.image_url || libPics[k] || icons[k]?.icon || fallback) }
   async function changePic(x) {
     const k = uk(x.url)
     const cur = icons[k]?.custom ? icons[k].icon : ''
