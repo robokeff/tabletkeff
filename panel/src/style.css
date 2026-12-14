@@ -1158,3 +1158,8 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .dstar.on { filter: drop-shadow(0 0 3px #f7c66f); }
 @media (max-width: 700px) { .daily .dgrid, .daily .dprev { grid-template-columns: 1fr; } }
 .modal p.warn { color: #a4262c; background: #fde7e9; padding: 6px 10px; border-radius: 8px; }
+.ffbar { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin: 10px 0 12px; border-radius: 12px; border: 2px solid #c7d7e6; background: #f4f8fc; }
+.ffbar.on { border-color: #43a047; background: #eef8ee; }
+.ffbar.off { border-color: #c9ced6; background: #f6f7f9; }
+.ffbar b { font-size: 16px; }
+.ffbar .muted { font-size: 13px; margin-top: 2px; }

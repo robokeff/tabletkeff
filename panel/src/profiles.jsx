@@ -79,18 +79,38 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
     if (error) return toast(error.message)
     await load(); setSelId(data.id); toast(from ? 'הפרופיל שוכפל' : 'נוצר פרופיל חדש')
   }
-  async function save() {
-    const folders = await prepareFolders(draft, toast)
-    if (!folders) return
-    const { id, created_at, updated_at, sf_id, ...rest } = { ...draft, folders }
+  async function save(dr = draft) {
+    const folders = await prepareFolders(dr, toast)
+    if (!folders) return false
+    const { id, created_at, updated_at, sf_id, ...rest } = { ...dr, folders }
     const { error } = await sb.from('profiles').update(rest).eq('id', id)
-    if (error) return toast(error.message)
+    if (error) { toast(`השמירה נכשלה: ${error.message}`); return false }
     const gids = groupsOf(id).map(g => g.id)
     const ids = devices.filter(d => gids.includes(d.group_id)).map(d => d.id)
     if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
-    await sb.from('audit_log').insert({ action: 'profile_saved', details: { profile: draft.name } })
-    setDraft(d => d && d.id === id ? { ...d, folders } : d)
-    toast(`נשמר ונשלח ל-${ids.length} מכשירים`); load()
+    await sb.from('audit_log').insert({ action: 'profile_saved', details: { profile: dr.name } })
+    setDraft(d => d && d.id === id ? { ...dr, folders } : d)
+    toast(`נשמר ונשלח ל-${ids.length} מכשירים`); load(); return true
+  }
+  // family filter switch at the top of the profile: saves right away (with any unsaved edits, after asking)
+  async function setFilter(on) {
+    if (dirty && !confirm('יש בפרופיל שינויים שלא נשמרו. לשמור אותם יחד עם הסינון?')) return
+    const ok = await save({ ...draft, settings: { ...(draft.settings || {}), content_filter: on ? 'family' : 'off' } })
+    if (ok) toast(on ? '🛡 הסינון המשפחתי הופעל ונשלח לטאבלטים' : 'הסינון המשפחתי כובה ונשלח לטאבלטים')
+  }
+  async function setFilterAll(on) {
+    if (!confirm(on ? `להפעיל סינון משפחתי בכל ${profiles.length} הפרופילים?` : `לכבות את הסינון המשפחתי בכל ${profiles.length} הפרופילים?`)) return
+    if (dirty && !confirm('בפרופיל הפתוח יש שינויים שלא נשמרו, והם יימחקו. להמשיך?')) return
+    const v = on ? 'family' : 'off', bad = []
+    for (const p of profiles) {
+      const { error } = await sb.from('profiles').update({ settings: { ...(p.settings || {}), content_filter: v } }).eq('id', p.id)
+      if (error) bad.push(`${p.name}: ${error.message}`)
+    }
+    const ids = devices.filter(d => d.group_id).map(d => d.id)
+    if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    await sb.from('audit_log').insert({ action: on ? 'content_filter_on_all' : 'content_filter_off_all', details: { profiles: profiles.length, failed: bad } })
+    toast(bad.length ? `לא נשמר ב-${bad.length} פרופילים: ${bad.join(' · ')}` : `${on ? 'הופעל' : 'כובה'} בכל ${profiles.length} הפרופילים ונשלח ל-${ids.length} מכשירים`)
+    load()
   }
   async function remove(p) {
     const g = groupsOf(p.id)
@@ -159,6 +179,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
               <button className="ghost small" onClick={() => { if (dirty && !confirm('יש שינויים שלא נשמרו – השכפול יכלול אותם. להמשיך?')) return; const n = prompt('שם לפרופיל החדש:', `${draft.name} (העתק)`); if (n) create({ ...draft, name: n }, true) }}>⧉ שכפול פרופיל</button>
             </div>
           </div>
+          <FamilyFilterBar draft={draft} cur={cur} n={profiles.length} onSet={setFilter} onAll={setFilterAll} />
           <div className="tabs2">
             {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['folders', '📁 תיקיות'], ['kiosk', '🔒 קיוסק'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות']].map(([k, t]) =>
               <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
@@ -176,7 +197,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
             <b>{dirty ? 'יש שינויים שלא נשמרו' : 'הכול שמור'}</b>
             <div className="spacer" />
             {dirty && <button className="ghost" onClick={() => setDraft(JSON.parse(JSON.stringify(cur)))}>ביטול שינויים</button>}
-            <button className="green" disabled={!dirty} onClick={save}>💾 שמירה ושליחה לטאבלטים</button>
+            <button className="green" disabled={!dirty} onClick={() => save()}>💾 שמירה ושליחה לטאבלטים</button>
           </div>
         </section>
       )}
@@ -911,6 +932,27 @@ function Restrictions({ s, set }) {
         <div className="wchecks" style={{ width: '100%' }}>{RESTR.map(([k, t]) =>
           <label key={k} className={`wcheck ${r[k] ? 'on' : ''}`}><input type="checkbox" checked={!!r[k]} onChange={e => set(['settings', 'restrictions'], { ...r, [k]: e.target.checked })} />🚫 {t}</label>)}</div>
       </>}
+    </div>
+  )
+}
+
+// prominent family-filter switch at the top of every profile (the detailed options stay in Settings)
+function FamilyFilterBar({ draft, cur, n, onSet, onAll }) {
+  const lvl = (cur || draft).settings?.content_filter || 'family'
+  const on = lvl !== 'off'
+  const [busy, setBusy] = useState(false)
+  const run = async f => { setBusy(true); try { await f() } finally { setBusy(false) } }
+  return (
+    <div className={`ffbar ${on ? 'on' : 'off'}`}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <b>🛡 סינון משפחתי: {on ? (lvl === 'adult' ? 'פעיל (תוכן למבוגרים בלבד)' : 'פעיל') : 'כבוי'}</b>
+        <div className="muted">חוסם בכל הטאבלט תוכן למבוגרים, הימורים ואתרי עקיפה, ומפעיל חיפוש בטוח. עלול לתקוע את בדיקת "אני לא רובוט" של Google בהוספת חשבון. השינוי נשמר מיד ונשלח לטאבלטים.</div>
+        <div className="row" style={{ gap: 6, marginTop: 6 }}>
+          <button className="ghost small" disabled={busy} onClick={() => run(() => onAll(true))}>הפעלה בכל {n} הפרופילים</button>
+          <button className="ghost small" disabled={busy} onClick={() => run(() => onAll(false))}>כיבוי בכל הפרופילים</button>
+        </div>
+      </div>
+      <Switch on={on} onChange={v => !busy && run(() => onSet(v))} />
     </div>
   )
 }
