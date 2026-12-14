@@ -264,7 +264,7 @@ function FolderEditor({ f, folders, draft, set, library, upd, setFolders, linkOf
         {candLinks.slice(0, 80).map(l => { const of = folderOfLink(l.url); return (
           <button key={'l' + l.url} className="fadd" onClick={() => { addItem('link', l.url); if (of) toast(`הועבר מהתיקייה "${of.name}"`) }}>
             <span className="fic"><ItemPic src={li.picOf(l, favOf(l.url))} kind="link" /></span>
-            <span className="ftx"><span>{l.title || l.url}</span>{of ? <small>📁 {of.name}{l.show !== false ? ' · 🏠 גם במסך הבית' : ''}</small> : l.show === false ? <small>🔓 מותר בלבד</small> : <small>{isClaude(l.url) ? '🤖 משחקי קלוד · ' : ''}{hostOf(l.url)}</small>}</span></button>) })}
+            <span className="ftx"><span>{l.title || l.url}</span>{of ? <small>📁 {of.name}{l.show !== false ? ' · 🏠 גם במסך הבית' : ''}</small> : l.show === false ? <small>🔓 מותר</small> : <small>{isClaude(l.url) ? '🤖 משחקי קלוד · ' : ''}{hostOf(l.url)}</small>}</span></button>) })}
         {candLib.map(x => (
           <button key={'x' + x.id} className="fadd lib" onClick={() => addFromLibrary(x)} title="האתר יתווסף לפרופיל ולתיקייה">
             <span className="fic"><ItemPic src={li.picOf(x, favOf(x.url))} kind="link" /></span>

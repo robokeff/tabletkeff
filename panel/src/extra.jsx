@@ -267,12 +267,15 @@ export function Library({ library, profiles = [], load, toast, focus }) {
   async function publish() {
     const items = library.filter(x => sel.has(x.id)); const targets = profiles.filter(p => pub.ids.has(p.id))
     if (!items.length || !targets.length) return
-    let changed = 0
+    let changed = 0, keptHome = 0
     for (const p of targets) {
       let links = [...p.links], apps = [...p.apps]
       for (const x of items) {
         if (x.kind === 'link') {
-          const k = linkKey(x.url); links = links.filter(l => linkKey(l.url) !== k)
+          const k = linkKey(x.url)
+          // "מותר" never takes a site off the home screen: one that is already there stays as it is
+          if (pub.mode === 'allow' && links.some(l => linkKey(l.url) === k && l.show !== false)) { keptHome++; continue }
+          links = links.filter(l => linkKey(l.url) !== k)
           if (pub.mode !== 'remove') links.push({ title: x.title, url: x.url, show: pub.mode === 'home' })
         } else {
           const had = apps.some(a => a.package === x.package); apps = apps.filter(a => a.package !== x.package)
@@ -291,7 +294,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
       }
     }
     await sb.from('audit_log').insert({ action: 'library_publish', details: { items: items.map(x => x.title), profiles: targets.map(p => p.name), mode: pub.mode } })
-    toast(`${pub.mode === 'remove' ? 'הוסרו' : 'פורסמו'} ${items.length} פריטים ב-${changed} פרופילים`)
+    toast(`${pub.mode === 'remove' ? 'הוסרו' : 'פורסמו'} ${items.length} פריטים ב-${changed} פרופילים` + (keptHome ? ` · ${keptHome} כבר היו במסך הבית ונשארו שם` : ''))
     setPub(null); setSel(new Set()); load()
   }
   async function setDefault(items, v) {
@@ -368,7 +371,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
 
       {pub && <div className="modal-bg" onClick={() => setPub(null)}><div className="card" style={{ maxWidth: 560, width: '94vw', maxHeight: '86vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
         <h3 style={{ marginTop: 0 }}>📤 פרסום {sel.size} פריטים בפרופילים</h3>
-        <div className="seg" style={{ marginBottom: 10 }}>{[['home', '🏠 במסך הבית'], ['allow', '🔓 מותר בלבד'], ['remove', '✕ הסרה מהפרופילים']].map(([k, t]) =>
+        <div className="seg" style={{ marginBottom: 10 }}>{[['home', '🏠 במסך הבית'], ['allow', '🔓 מותר'], ['remove', '✕ הסרה מהפרופילים']].map(([k, t]) =>
           <button key={k} className={pub.mode === k ? 'on' : ''} onClick={() => setPub({ ...pub, mode: k })}>{t}</button>)}</div>
         <div className="row" style={{ gap: 6, marginBottom: 8 }}>
           <button className="ghost small" onClick={() => setPub({ ...pub, ids: new Set(profiles.map(p => p.id)) })}>סמן הכול</button>

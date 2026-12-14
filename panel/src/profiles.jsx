@@ -152,7 +152,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
             <input className="title-input" value={draft.name} onChange={e => set(['name'], e.target.value)} />
             <div className="row" style={{ gap: 6 }}>
               <span className="pill p-open">🏠 {home} במסך הבית</span>
-              <span className="pill p-pending">🔓 {allow} מותר בלבד</span>
+              <span className="pill p-pending">🔓 {allow} מותר</span>
               {nFolders > 0 && <span className="pill" style={{ background: '#eef6fd' }}>📁 {nFolders} תיקיות</span>}
               <span className="pill" style={{ background: '#eef2f6' }}>📱 {draft.apps.length} אפליקציות</span>
               {(() => { const st = stats(cur || draft); return <span className={`pill ${st.devs && st.synced < st.devs ? 'p-pending' : 'p-open'}`} title={`${st.online} מחוברים עכשיו · קבוצות פעילות = קבוצות שיש בהן טאבלטים`}>{statLine(st)}</span> })()}
@@ -231,6 +231,13 @@ function SitesTab({ draft, set, library, load, toast }) {
   const claudeCount = libLinks.filter(x => x.claude_game).length
   const shown = list.slice(page * PER, page * PER + PER)
 
+  // bulk "מותר": adds the chosen sites as allowed, and leaves the ones already on the home screen as they are
+  function allowKeepHome(items) {
+    const keep = items.filter(x => stateOf(x) === 'home'), add = items.filter(x => stateOf(x) === 'none'), already = items.length - keep.length - add.length
+    if (!add.length) return toast(keep.length ? `לא שונה כלום: ${keep.length} כבר במסך הבית ונשארו שם${already ? `, ${already} כבר מותרים` : ''}` : 'כל האתרים שנבחרו כבר מותרים')
+    apply(add, 'allow')
+    toast(`🔓 ${add.length} סומנו כמותרים` + (keep.length ? ` · ${keep.length} כבר במסך הבית ונשארו שם` : '') + (already ? ` · ${already} כבר היו מותרים` : ''))
+  }
   function apply(items, v) {
     const keys = new Set(items.map(x => linkKey(x.url)))
     let next = draft.links.filter(l => !keys.has(linkKey(l.url)))
@@ -268,13 +275,13 @@ function SitesTab({ draft, set, library, load, toast }) {
         <select value={subj} onChange={e => setSubj(e.target.value)}><option value="all">כל תחומי הדעת</option>{subjects.map(s => <option key={s}>{s}</option>)}</select>
         <select value={grade} onChange={e => setGrade(e.target.value)}><option value="all">כל הכיתות</option>{grades.map(s => <option key={s}>{s}</option>)}</select>
         <button className={`small claudechip ${claude === 'only' ? 'on' : ''}`} title='משחקים שנבנו עם Claude. הסימון נראה רק בניהול ולא מופיע בטאבלט' onClick={() => setClaude(claude === 'only' ? 'all' : 'only')}>🤖 משחקי קלוד ({claudeCount})</button>
-        <Seg value={only} onChange={setOnly} options={[['all', `הכול (${links.length})`], ['in', `בפרופיל (${draft.links.length})`], ['home', `🏠 במסך הבית (${draft.links.filter(l => l.show !== false).length})`], ['allow', `🔓 מותר בלבד (${draft.links.filter(l => l.show === false).length})`], ['out', 'לא בפרופיל']]} />
+        <Seg value={only} onChange={setOnly} options={[['all', `הכול (${links.length})`], ['in', `בפרופיל (${draft.links.length})`], ['home', `🏠 במסך הבית (${draft.links.filter(l => l.show !== false).length})`], ['allow', `🔓 מותר (${draft.links.filter(l => l.show === false).length})`], ['out', 'לא בפרופיל']]} />
       </div>
-      <div className="note legend"><b>🏠 מסך הבית</b> = אריח שהתלמידים רואים בטאבלט. <b>🔓 מותר בלבד</b> = בלי אריח – האתר רק לא נחסם כשמגיעים אליו מתוך אתר אחר. אחרי שינוי לוחצים <b>💾 שמירה ושליחה לטאבלטים</b>.</div>
+      <div className="note legend"><b>🏠 מסך הבית</b> = אריח שהתלמידים רואים בטאבלט. <b>🔓 מותר</b> = בלי אריח – האתר רק לא נחסם כשמגיעים אליו מתוך אתר אחר. הלחצן "מותר" לא מוריד אתרים שכבר במסך הבית. אחרי שינוי לוחצים <b>💾 שמירה ושליחה לטאבלטים</b>.</div>
       {sel.size > 0 && <div className="bulk selbar">
         <b>{sel.size} נבחרו:</b>
         <button className="small green" onClick={() => { apply(links.filter(x => sel.has(x.id)), 'home'); setSel(new Set()) }}>🏠 למסך הבית</button>
-        <button className="small" style={{ background: '#2b6f9c' }} onClick={() => { apply(links.filter(x => sel.has(x.id)), 'allow'); setSel(new Set()) }}>🔓 מותר בלבד (בלי אריח)</button>
+        <button className="small" style={{ background: '#2b6f9c' }} title="מוסיף את האתרים שנבחרו כמותרים (בלי אריח). אתרים שכבר במסך הבית נשארים שם" onClick={() => { allowKeepHome(links.filter(x => sel.has(x.id))); setSel(new Set()) }}>🔓 מותר</button>
         <button className="small ghost" onClick={() => { apply(links.filter(x => sel.has(x.id)), 'none'); setSel(new Set()) }}>✕ הסרה מהפרופיל</button>
         <button className="small ghost" title="נראה רק בניהול, לא בטאבלט" onClick={() => markClaude(links.filter(x => sel.has(x.id)), true)}>🤖 סימון כמשחקי קלוד</button>
         <button className="small ghost" onClick={() => markClaude(links.filter(x => sel.has(x.id)), false)}>הסרת סימון קלוד</button>
@@ -285,7 +292,7 @@ function SitesTab({ draft, set, library, load, toast }) {
           onChange={e => { const n = new Set(sel); shown.forEach(x => e.target.checked ? n.add(x.id) : n.delete(x.id)); setSel(n) }} /> בחירת כל העמוד</label>
         <span className="muted">{list.length} אתרים מוצגים · פעולה על כל המסוננים:</span>
         <button className="small ghost" onClick={() => confirm(`להעביר את כל ${list.length} האתרים המוצגים למסך הבית?`) && apply(list, 'home')}>🏠 כולם למסך הבית</button>
-        <button className="small ghost" onClick={() => confirm(`לסמן את כל ${list.length} האתרים המוצגים כ"מותר בלבד"? הם לא יופיעו כאריחים במסך הבית.`) && apply(list, 'allow')}>🔓 כולם מותר בלבד</button>
+        <button className="small ghost" onClick={() => confirm(`לסמן את כל ${list.length} האתרים המוצגים כמותרים? אתרים שכבר במסך הבית יישארו שם.`) && allowKeepHome(list)}>🔓 כולם מותר</button>
         <button className="small ghost" onClick={() => confirm(`להסיר את כל ${list.length} האתרים המוצגים מהפרופיל?`) && apply(list, 'none')}>✕ הסרת כולם</button>
         <div className="spacer" />
         <button className="small ghost" disabled={li.fetching} onClick={() => li.fetchIcons(draft.links.map(l => l.url), true)} title="מושך מכל אתר את התמונה שהוא מציג בדפדפן. לחיצה על תמונה של אתר מאפשרת להחליף אותה">{li.fetching ? '⏳ מושך תמונות…' : '🖼️ תמונות מהאתרים'}</button>
@@ -341,7 +348,7 @@ function HomeOrder({ draft, set }) {
       <div className="row"><b>↕️ סדר האריחים במסך הבית ({items.length})</b><div className="spacer" />
         <button className="ghost small" onClick={() => setOpen(!open)}>{open ? 'סגירה' : 'סידור'}</button></div>
       {open && <>
-        <p className="muted" style={{ margin: '6px 0' }}>גוררים אריח למקום אחר (או ▲▼ בטלפון), ואחר כך שומרים. האפליקציות מוצגות כקבוצה – לפני הקישורים או אחריהם.{(draft.folders || []).length > 0 && ' קישור שמסומן למסך הבית מופיע גם כאן וגם בתוך התיקייה. קישור "מותר בלבד" מופיע רק בתיקייה. את התיקיות מסדרים בלשונית "📁 תיקיות".'}</p>
+        <p className="muted" style={{ margin: '6px 0' }}>גוררים אריח למקום אחר (או ▲▼ בטלפון), ואחר כך שומרים. האפליקציות מוצגות כקבוצה – לפני הקישורים או אחריהם.{(draft.folders || []).length > 0 && ' קישור שמסומן למסך הבית מופיע גם כאן וגם בתוך התיקייה. קישור "מותר" מופיע רק בתיקייה. את התיקיות מסדרים בלשונית "📁 תיקיות".'}</p>
         <div className="row" style={{ gap: 6, marginBottom: 6 }}>
           <button className="ghost small" onClick={() => apply([...items].sort((a, b) => a.t.localeCompare(b.t, 'he')))}>א-ב</button>
           <button className="ghost small" onClick={() => apply([...items.filter(x => x.kind === 'app'), ...items.filter(x => x.kind === 'link')])}>אפליקציות קודם</button>
