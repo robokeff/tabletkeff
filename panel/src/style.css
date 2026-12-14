@@ -1157,3 +1157,4 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .dstar { font-size: 18px; color: #c9a24a; }
 .dstar.on { filter: drop-shadow(0 0 3px #f7c66f); }
 @media (max-width: 700px) { .daily .dgrid, .daily .dprev { grid-template-columns: 1fr; } }
+.modal p.warn { color: #a4262c; background: #fde7e9; padding: 6px 10px; border-radius: 8px; }

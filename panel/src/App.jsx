@@ -463,7 +463,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
       {modal?.type === 'clear' && <Prompt title="ניקוי נתוני אפליקציה" label="שם החבילה (package), למשל com.example.app"
         onCancel={() => setModal(null)} onOk={t => { cmd('clear_app', { package: t.trim() }, 'ניקוי'); setModal(null) }} />}
       {modal?.type === 'wipe' && <Prompt title={`איפוס ${ids.length} מכשירים למצב יצרן`} label='זה מוחק הכול במכשיר. כדי לאשר, הקלידו "איפוס"'
-        onCancel={() => setModal(null)} onOk={t => { if (t.trim() === 'איפוס') cmd('wipe', {}, 'איפוס'); else toast('לא אושר'); setModal(null) }} />}
+        onCancel={() => setModal(null)} onOk={t => { if (t.replace(/[\u0591-\u05C7\s"'״׳.]/g, '') === 'איפוס') cmd('wipe', {}, 'איפוס'); else toast(`האיפוס לא נשלח: צריך להקליד את המילה איפוס (הוקלד: "${t.trim()}")`); setModal(null) }} />}
       {modal?.type === 'delete' && <Prompt title="מחיקה מהרשימה" label='המכשירים יימחקו מהפאנל ויירשמו מחדש כממתינים בחיבור הבא. כדי לאשר, הקלידו "מחק"'
         onCancel={() => setModal(null)} onOk={async t => {
           if (t.trim() === 'מחק') { await sb.from('devices').delete().in('id', ids); setSel(new Set()); toast('נמחקו'); load() }

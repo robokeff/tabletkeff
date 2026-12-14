@@ -29,6 +29,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
   const gAcc = !!d.info?.google_account || Object.values(d.info?.play_status || {}).some(v => ['installed', 'installing', 'updated', 'updating', 'up to date'].includes(v))
   const [tab, setTab] = useState('overview')
   const [remote, setRemote] = useState(false)
+  const [wipeAsk, setWipeAsk] = useState(false)
   const [cmds, setCmds] = useState([])
   const [usage, setUsage] = useState([])
   const [name, setName] = useState(d.name || '')
@@ -62,6 +63,12 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
 
   return (
     <div className="dpage">
+      {wipeAsk && <WipeModal d={d} on={online(d)} close={() => setWipeAsk(false)} send={async () => {
+        const { error } = await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'wipe', p_payload: {} })
+        if (error) { toast(`האיפוס לא נשלח: ${error.message}`); try { window.tkReport?.('wipe_send_failed', error.message) } catch { } return false }
+        toast(online(d) ? 'פקודת האיפוס נשלחה. הטאבלט יאשר "מאפס" ויתחיל להתאפס תוך כמה שניות' : 'פקודת האיפוס נשמרה וממתינה: הטאבלט לא מחובר כרגע, והיא תבוצע כשיתחבר')
+        load(); return true
+      }} />}
       {remote && <div className="modal-bg rmt-bg"><RemoteScreen d={d} close={() => setRemote(false)} toast={toast} /></div>}
       <div className="row" style={{ marginBottom: 12 }}>
         <button className="ghost small" onClick={close}>→ חזרה לכל המכשירים</button>
@@ -179,7 +186,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
                 ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
                 ['clear', '🧹', 'ניקוי נתוני אפליקציה', () => { const t = prompt('שם החבילה (package)'); t && cmd('clear_app', { package: t.trim() }, 'ניקוי') }],
                 ['reboot', '🔁', 'אתחול', () => confirm('לאתחל את המכשיר?') && cmd('reboot', {}, 'אתחול')],
-                ['wipe', '🧨', 'פרמוט: איפוס להגדרות יצרן', () => prompt('זה מוחק הכול במכשיר ומוציא אותו מהניהול. כדי לאשר הקלידו: איפוס') === 'איפוס' && cmd('wipe', {}, 'איפוס')],
+                ['wipe', '🧨', 'פרמוט: איפוס להגדרות יצרן', () => setWipeAsk(true)],
                 ['delete', '🗑️', 'מחיקת המכשיר מהמערכת', async () => {
                   if (prompt('המכשיר יימחק מהפאנל. אם הוא עדיין מחובר, הוא יירשם מחדש כממתין לשיוך. כדי לאשר הקלידו: מחק') !== 'מחק') return
                   await sb.from('devices').delete().eq('id', d.id); await sb.from('audit_log').insert({ action: 'device_deleted', details: { name: d.name } }); toast('המכשיר נמחק'); load(); close()
@@ -323,4 +330,31 @@ function DeviceState({ d, patch }) {
       {[30, 60, 120].map(m => <button key={m} className="ghost small" onClick={() => set('open', new Date(Date.now() + m * 60e3).toISOString(), 'force_open')}>🔓 {m < 60 ? m + ' דק׳' : m / 60 + ' שע׳'}</button>)}
     </div>
   </div>
+}
+
+// factory reset: an in-page window (not the browser's prompt(), which some browsers block or close silently),
+// with a clear message when the confirmation word is wrong and the tablet's connection state up front
+export const wipeWord = t => (t || '').replace(/[\u0591-\u05C7\s"'״׳.]/g, '')
+function WipeModal({ d, on, close, send }) {
+  const [v, setV] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function ok() {
+    if (wipeWord(v) !== 'איפוס') { setErr(`כדי לאשר צריך להקליד את המילה איפוס (הוקלד: "${v.trim()}")`); return }
+    setBusy(true); const done = await send(); setBusy(false); if (done) close()
+  }
+  return (
+    <div className="modal-bg" onClick={close}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
+        <h2>🧨 איפוס להגדרות יצרן: {d.name}</h2>
+        <p>זה מוחק הכול בטאבלט ומוציא אותו מהניהול. אי אפשר לבטל אחרי שהטאבלט קיבל את הפקודה.</p>
+        <p className={on ? '' : 'warn'}>{on ? '🟢 הטאבלט מחובר עכשיו, הפקודה תגיע אליו תוך כמה שניות.' : '⚪ הטאבלט לא מחובר כרגע. הפקודה תחכה ותבוצע ברגע שיתחבר.'}</p>
+        <div className="field"><label>כדי לאשר, הקלידו: איפוס</label>
+          <input value={v} autoFocus onChange={e => { setV(e.target.value); setErr('') }} onKeyDown={e => e.key === 'Enter' && ok()} /></div>
+        {err && <p className="warn">{err}</p>}
+        <div className="row"><button className="danger" disabled={!v.trim() || busy} onClick={ok}>{busy ? 'שולח…' : 'איפוס הטאבלט'}</button>
+          <button className="ghost" onClick={close}>ביטול</button></div>
+      </div>
+    </div>
+  )
 }
