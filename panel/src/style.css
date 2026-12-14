@@ -1091,7 +1091,7 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 @media (max-width: 600px) { .flist { grid-template-columns: 1fr; } .fadd { max-width: 100%; } }
 
 /* Folder contents: full names, picture, small actions */
-.fitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 6px; max-height: 520px; overflow: auto; }
+.fitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 6px; max-height: 520px; overflow: auto; }
 .fitem { display: flex; align-items: center; gap: 8px; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 8px; cursor: grab; min-width: 0; }
 .fitem.drag { opacity: .4; }
 .fitem.missing .ftxt b { color: #c0392b; text-decoration: line-through; }
