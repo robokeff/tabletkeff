@@ -232,11 +232,28 @@ const SHOTS = [
   ['shot-devices.jpg', 'כל הטאבלטים במבט אחד', 'מצב, סוללה וחיבור אחרון של כל טאבלט'],
 ]
 
+export function useMobileMenu(breakpoint) {
+  const [menu, setMenu] = useState(false)
+  useEffect(() => {
+    if (!menu) return
+    const screen = window.matchMedia(breakpoint)
+    const close = () => setMenu(false)
+    const escape = e => { if (e.key === 'Escape') close() }
+    screen.addEventListener('change', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      screen.removeEventListener('change', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [menu, breakpoint])
+  return [menu, setMenu]
+}
+
 export default function Landing({ loginForm }) {
   const [showLogin, setShowLogin] = useState(false)
   const [page, setPage] = useState(null)
   const [cat, setCat] = useState('kiosk')
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useMobileMenu('(max-width: 1440px)')
   const [zoom, setZoom] = useState(null)
   const [allFaq, setAllFaq] = useState(false)
   const [open, setOpen] = useState(0)
@@ -290,14 +307,15 @@ export default function Landing({ loginForm }) {
     <div className="landing">
       <div className="l-prog" style={{ transform: `scaleX(${prog})` }} />
       <header className="l-top">
-        <a href="#top"><img src="/tabletkeff/logo.png" alt="Tabletkeff" /></a>
-        <nav className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
+        <a href="#top" onClick={() => setMenu(false)}><img src="/tabletkeff/logo.png" alt="Tabletkeff" /></a>
+        <nav id="public-nav" aria-label="ניווט באתר" className={menu ? 'open' : ''} onClick={() => setMenu(false)}>
           {nav.map(([h, t]) => <a key={h} href={h} className={active === h.slice(1) ? 'on' : ''}>{t}</a>)}
           <a href="#/teacher" className="l-teacher">👩‍🏫 כניסת מורים</a>
           <button onClick={() => setShowLogin(true)}>כניסת מנהל</button>
         </nav>
-        <button className="l-burger" aria-label="תפריט" onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}</button>
+        <button className="l-burger" aria-controls="public-nav" aria-expanded={menu} aria-label={menu ? "סגירת התפריט" : "תפריט"} onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}</button>
       </header>
+      {menu && <div className="l-shade" onClick={() => setMenu(false)} />}
 
       <section id="top" className="hero hero2">
         <div className="hero-text">
@@ -526,3 +544,4 @@ export default function Landing({ loginForm }) {
     </div>
   )
 }
+
