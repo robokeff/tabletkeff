@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>חיפוש משחקים</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="icon-192.png" />
+<style>
+  :root { --navy: #1e2b3e; --blue: #5ab9e9; --line: #e3e9f0; --muted: #6b7a8f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; overflow-x: hidden; }
+  body { font-family: 'Heebo', 'Rubik', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; background: linear-gradient(160deg, #eaf6fd, #fdf0f5 55%, #f1f8e8); color: var(--navy); min-height: 100vh; }
+  header { padding: 14px 4vw 10px; background: #ffffffee; border-bottom: 4px solid var(--blue); position: sticky; top: 0; z-index: 2; }
+  .box { display: flex; align-items: center; gap: 10px; background: #fff; border: 3px solid var(--blue); border-radius: 40px; padding: 4px 8px 4px 18px; box-shadow: 0 4px 14px rgba(30,43,62,.10); }
+  .box .lens { font-size: 28px; flex: none; padding-right: 6px; }
+  .box input { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; font-size: 24px; padding: 10px 4px; background: transparent; color: var(--navy); }
+  .box input::placeholder { color: #9fb0c3; }
+  .box .clr { flex: none; border: 0; background: #eef3f8; color: var(--navy); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; }
+  .box .clr[hidden] { display: none; }
+  .chips { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 2px solid var(--line); background: #fff; color: var(--navy); font: inherit; font-size: 16px; padding: 7px 14px; border-radius: 30px; cursor: pointer; white-space: nowrap; }
+  .chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .chip small { opacity: .7; margin-inline-start: 4px; }
+  main { padding: 18px 4vw 60px; }
+  .count { color: var(--muted); font-size: 16px; margin: 0 4px 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; }
+  .t { background: #fff; border: 0; border-radius: 20px; padding: 14px 8px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; box-shadow: 0 6px 18px rgba(30,43,62,.09); cursor: pointer; font-family: inherit; color: inherit; text-decoration: none; transition: transform .12s; min-height: 168px; }
+  .t:active { transform: scale(.96); }
+  .t .pic { width: 80px; height: 80px; border-radius: 18px; background: #f3f6fa; display: grid; place-items: center; overflow: hidden; flex: none; }
+  .t .pic img { width: 100%; height: 100%; object-fit: contain; }
+  .t .pic.wide img { object-fit: cover; }
+  .t .pic .ltr { font-size: 36px; font-weight: 800; color: #fff; }
+  .t b { font-size: 17px; text-align: center; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .t mark { background: #fff1a8; color: inherit; border-radius: 4px; }
+  .t .where { font-size: 13px; color: var(--muted); text-align: center; line-height: 1.2; }
+  .more { display: block; margin: 24px auto 0; font: inherit; font-size: 18px; padding: 12px 28px; border-radius: 30px; border: 0; background: var(--navy); color: #fff; cursor: pointer; }
+  .msg { text-align: center; padding: 50px 20px; font-size: 21px; line-height: 1.5; }
+  .msg small { color: var(--muted); font-size: 16px; }
+  .msg button { margin-top: 18px; font-size: 18px; padding: 12px 26px; border-radius: 30px; border: 0; background: var(--navy); color: #fff; font-family: inherit; cursor: pointer; }
+  .note { background: #fff8dc; border-radius: 14px; padding: 8px 14px; font-size: 14px; margin: 0 4px 14px; color: #6b5a1e; }
+  .toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 14px 22px; border-radius: 30px; font-size: 18px; z-index: 5; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .toast[hidden] { display: none; }
+  .spin { width: 44px; height: 44px; border: 5px solid #d6e4ef; border-top-color: var(--blue); border-radius: 50%; margin: 70px auto; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg) } }
+  @media (max-width: 520px) { .grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; } .t .pic { width: 64px; height: 64px; } .t b { font-size: 15px; } .box input { font-size: 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="box"><span class="lens">🔍</span>
+    <input id="q" type="search" placeholder="איזה משחק מחפשים?" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+    <button class="clr" id="clr" hidden aria-label="ניקוי">✕</button></div>
+  <div class="chips" id="chips"></div>
+</header>
+<main id="main"><div class="spin"></div></main>
+<div class="toast" id="toast" hidden></div>
+<script src="errlog-page.js"></script>
+<script>
+const RPC = 'https://ewsmzimfccmnxpfjyoor.supabase.co/rest/v1/rpc/search_view'
+const KEY = 'sb_publishable_KrFYK1NL3ZSzmRNrY9waNw_8xBSC67G'
+const P = new URLSearchParams(location.search)
+const $ = id => document.getElementById(id)
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const COLORS = ['#5ab9e9', '#d85984', '#8eb946', '#f2b945', '#7b6cd9', '#ef7d4a']
+const PAGE = 60
+const UUID = /^[0-9a-f-]{36}$/i
+const prof = UUID.test(P.get('p') || '') ? P.get('p') : '', grp = UUID.test(P.get('g') || '') ? P.get('g') : ''
+const CACHE = 'tk_search_' + prof + '_' + grp
+// weekly competition: the school's code came with this page's address; pass it on to the games
+const ikt = /^[\w-]{12,40}$/.test(P.get('ikt') || '') ? P.get('ikt') : ''
+
+let all = [], filter = 'all', limit = PAGE, fromCache = false
+
+// Hebrew-friendly matching: no niqqud/cantillation, final letters = regular letters, no quotes or dashes, any case
+const FIN = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }
+function norm(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[֑-ׇ]/g, '')
+    .replace(/[ךםןףץ]/g, c => FIN[c])
+    .replace(/[׳״'"`´‘’“”\-–—_.,:;!?()\[\]{}\/\\|+*&^%$#@~<>]/g, ' ')
+    .replace(/\s+/g, ' ').trim()
+}
+
+function message(html, retry) {
+  $('main').innerHTML = `<div class="msg">${html}${retry ? '<br><button id="again">🔄 לנסות שוב</button>' : ''}</div>`
+  if (retry) $('again').onclick = load
+}
+
+function toast(t) {
+  const el = $('toast'); el.textContent = t; el.hidden = false
+  clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.hidden = true }, 3200)
+}
+
+function prepare(data) {
+  const items = (data.items || []).filter(l => /^https?:\/\//i.test(l.url || '')).map(l => {
+    let url = l.url
+    if (ikt && /^https:\/\/robokeff-immersive\.robokeff\.workers\.dev\//.test(url) && !/[?&]ikt=/.test(url)) url += (url.includes('?') ? '&' : '?') + 'ikt=' + ikt
+    return { kind: l.folder ? 'folder' : l.home ? 'home' : 'allowed', title: l.title || l.url, url, icon: l.icon, folder: l.folder || '', home: !!l.home,
+      nt: norm(l.title), nw: norm((l.folder || '') + ' ' + (l.words || '')) }
+  })
+  const apps = (data.apps || []).map(a => ({ kind: 'app', title: a.title, icon: a.icon, folder: a.folder || '', nt: norm(a.title), nw: norm(a.folder || '') }))
+  // the same game can be listed twice (profile + school): keep it once
+  const seen = new Set()
+  return [...items.filter(i => i.kind !== 'allowed'), ...apps, ...items.filter(i => i.kind === 'allowed')]
+    .filter(i => { const k = i.url ? i.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '') : 'app:' + i.title; if (seen.has(k)) return false; seen.add(k); return true })
+}
+
+async function load() {
+  $('main').innerHTML = '<div class="spin"></div>'
+  if (!prof) return message('😕 הקישור לחיפוש לא שלם.<br><small>חזרו למסך הבית.</small>')
+  let data = null
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 15000)
+    const r = await fetch(RPC, { method: 'POST', signal: ctl.signal, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_profile: prof, p_group: grp || null }) })
+    clearTimeout(tm)
+    if (!r.ok) throw new Error('server ' + r.status)
+    data = await r.json()
+    fromCache = false
+    if (data) try { localStorage.setItem(CACHE, JSON.stringify(data)) } catch {}
+  } catch (e) {
+    // no connection: use the last list this tablet loaded, so search still works
+    try { data = JSON.parse(localStorage.getItem(CACHE) || 'null') } catch {}
+    if (!data) return message(navigator.onLine === false ? '📶 אין חיבור לאינטרנט, ולכן אי אפשר לחפש כרגע.' : '⚠️ לא הצלחנו לטעון את רשימת המשחקים.', true)
+    fromCache = true
+  }
+  if (!data) return message('😕 אין כרגע רשימת משחקים לטאבלט הזה.<br><small>חזרו למסך הבית.</small>')
+  all = prepare(data)
+  if (!all.length) return message('📭 עוד אין משחקים מאושרים בטאבלט הזה.')
+  chips(); render()
+}
+
+function score(i, words) {
+  let s = 0
+  for (const w of words) {
+    if (i.nt.startsWith(w)) s += 30
+    else if (i.nt.split(' ').some(x => x.startsWith(w))) s += 20
+    else if (i.nt.includes(w)) s += 12
+    else if (i.nw.includes(w)) s += 3
+    else return 0
+  }
+  return s + (i.kind === 'home' ? 2 : i.kind === 'folder' ? 1 : 0)
+}
+
+function matches() {
+  const q = norm($('q').value)
+  const words = q ? q.split(' ').filter(Boolean) : []
+  let list = all.filter(i => filter === 'all' || i.kind === filter)
+  if (words.length) list = list.map(i => [i, score(i, words)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0])
+  return { list, words }
+}
+
+function chips() {
+  const { words } = matches()
+  const n = k => (words.length ? all.filter(i => score(i, words) > 0) : all).filter(i => k === 'all' || i.kind === k).length
+  const opts = [['all', 'הכול'], ['home', '🏠 מסך הבית'], ['folder', '📁 בתיקיות'], ['allowed', '✅ מאושרים לצפייה'], ['app', '📱 אפליקציות']]
+    .filter(([k]) => k === 'all' || all.some(i => i.kind === k))
+  $('chips').innerHTML = opts.map(([k, t]) => `<button class="chip ${filter === k ? 'on' : ''}" data-k="${k}">${t}<small>${n(k)}</small></button>`).join('')
+  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => { filter = b.dataset.k; limit = PAGE; keep(); chips(); render(); scrollTo({ top: 0 }) })
+}
+
+function mark(text, words) {
+  // highlight the typed words in the title (on the original letters, so niqqud and final letters still match)
+  const t = String(text || '')
+  if (!words.length) return esc(t)
+  const keep = [], map = []
+  for (let k = 0; k < t.length; k++) { const n = norm(t[k]); if (n) { keep.push(n); map.push(k) } else if (/\s/.test(t[k])) { keep.push(' '); map.push(k) } }
+  const flat = keep.join('')
+  const on = new Array(t.length).fill(false)
+  for (const w of words) { let at = flat.indexOf(w); while (at >= 0) { for (let j = at; j < at + w.length && j < map.length; j++) on[map[j]] = true; at = flat.indexOf(w, at + w.length) } }
+  // niqqud right after a marked letter belongs to it
+  for (let k = 1; k < t.length; k++) if (!on[k] && on[k - 1] && /[֑-ׇ]/.test(t[k])) on[k] = true
+  let out = '', open = false
+  for (let k = 0; k < t.length; k++) { if (on[k] && !open) { out += '<mark>'; open = true } if (!on[k] && open) { out += '</mark>'; open = false } out += esc(t[k]) }
+  return out + (open ? '</mark>' : '')
+}
+
+function where(i) {
+  if (i.kind === 'app') return '📱 אפליקציה' + (i.folder ? ` · 📁 ${esc(i.folder)}` : '')
+  if (i.kind === 'folder') return `📁 ${esc(i.folder)}${i.home ? ' · 🏠' : ''}`
+  if (i.kind === 'home') return '🏠 במסך הבית'
+  return '✅ מאושר לצפייה'
+}
+
+function render() {
+  const { list, words } = matches()
+  $('clr').hidden = !$('q').value
+  if (!list.length) {
+    const other = filter !== 'all' && words.length && all.some(i => score(i, words) > 0)
+    $('main').innerHTML = `<div class="msg">🔎 לא מצאנו ${words.length ? `"${esc($('q').value.trim())}"` : 'משחקים כאן'}.<br><small>${other ? 'יש תוצאות בקטגוריה אחרת.' : 'נסו מילה אחרת או חלק מהשם, למשל "חשבון" או "אנגלית".'}</small><br>
+      <button id="reset">${other ? 'להציג בכל הקטגוריות' : 'ניקוי החיפוש'}</button></div>`
+    $('reset').onclick = () => { if (other) filter = 'all'; else $('q').value = ''; limit = PAGE; keep(); chips(); render(); $('q').focus() }
+    return
+  }
+  const shown = list.slice(0, limit)
+  $('main').innerHTML = (fromCache ? '<div class="note">📶 אין חיבור כרגע. זו הרשימה האחרונה שנשמרה בטאבלט, ומשחקים מהאינטרנט ייפתחו רק כשהחיבור יחזור.</div>' : '') +
+    `<div class="count">${words.length ? `נמצאו ${list.length} תוצאות` : `${list.length} משחקים ואתרים`}</div>` +
+    '<div class="grid">' + shown.map((i, n) => {
+      const pic = /^https:\/\//.test(i.icon || '')
+      const inner = `<span class="pic" data-n="${n}">${pic ? `<img src="${esc(i.icon)}" alt="" loading="lazy" />` : ''}<span class="ltr" ${pic ? 'hidden' : ''}>${esc((i.title || '?').trim().charAt(0))}</span></span>
+        <b>${mark(i.title, words)}</b><span class="where">${where(i)}</span>`
+      return i.kind === 'app' ? `<button class="t" data-app="${n}">${inner}</button>` : `<a class="t" href="${esc(i.url)}">${inner}</a>`
+    }).join('') + '</div>' +
+    (list.length > limit ? `<button class="more" id="more">להציג עוד (${list.length - limit})</button>` : '')
+  if ($('more')) $('more').onclick = () => { limit += PAGE; render() }
+  document.querySelectorAll('[data-app]').forEach(b => b.onclick = () => {
+    const a = shown[+b.dataset.app]
+    toast(`📱 "${a.title}" היא אפליקציה. פותחים אותה מהמסך הבית של הטאבלט.`)
+  })
+  document.querySelectorAll('.pic').forEach(el => {
+    const img = el.querySelector('img'), ltr = el.querySelector('.ltr')
+    const noPic = () => { if (img) img.remove(); ltr.hidden = false; el.style.background = COLORS[+el.dataset.n % COLORS.length] }
+    if (!img) return noPic()
+    img.onerror = noPic
+    img.onload = () => { if (img.naturalWidth < 24) noPic(); else if (img.naturalWidth > img.naturalHeight * 1.3) el.classList.add('wide') }
+  })
+}
+
+// coming back from a game: keep what was typed and the chosen category
+try { const st = JSON.parse(sessionStorage.getItem(CACHE + '_st') || 'null'); if (st) { $('q').value = st.q || ''; filter = st.f || 'all' } } catch {}
+const keep = () => { try { sessionStorage.setItem(CACHE + '_st', JSON.stringify({ q: $('q').value, f: filter })) } catch {} }
+let typing
+$('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { limit = PAGE; keep(); chips(); render() }, 150) })
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('q').blur() } })
+$('clr').onclick = () => { $('q').value = ''; limit = PAGE; keep(); chips(); render(); $('q').focus() }
+load()
+</script>
+</body>
+</html>

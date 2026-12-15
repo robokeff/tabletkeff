@@ -115,6 +115,11 @@ export function FoldersTab({ draft, set, library, toast, Seg }) {
         <span className="muted">איפה התיקיות במסך הבית:</span>
         <Seg value={draft.settings.folders_pos === 'end' ? 'end' : 'start'} onChange={v => set(['settings', 'folders_pos'], v)} options={[['start', 'לפני הקישורים'], ['end', 'אחרי הקישורים']]} />
       </div>
+      <div className="row" style={{ marginBottom: 12, gap: 10, flexWrap: 'wrap' }}>
+        <span className="muted">🔍 חיפוש משחקים במסך הבית:</span>
+        <Seg value={draft.settings.home_search ? 'on' : 'off'} onChange={v => set(['settings', 'home_search'], v === 'on')} options={[['off', 'לפי הקבוצה'], ['on', 'בכל הקבוצות של הפרופיל']]} />
+        <small className="muted">אריח חיפוש ראשון במסך הבית, שמוצא משחקים במסך הבית, בתוך התיקיות ובכל מה שמאושר לצפייה. אפשר להדליק גם לקבוצה אחת בלבד במסך הקבוצות.</small>
+      </div>
       {folders.length === 0 && <p className="muted">עוד אין תיקיות בפרופיל הזה. לוחצים "+ תיקייה חדשה", נותנים שם, סמל וצבע, ומוסיפים לתוכה קישורים ואפליקציות.</p>}
       <div className="flist">
         {folders.map((f, i) => {

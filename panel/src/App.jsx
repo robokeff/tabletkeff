@@ -640,7 +640,8 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
     const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
     if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
     toast('profile_id' in p ? `הפרופיל של "${g.name}" עודכן${ids.length ? ` ונשלח ל-${ids.length} מכשירים` : ''}`
-      : 'compete_on' in p ? `${p.compete_on ? '🏆 מצב התחרות הופעל' : '⏸️ מצב התחרות כובה'} ב"${g.name}"${ids.length ? ` · ${ids.length} טאבלטים יתעדכנו עכשיו` : ''}` : 'נשמר ✓')
+      : 'compete_on' in p ? `${p.compete_on ? '🏆 מצב התחרות הופעל' : '⏸️ מצב התחרות כובה'} ב"${g.name}"${ids.length ? ` · ${ids.length} טאבלטים יתעדכנו עכשיו` : ''}`
+      : 'search_on' in p ? `${p.search_on ? '🔍 החיפוש נוסף למסך הבית' : 'החיפוש הוסר מהמסך הבית'} ב"${g.name}"${ids.length ? ` · ${ids.length} טאבלטים יתעדכנו עכשיו` : ''}` : 'נשמר ✓')
     load()
   }
   return (
@@ -679,6 +680,7 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
               {g.brand_id && <span className="pill" title="מיתוג משלה">🎨 {brands.find(b => b.id === g.brand_id)?.name || 'מיתוג'}</span>}
               {g.teacher_token && <span className="pill">👩‍🏫 מורה</span>}
               {g.compete_on && <span className="pill" title="מצב תחרות דלוק">🏆 תחרות</span>}
+              {(g.search_on || prof?.settings?.home_search) && <span className="pill" title="חיפוש משחקים במסך הבית">🔍 חיפוש</span>}
             </span>
             <span className="gcard-chev">{isOpen ? '▲' : '▼'}</span>
           </button>
@@ -697,6 +699,12 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
             <div className="gfield"><label>🏆 מצב תחרות שבועית</label><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <button className={g.compete_on ? 'green small' : 'ghost small'} onClick={() => patch(g, { compete_on: !g.compete_on })}>{g.compete_on ? '✓ דלוק' : 'כבוי'}</button>
               <small className="muted">{g.compete_on ? 'האייקון "🏆 תחרות השבוע" במסך הבית, והילדים צוברים נקודות' : 'בלי אייקון ובלי צבירת נקודות'}</small></div></div>
+            <div className="gfield"><label>🔍 חיפוש משחקים במסך הבית</label><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {prof?.settings?.home_search
+                ? <><button className="green small" disabled>✓ דלוק לכל הפרופיל</button><small className="muted">דלוק בפרופיל "{prof.name}", ולכן בכל הקבוצות שלו. מכבים בפרופיל ← 📁 תיקיות.</small></>
+                : <><button className={g.search_on ? 'green small' : 'ghost small'} onClick={() => patch(g, { search_on: !g.search_on })}>{g.search_on ? '✓ דלוק' : 'כבוי'}</button>
+                  <small className="muted">{g.search_on ? 'אריח "🔍 חיפוש משחקים" ראשון במסך הבית: מחפש במסך הבית, בתיקיות ובכל מה שמאושר לצפייה' : 'בלי אריח חיפוש במסך הבית'}</small></>}
+            </div></div>
             <div className="gfield"><label>נעילה, שעות, שיעור וקישור למורים</label>
               <button className={g.exit_code || g.schedule?.enabled || locked ? 'yellow small' : 'ghost small'} onClick={() => setLockFor(g)}>
                 {lesson ? '🎯 שיעור פעיל' : <>⏰ {locked ? 'נעול' : g.schedule?.enabled ? 'שעות פעילות' : 'הגדרה'}</>}{g.exit_code ? ' · 🔑 קוד' : ''}</button></div>
