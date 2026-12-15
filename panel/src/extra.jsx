@@ -127,6 +127,22 @@ export function LibraryPicker({ items, onPick }) {
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, '') } catch { return '' } }
 const fav = u => { const h = host(u); return h ? `https://www.google.com/s2/favicons?sz=64&domain=${h}` : '' }
 
+// The link to share outside the tablets: a site's own address (our game pages keep ?device=tablet – it only opens the
+// one game full-screen, sized for a touch screen, and works the same in any browser); an app → its Google Play page.
+export function shareLink(x) {
+  if (x.kind === 'link') return /^https?:\/\//i.test(x.url || '') ? x.url.trim() : ''
+  if (x.source !== 'apk' && /^[\w.]+$/.test(x.package || '')) return `https://play.google.com/store/apps/details?id=${x.package}`
+  return /^https?:\/\//i.test(x.apk_url || '') ? x.apk_url : ''
+}
+// copy text: clipboard API, then the old way, else false (the caller shows the text to copy by hand)
+export async function copyText(t) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return true } } catch {}
+  try {
+    const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); const ok = document.execCommand('copy'); ta.remove(); return ok
+  } catch { return false }
+}
+
 function LibEdit({ x, onClose, profiles, load, toast }) {
   const [f, setF] = useState({ ...x })
   const [up, setUp] = useState('')
@@ -226,8 +242,15 @@ export function Library({ library, profiles = [], load, toast, focus }) {
   const [view, setView] = useState('cards')
   const [sel, setSel] = useState(new Set())
   const [edit, setEdit] = useState(null)
+  const [manual, setManual] = useState(null)   // {title, url}: the browser blocked copying – show the link to copy by hand
   const [page, setPage] = useState(0)
   const PER = 60
+  async function copyLink(x) {
+    const u = shareLink(x)
+    if (!u) return toast(x.kind === 'app' ? `ל"${x.title}" אין קישור חיצוני (אפליקציה מקובץ APK בלי כתובת הורדה)` : `ל"${x.title}" אין כתובת תקינה להעתקה. אפשר לתקן אותה ב"עריכה".`)
+    if (await copyText(u)) toast(`הקישור הועתק ✓ ${x.title}`)
+    else setManual({ title: x.title, url: u })
+  }
   const usedIn = x => profiles.filter(p => x.kind === 'link' ? p.links.some(l => linkKey(l.url) === linkKey(x.url)) : p.apps.some(a => a.package === x.package))
   const domains = Object.entries(library.filter(x => x.url).reduce((a, x) => { const h = host(x.url); a[h] = (a[h] || 0) + 1; return a }, {})).sort((a, b) => b[1] - a[1])
   const norm = t => (t || '').toLowerCase().replace(/[ךםןףץ]/g, c => ({ 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }[c])).replace(/["'״׳.,\-_/]/g, ' ')
@@ -411,6 +434,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
               <div className="row" style={{ gap: 6, marginTop: 'auto' }}>
                 {x.url && <a href={x.url} target="_blank" className="muted">פתיחה ↗</a>}
                 <div className="spacer" />
+                {shareLink(x) && <button className="ghost small" title={'העתקת הקישור לשימוש מחוץ לטאבלטים\n' + shareLink(x)} onClick={() => copyLink(x)}>📋 העתקת קישור</button>}
                 <button className="ghost small" onClick={() => setEdit(x)}>✏️ עריכה</button>
                 <button className="ghost small" onClick={() => remove([x])}>🗑</button>
               </div>
@@ -427,7 +451,7 @@ export function Library({ library, profiles = [], load, toast, focus }) {
               <td className="muted" dir="ltr" style={{ textAlign: 'right', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.url ? <a href={x.url} target="_blank" title={x.url}>{shortUrl(x.url, 45)}</a> : x.package}</td>
               <td>{x.kind === 'link' && <span className={`pill ${x.show_default ? 'p-open' : 'p-pending'}`}>{x.show_default ? 'מסך הבית' : 'מאושר בלבד'}</span>}</td>
               <td className="muted" title={u.map(p => p.name).join(', ')}>{u.length || '—'}</td>
-              <td><div className="row" style={{ gap: 6 }}><button className="ghost small" onClick={() => setEdit(x)}>✏️</button><button className="ghost small" onClick={() => remove([x])}>🗑</button></div></td>
+              <td><div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>{shareLink(x) && <button className="ghost small" title={'העתקת הקישור לשימוש מחוץ לטאבלטים\n' + shareLink(x)} onClick={() => copyLink(x)}>📋 העתקת קישור</button>}<button className="ghost small" title="עריכה" onClick={() => setEdit(x)}>✏️</button><button className="ghost small" onClick={() => remove([x])}>🗑</button></div></td>
             </tr>) })}</tbody></table></div>
       )}
       {list.length === 0 && <div className="card"><p className="muted">לא נמצאו תוצאות.</p></div>}
@@ -436,6 +460,16 @@ export function Library({ library, profiles = [], load, toast, focus }) {
         <span className="muted">עמוד {page + 1} מתוך {Math.ceil(list.length / PER)}</span>
         <button className="ghost small" disabled={(page + 1) * PER >= list.length} onClick={() => setPage(page + 1)}>הבא</button></div>}
       {edit && <LibEdit x={edit} onClose={() => setEdit(null)} profiles={profiles} load={load} toast={toast} />}
+      {manual && <div className="modal-bg" onClick={() => setManual(null)}><div className="card" style={{ maxWidth: 560, width: '94vw' }} onClick={e => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>📋 הקישור של "{manual.title}"</h3>
+        <p className="muted" style={{ marginTop: 0 }}>הדפדפן לא אפשר להעתיק אוטומטית. הקישור מסומן: לוחצים Ctrl+C (או לחיצה ארוכה ← העתקה בטלפון).</p>
+        <input readOnly dir="ltr" value={manual.url} autoFocus onFocus={e => e.target.select()} onClick={e => e.target.select()} style={{ width: '100%', padding: 10, fontSize: 15 }} />
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="green" onClick={async () => { if (await copyText(manual.url)) { toast('הקישור הועתק ✓'); setManual(null) } else toast('גם עכשיו ההעתקה נחסמה. סמנו את הקישור והעתיקו ידנית.') }}>לנסות להעתיק שוב</button>
+          <a className="muted" href={manual.url} target="_blank">פתיחה ↗</a>
+          <div className="spacer" />
+          <button className="ghost" onClick={() => setManual(null)}>סגירה</button></div>
+      </div></div>}
     </>
   )
 }
