@@ -624,7 +624,7 @@ function SettingsTab({ draft, set }) {
         <div className="row" style={{ gap: 6 }}>
           {(s.nav_bar !== false) && <select value={s.nav_bar_pos || 'bottom'} onChange={e => set(['settings', 'nav_bar_pos'], e.target.value)}><option value="bottom">פס תחתון קבוע</option><option value="left">כפתור צף משמאל</option><option value="center">כפתור צף במרכז</option><option value="right">כפתור צף מימין</option></select>}
           <Switch on={s.nav_bar !== false} onChange={v => set(['settings', 'nav_bar'], v)} /></div></Row>
-      <Row title="כפתור עוצמת קול צף" desc="🔊 בצד ימין של המסך (＋ / －), במסך הבית, באפליקציות ובאתרים. לא מופיע כשעוצמת הקול נעולה או מושתקת. מגרסת הסוכן הבאה (101)">
+      <Row title="כפתור עוצמת קול צף" desc="🔊 בצד ימין של המסך (＋ / －), במסך הבית, באפליקציות ובאתרים. לא מופיע כשעוצמת הקול נעולה או מושתקת. מגרסת הסוכן הבאה (102)">
         <Switch on={s.volume_button !== false} onChange={v => set(['settings', 'volume_button'], v)} /></Row>
       <Row title="אפליקציות פתוחות (החלפה וסגירה)" desc="הכפתור ▦ מציג את האפליקציות הפתוחות – אפשר לעבור ביניהן ולסגור אחת-אחת או את כולן">
         <Switch on={s.allow_recents !== false} onChange={v => set(['settings', 'allow_recents'], v)} /></Row>
