@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { sb, APK_URL, ADMIN_COMPONENT, setRemember, loginExpired } from './supabase.js'
 import { Profiles } from './profiles.jsx'
 import { AppsCenter } from './appscenter.jsx'
-import Landing from './landing.jsx'
+import Landing, { useMobileMenu } from './landing.jsx'
 import { GlobalSearch } from './search.jsx'
 import { Reports } from './reports.jsx'
 import { Videos } from './videos.jsx'
@@ -58,7 +58,7 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(null)
   const [tab, setTab] = useState('devices')
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useMobileMenu('(max-width: 900px)')
   const [focus, setFocus] = useState(null)
   useMobileTables()
   const [toast, showToast] = useToast()
@@ -138,14 +138,16 @@ export default function App() {
   return (
     <>
       <div className={`shell ${menu ? 'nav-open' : ''}`}>
-        <aside className="sidenav" onClick={() => setMenu(false)}>
-          <div className="sn-logo"><img src="/tabletkeff/logo.png" alt="Tabletkeff" /></div>
-          <nav>
+        <aside id="admin-nav" className="sidenav">
+          <div className="sn-logo"><img src="/tabletkeff/logo.png" alt="Tabletkeff" />
+            <button className="sn-close" aria-label="סגירת התפריט" onClick={() => setMenu(false)}>✕</button>
+          </div>
+          <nav aria-label="עמודי הניהול">
             {NAV.map(([sec, items]) => <div key={sec} className="sn-sec">
               <div className="sn-h">{sec}</div>
               {items.map(([k, ic, t]) => {
                 const badge = k === 'devices' ? pending : k === 'alerts' ? alertCount : k === 'errors' ? openErrors : 0
-                return <button key={k} className={`sn-i ${tab === k ? 'on' : ''}`} onClick={() => { setTab(k); window.scrollTo(0, 0) }}>
+                return <button key={k} aria-current={tab === k ? "page" : undefined} className={`sn-i ${tab === k ? 'on' : ''}`} onClick={() => { setMenu(false); setTab(k); window.scrollTo(0, 0) }}>
                   <span className="sn-ic">{ic}</span><span className="sn-t">{t}</span>
                   {badge > 0 && <span className={`sn-b ${k === 'alerts' || k === 'errors' ? 'warn' : ''}`}>{badge}</span>}</button>
               })}
@@ -153,14 +155,14 @@ export default function App() {
           </nav>
           <div className="sn-foot">
             <div className="sn-user" title={session.user.email}><span className="sn-av">{(session.user.email || '?')[0].toUpperCase()}</span><span className="sn-mail">{session.user.email}</span></div>
-            <button className="ghost small" onClick={() => sb.auth.signOut()}>יציאה ↩</button>
+            <button className="ghost small" onClick={() => { setMenu(false); sb.auth.signOut() }}>יציאה ↩</button>
           </div>
           <button className="sn-upd" onClick={e => { e.stopPropagation(); refreshPanel() }} title="טעינה מחדש של הפאנל בגרסה האחרונה">🔄 עדכון הפאנל · {typeof __BUILD__ !== 'undefined' ? new Date(+__BUILD__).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</button>
         </aside>
         <div className="sn-dim" onClick={() => setMenu(false)} />
         <div className="shell-main">
           <header className="topbar">
-            <button className="burger2" aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
+            <button className="burger2" aria-controls="admin-nav" aria-expanded={menu} aria-label="תפריט" onClick={() => setMenu(!menu)}>☰</button>
             <img className="topbar-logo" src="/tabletkeff/logo.png" alt="Tabletkeff" />
             <h1 className="topbar-title">{NAV.flatMap(x => x[1]).find(x => x[0] === tab)?.slice(1).join(' ')}</h1>
             <GlobalSearch {...data} onPick={r => { setFocus({ ...r, at: Date.now() }); setTab({ device: 'devices', group: 'groups', profile: 'profiles', library: 'library' }[r.type]); window.scrollTo(0, 0) }} />
@@ -1026,3 +1028,4 @@ function GroupWifi({ g, devices, close, load, toast }) {
 }
 
 const Switch2 = ({ on, onChange }) => <label className="switch"><input type="checkbox" checked={!!on} onChange={e => onChange(e.target.checked)} /><span /></label>
+
