@@ -64,15 +64,16 @@ begin
     select link_key(u) k, (array_agg(left(trim(fl.f->>'name'), 60) order by fl.o))[1] fname
     from fl, jsonb_array_elements_text(coalesce(fl.f->'links', '[]'::jsonb)) u group by 1
   ),
-  l as (
-    select x, o from jsonb_array_elements(links_with_icons(merge_links(p.links, g.extra_links))) with ordinality t(x, o)
+  l as materialized (
+    select x, o, link_key(x->>'url') lk, url_key(x->>'url') uk
+    from jsonb_array_elements(links_with_icons(merge_links(p.links, g.extra_links))) with ordinality t(x, o)
     where jsonb_typeof(x) = 'object' and coalesce(x->>'url', '') ~* '^https?://'
       and coalesce(x->>'url', '') not like 'https://robokeff-immersive.robokeff.workers.dev/compete%'
       and coalesce(x->>'url', '') not like 'https://robokeff.github.io/tabletkeff/search.html%'
   ),
-  lib as (
-    select distinct on (url_key) url_key, left(coalesce(description, ''), 140) d, array_to_string(coalesce(subjects, '{}'), ' ') s, array_to_string(coalesce(grades, '{}'), ' ') gr
-    from library where kind = 'link' and url_key is not null order by url_key, created_at desc
+  lib as materialized (
+    select distinct on (y.url_key) y.url_key, left(coalesce(y.description, ''), 140) d, array_to_string(coalesce(y.subjects, '{}'), ' ') s, array_to_string(coalesce(y.grades, '{}'), ' ') gr
+    from library y where y.kind = 'link' and y.url_key in (select uk from l) order by y.url_key, y.created_at desc
   )
   select coalesce(jsonb_agg(jsonb_build_object(
       'title', left(coalesce(nullif(trim(l.x->>'title'), ''), l.x->>'url'), 120),
@@ -83,8 +84,8 @@ begin
       'words', trim(coalesce(lib.s, '') || ' ' || coalesce(lib.gr, '') || ' ' || coalesce(lib.d, '')))
     order by l.o), '[]'::jsonb)
   into items
-  from l left join fmap f on f.k = link_key(l.x->>'url')
-  left join lib on lib.url_key = url_key(l.x->>'url');
+  from l left join fmap f on f.k = l.lk
+  left join lib on lib.url_key = l.uk;
 
   with fl as (select * from profile_folder_list(p)),
   amap as (

@@ -50,7 +50,7 @@
 <body>
 <header>
   <div class="box"><span class="lens">🔍</span>
-    <input id="q" type="search" placeholder="איזה משחק מחפשים?" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+    <input id="q" type="text" placeholder="איזה משחק מחפשים?" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
     <button class="clr" id="clr" hidden aria-label="ניקוי">✕</button></div>
   <div class="chips" id="chips"></div>
 </header>
@@ -71,7 +71,7 @@ const CACHE = 'tk_search_' + prof + '_' + grp
 // weekly competition: the school's code came with this page's address; pass it on to the games
 const ikt = /^[\w-]{12,40}$/.test(P.get('ikt') || '') ? P.get('ikt') : ''
 
-let all = [], filter = 'all', limit = PAGE, fromCache = false
+let all = [], filter = 'all', limit = PAGE, fromCache = false, ready = false
 
 // Hebrew-friendly matching: no niqqud/cantillation, final letters = regular letters, no quotes or dashes, any case
 const FIN = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' }
@@ -127,6 +127,7 @@ async function load() {
   }
   if (!data) return message('😕 אין כרגע רשימת משחקים לטאבלט הזה.<br><small>חזרו למסך הבית.</small>')
   all = prepare(data)
+  ready = true
   if (!all.length) return message('📭 עוד אין משחקים מאושרים בטאבלט הזה.')
   chips(); render()
 }
@@ -152,6 +153,7 @@ function matches() {
 }
 
 function chips() {
+  if (!ready) return
   const { words } = matches()
   const n = k => (words.length ? all.filter(i => score(i, words) > 0) : all).filter(i => k === 'all' || i.kind === k).length
   const opts = [['all', 'הכול'], ['home', '🏠 מסך הבית'], ['folder', '📁 בתיקיות'], ['allowed', '✅ מאושרים לצפייה'], ['app', '📱 אפליקציות']]
@@ -184,6 +186,7 @@ function where(i) {
 }
 
 function render() {
+  if (!ready) return  // still loading, or the list failed to load (its message stays on screen)
   const { list, words } = matches()
   $('clr').hidden = !$('q').value
   if (!list.length) {
