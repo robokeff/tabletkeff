@@ -80,6 +80,14 @@ class WebActivity : Activity() {
             setSupportMultipleWindows(false)
         }
         web.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                // saving passwords blocked: hide every site from the autofill service, except the profile's exceptions
+                if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
+                    view.importantForAutofill = if (Passwords.siteBlocked(url)) View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS else View.IMPORTANT_FOR_AUTOFILL_AUTO
+                }
+                Passwords.onPage(this@WebActivity, url)
+            }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val host = req.url.host?.removePrefix("www.") ?: return true
                 if (req.url.scheme !in listOf("http", "https")) return true
@@ -164,11 +172,12 @@ class WebActivity : Activity() {
             mainHandler.postDelayed(this, 15_000)
         }
     }
-    override fun onPause() { super.onPause(); mainHandler.removeCallbacks(singleWatch) }
+    override fun onPause() { super.onPause(); mainHandler.removeCallbacks(singleWatch); Passwords.leftBrowser(this) }
 
     override fun onResume() {
         super.onResume()
         mainHandler.removeCallbacks(singleWatch); mainHandler.postDelayed(singleWatch, 15_000)
+        if (::web.isInitialized) Passwords.onPage(this, web.url)
         // schedule closed → back to home (which shows the closed screen)
         if (!Prefs.adminMode && !Schedule.isOpen(Prefs.lastSync)) finish()
     }

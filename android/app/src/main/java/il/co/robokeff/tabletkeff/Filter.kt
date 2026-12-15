@@ -148,6 +148,8 @@ object Filter {
             if (level != "off") { b.putBoolean("ForceGoogleSafeSearch", true); b.putInt("ForceYouTubeRestrict", 2); b.putInt("IncognitoModeAvailability", 1) }
             val block = (if (blockSocial) SOCIAL_DOMAINS else emptyList()) + strList(s, "blocked_domains")
             if (block.isNotEmpty()) b.putStringArray("URLBlocklist", block.toTypedArray())
+            // "block saving passwords" also in Chrome (unless Chrome itself is an exception)
+            if (Passwords.blocked(s) && !Passwords.appAllowed(s, "com.android.chrome")) b.putBoolean("PasswordManagerEnabled", false)
             d.setApplicationRestrictions(a, "com.android.chrome", b)
         }
     }

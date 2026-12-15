@@ -243,6 +243,8 @@ class KioskAccessibilityService : AccessibilityService() {
         if (e?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         Prefs.init(this)
         runCatching { NavBar.onWindow(this, e.packageName?.toString(), e.className?.toString()) }
+        runCatching { Passwords.onWindow(this, e.packageName?.toString()) }
+        runCatching { VolumeButton.onWindow(this, e.packageName?.toString(), e.className?.toString()) }
         runCatching { AppTimer.onWindow(this, e.packageName?.toString()) }
         runCatching { dismissCleanupPopup() }
         runCatching { Rotation.update(this) }
