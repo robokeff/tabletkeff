@@ -639,7 +639,8 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
     if (error) return toast(`שגיאה: ${error.message}`)
     const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
     if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
-    toast('profile_id' in p ? `הפרופיל של "${g.name}" עודכן${ids.length ? ` ונשלח ל-${ids.length} מכשירים` : ''}` : 'נשמר ✓')
+    toast('profile_id' in p ? `הפרופיל של "${g.name}" עודכן${ids.length ? ` ונשלח ל-${ids.length} מכשירים` : ''}`
+      : 'compete_on' in p ? `${p.compete_on ? '🏆 מצב התחרות הופעל' : '⏸️ מצב התחרות כובה'} ב"${g.name}"${ids.length ? ` · ${ids.length} טאבלטים יתעדכנו עכשיו` : ''}` : 'נשמר ✓')
     load()
   }
   return (
@@ -677,6 +678,7 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
               {g.schedule?.enabled && <span className="pill">⏰ שעות</span>}
               {g.brand_id && <span className="pill" title="מיתוג משלה">🎨 {brands.find(b => b.id === g.brand_id)?.name || 'מיתוג'}</span>}
               {g.teacher_token && <span className="pill">👩‍🏫 מורה</span>}
+              {g.compete_on && <span className="pill" title="מצב תחרות דלוק">🏆 תחרות</span>}
             </span>
             <span className="gcard-chev">{isOpen ? '▲' : '▼'}</span>
           </button>
@@ -692,6 +694,9 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
             <div className="gfield"><label>מצב</label><div className="row" style={{ gap: 6 }}>
               <button className={g.active ? 'green small' : 'ghost small'} onClick={() => patch(g, { active: !g.active })}>{g.active ? '✓ פעילה' : 'לא פעילה'}</button>
               <label className="row" style={{ gap: 4 }}><input type="checkbox" style={{ width: 'auto' }} checked={g.is_test} onChange={e => patch(g, { is_test: e.target.checked })} /> קבוצת ניסוי</label></div></div>
+            <div className="gfield"><label>🏆 מצב תחרות שבועית</label><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <button className={g.compete_on ? 'green small' : 'ghost small'} onClick={() => patch(g, { compete_on: !g.compete_on })}>{g.compete_on ? '✓ דלוק' : 'כבוי'}</button>
+              <small className="muted">{g.compete_on ? 'האייקון "🏆 תחרות השבוע" במסך הבית, והילדים צוברים נקודות' : 'בלי אייקון ובלי צבירת נקודות'}</small></div></div>
             <div className="gfield"><label>נעילה, שעות, שיעור וקישור למורים</label>
               <button className={g.exit_code || g.schedule?.enabled || locked ? 'yellow small' : 'ghost small'} onClick={() => setLockFor(g)}>
                 {lesson ? '🎯 שיעור פעיל' : <>⏰ {locked ? 'נעול' : g.schedule?.enabled ? 'שעות פעילות' : 'הגדרה'}</>}{g.exit_code ? ' · 🔑 קוד' : ''}</button></div>

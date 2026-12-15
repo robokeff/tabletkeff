@@ -60,7 +60,7 @@ function Players({ data, busy, onEdit, onDelete }) {
 }
 
 // ---------- Panel page (admins) ----------
-export function Compete({ groups = [], toast, load: reloadAll }) {
+export function Compete({ groups = [], devices = [], toast, load: reloadAll }) {
   const real = groups
   const [gid, setGid] = useState(() => { try { return localStorage.getItem('tk_compete_group') || '' } catch { return '' } })
   const g = real.find(x => x.id === gid) || real[0]
@@ -81,7 +81,14 @@ export function Compete({ groups = [], toast, load: reloadAll }) {
     catch (e) { toast?.(`הפעולה לא הצליחה: ${competeErr(e)}`); return false }
     finally { setBusy(false) }
   }
-  const set = (args, ok) => run(ok, () => sb.rpc('admin_compete_set', { p_group: g.id, ...args })).then(r => { if (r && 'p_on' in args) reloadAll?.(); return r })
+  // the on/off switch is the group's own (same as in the groups tab); tablets get the tile added or removed right away
+  const set = (args, ok) => run(ok, () => sb.rpc('admin_compete_set', { p_group: g.id, ...args })).then(async r => {
+    if (r && 'p_on' in args) {
+      const ids = devices.filter(d => d.group_id === g.id).map(d => d.id)
+      if (ids.length) { const { error } = await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' }); if (error) toast?.(`נשמר, אבל הטאבלטים יתעדכנו רק בסנכרון הבא: ${competeErr(error)}`) }
+      reloadAll?.()
+    }
+    return r })
   const edit = e => run('✓ הפרטים נשמרו', () => sb.rpc('admin_compete_edit', { p_group: g.id, p_player: e.id, p_name: e.name, p_grade: e.grade, p_cls: e.cls }))
   const del = p => run(`🗑 ${p.name} נמחק מהתחרות`, () => sb.rpc('admin_compete_edit', { p_group: g.id, p_player: p.id, p_delete: true }))
   if (!real.length) return <div className="card"><h2>🏆 תחרות שבועית</h2><p className="muted">עוד אין קבוצות. צרו קבוצה בלשונית "קבוצות".</p></div>
@@ -100,6 +107,7 @@ export function Compete({ groups = [], toast, load: reloadAll }) {
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={data.on} disabled={busy} onChange={e => set({ p_on: e.target.checked }, e.target.checked ? '▶️ התחרות פועלת בקבוצה' : '⏸️ התחרות כבויה בקבוצה')} />
             <b>{data.on ? 'התחרות פועלת' : 'התחרות כבויה'}</b>
+            <small className="muted">{data.on ? '(האייקון במסך הבית של הקבוצה)' : '(בלי אייקון ובלי צבירת נקודות)'}</small>
           </label>
           <span className="muted">{players.length} תלמידים רשומים · {active} צברו נקודות השבוע</span>
           <span style={{ flex: 1 }} />
