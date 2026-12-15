@@ -45,6 +45,21 @@ jobs:
       - name: Rename
         run: cp android/app/build/outputs/apk/release/app-release.apk tabletkeff.apk
 
+      - name: Fingerprint
+        run: sha256sum tabletkeff.apk
+
+      # a build that is not on main (not sent to the tablets): keep the exact file in a branch of its own,
+      # so the same file can be sent to Google and later published as is
+      - name: Keep the file of a branch build
+        if: env.KEYSTORE_PATH != '' && github.ref != 'refs/heads/main'
+        run: |
+          mkdir -p /tmp/keep && cp tabletkeff.apk "/tmp/keep/tabletkeff-v${GITHUB_RUN_NUMBER}.apk"
+          sha256sum tabletkeff.apk > "/tmp/keep/tabletkeff-v${GITHUB_RUN_NUMBER}.sha256"
+          cd /tmp/keep && git init -q && git checkout -q -b "apk-v${GITHUB_RUN_NUMBER}"
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q --allow-empty -m "APK v${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
+          git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "APK v${GITHUB_RUN_NUMBER}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "apk-v${GITHUB_RUN_NUMBER}"
+
       - uses: actions/upload-artifact@v4
         with:
           name: tabletkeff-apk
