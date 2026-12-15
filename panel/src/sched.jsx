@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { sb } from './supabase.js'
 import { ChoiceIcon, favOf } from './choiceicon.jsx'
 import { waReady } from './whatsapp.jsx'
+import { CompeteTeacher } from './compete.jsx'
 
 export const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const SUN_THU = [0, 1, 2, 3, 4]
@@ -144,12 +145,12 @@ function TeachersList({ g, toast }) {
   </div>
 }
 
-const PERMS = [['power', '⏻ כיבוי והפעלה'], ['lesson', '🎯 שידור תוכן (מצב שיעור)'], ['links', '🔗 הוספת קישורים לכיתה'], ['schedule', '🕒 שינוי שעות פעילות']]
+const PERMS = [['power', '⏻ כיבוי והפעלה'], ['lesson', '🎯 שידור תוכן (מצב שיעור)'], ['links', '🔗 הוספת קישורים לכיתה'], ['schedule', '🕒 שינוי שעות פעילות'], ['compete', '🏆 ניהול תלמידי התחרות השבועית']]
 
 /** Admin: the teacher link for a group */
 export function TeacherLinkBox({ g, toast }) {
   const [t, setT] = useState(g.teacher_token || null)
-  const [perms, setPerms] = useState({ power: true, lesson: true, links: true, schedule: true, ...(g.teacher_perms || {}) })
+  const [perms, setPerms] = useState({ power: true, lesson: true, links: true, schedule: true, compete: true, ...(g.teacher_perms || {}) })
   const url = t ? `${location.origin}/tabletkeff/#/t/${t}` : ''
   async function make(renew) {
     if (renew && !confirm('הקישור הישן יפסיק לעבוד. להמשיך?')) return
@@ -200,7 +201,7 @@ export const BLACKOUT_LINES = [
   'עוד רגע ממשיכים – תודה על הסבלנות ⏳', 'שאלה לכיתה: מי יודע? 🙋',
 ]
 
-const TABS = [['control', '🎛️ שליטה', 'power'], ['screens', '👀 מסכים', 'power'], ['lesson', '🎯 שידור', 'lesson'], ['links', '🔗 קישורים לכיתה', 'links'], ['hours', '🕒 שעות', 'schedule']]
+const TABS = [['control', '🎛️ שליטה', 'power'], ['screens', '👀 מסכים', 'power'], ['lesson', '🎯 שידור', 'lesson'], ['links', '🔗 קישורים לכיתה', 'links'], ['hours', '🕒 שעות', 'schedule'], ['compete', '🏆 תחרות', 'compete']]
 
 /** Public page for teachers: #/t/<token>[/links] */
 /** Quick teacher login: school + name + 4-digit code → personal session, remembered on this phone */
@@ -384,6 +385,8 @@ export function TeacherPage({ token: rawToken, start }) {
         <ScheduleEditor value={sch} onChange={setSch} closedText="נעול כל היום" />
         <div className="row" style={{ marginTop: 12 }}><button className="green" disabled={busy} onClick={() => run(() => sb.rpc('teacher_save_schedule', { p_token: token, p_schedule: sch }), '✅ השעות נשמרו ונשלחו לטאבלטים')}>💾 שמירה ושליחה לטאבלטים</button></div>
       </div>}
+
+      {cur === 'compete' && <CompeteTeacher token={token} say={say} />}
 
       {msg && <div className="toast">{msg}</div>}
       <p className="muted" style={{ textAlign: 'center', fontSize: 12 }}>Tabletkeff של רובוכיף</p>

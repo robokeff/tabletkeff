@@ -70,6 +70,9 @@ async function load() {
   $('em').textContent = data.emoji || '📁'
   $('name').textContent = data.name || 'תיקייה'
   const links = (data.links || []).filter(l => /^https?:\/\//i.test(l.url || ''))
+  // weekly competition: the school's code came with this folder's address; pass it on to the games
+  const ikt = /^[\w-]{12,40}$/.test(P.get('ikt') || '') ? P.get('ikt') : ''
+  if (ikt) links.forEach(l => { if (/^https:\/\/robokeff-immersive\.robokeff\.workers\.dev\//.test(l.url) && !/[?&]ikt=/.test(l.url)) l.url += (l.url.includes('?') ? '&' : '?') + 'ikt=' + ikt })
   $('sub').textContent = links.length ? `${links.length} ${links.length === 1 ? 'פריט' : 'פריטים'}` : ''
   $('head').hidden = false
   if (!links.length) return message('📭 התיקייה ריקה כרגע.')

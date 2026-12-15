@@ -20,6 +20,7 @@ import { Brands } from './brands.jsx'
 import { Contracts, contractAlerts, ManagerApp } from './business.jsx'
 import { TeacherPage, TeacherLogin } from './sched.jsx'
 import { ErrorLog, useOpenErrors } from './errorlog.jsx'
+import { Compete } from './compete.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000
@@ -44,7 +45,7 @@ function useToast() {
 // ======================= App =======================
 const NAV = [
   ['ראשי', [['devices', '📱', 'מכשירים'], ['alerts', '🔔', 'התראות'], ['map', '🗺️', 'מפה'], ['reports', '📊', 'דוחות']]],
-  ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות']]],
+  ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות'], ['compete', '🏆', 'תחרות שבועית']]],
   ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג']]],
   ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['settings', '⚙️', 'הגדרות']]],
 ]
@@ -175,6 +176,7 @@ export default function App() {
         {tab === 'alerts' && <Alerts {...ctx} />}
         {tab === 'reports' && <Reports {...ctx} />}
         {tab === 'auto' && <Automations {...ctx} />}
+        {tab === 'compete' && <Compete {...ctx} />}
         {tab === 'map' && <DeviceMap {...ctx} />}
         {tab === 'library' && <Library {...ctx} />}
         {tab === 'apps' && <AppsCenter {...ctx} />}
