@@ -1163,3 +1163,50 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .ffbar.off { border-color: #c9ced6; background: #f6f7f9; }
 .ffbar b { font-size: 16px; }
 .ffbar .muted { font-size: 13px; margin-top: 2px; }
+
+/* ---------- סימולטור טאבלט (פרופיל ← 📱 סימולטור) ---------- */
+.sim-tools { flex-wrap: wrap; gap: 8px; margin-top: 0 }
+.sim-tools button.ghost.on { background: #1e2b3e; color: #fff }
+.sim-stage { display: flex; justify-content: center; align-items: flex-start; padding: 18px 8px; overflow: auto; background: radial-gradient(#f4f8fc, #e3ebf4); border-radius: 16px; margin: 8px 0 }
+.sim-stage.full { align-items: center; background: #0d1520; border-radius: 0; height: 100vh; overflow: hidden }
+.sim-hint { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #8aa0b8; font-size: 13px }
+.sim-tablet { position: relative; flex: none; background: #12161c; border-radius: 34px; padding: 22px; box-shadow: 0 18px 50px rgba(15,25,40,.35), inset 0 0 0 2px #2a313b; transform-origin: center }
+.sim-cam { position: absolute; top: 9px; left: 50%; width: 7px; height: 7px; border-radius: 50%; background: #2c3846; transform: translateX(-50%) }
+.sim-screen { position: relative; width: 100%; height: 100%; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; font-family: system-ui, 'Segoe UI', Arial, sans-serif }
+.sim-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; box-shadow: 0 1px 6px rgba(0,0,0,.08) }
+.sim-head img { object-fit: contain; max-width: 180px }
+.sim-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.sim-dev { font-size: 14px; opacity: .85 }
+.sim-clock { display: flex; flex-direction: column; align-items: center; line-height: 1.1; padding: 0 10px }
+.sim-clock small { font-size: 12px }
+.sim-wifi { font-size: 13px; background: #2fa36b; color: #fff; border-radius: 10px; padding: 4px 9px }
+.sim-ic { font-size: 20px; width: 26px; text-align: center }
+.sim-greet { text-align: center; font-size: 26px; font-weight: 700; color: #1e2b3e; padding: 12px 0 0; text-shadow: 0 1px 6px rgba(255,255,255,.6) }
+.sim-grid { flex: 1; overflow-y: auto; display: grid; align-content: start; padding: 10px }
+.sim-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; border: 0; cursor: pointer; min-width: 0; transition: transform .12s }
+.sim-tile:hover { transform: scale(1.04) }
+.sim-letter { place-items: center; color: #fff; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.2) }
+.sim-tt { font-weight: 700; padding-top: 4px; line-height: 1.2; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100% }
+.sim-empty { flex: 1; display: grid; place-items: center; font-size: 22px; color: #1e2b3e }
+.sim-ticker { position: absolute; bottom: 0; left: 0; right: 0; background: rgba(30,43,62,.8); color: #fff; font-weight: 700; font-size: 16px; padding: 7px 0; overflow: hidden; white-space: nowrap }
+.sim-ticker span { display: inline-block; padding-inline-start: 100%; animation: simticker 60s linear infinite }
+@keyframes simticker { to { transform: translateX(100%) } }
+.sim-over { position: absolute; inset: 0; display: flex; flex-direction: column; z-index: 3 }
+.sim-web { background: #fff }
+.sim-web iframe { flex: 1; border: 0; width: 100%; background: #fff }
+.sim-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #1e2b3e; color: #fff }
+.sim-bar b { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.sim-bar button, .sim-bar a { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 10px; padding: 6px 12px; font-size: 14px; text-decoration: none; cursor: pointer }
+.sim-bar.light { background: rgba(0,0,0,.18) }
+.sim-iframe-note { font-size: 12px; color: #6b7a90; background: #f3f6fa; padding: 4px 10px; text-align: center }
+.sim-folder .sim-grid { padding: 16px }
+.sim-daily { background: rgba(15,25,40,.55); align-items: center; justify-content: center }
+.sim-card { background: #fff; border-radius: 22px; padding: 22px 26px; max-width: 80%; text-align: center; color: #1e2b3e; box-shadow: 0 10px 40px rgba(0,0,0,.3) }
+.sim-card h2 { margin: 6px 0 }
+.sim-picks { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 14px 0 }
+.sim-picks button { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 150px; background: #f3f8fc; border: 0; border-radius: 16px; padding: 12px; cursor: pointer; color: #1e2b3e }
+.sim-picks img { width: 72px; height: 72px; object-fit: contain; border-radius: 16px; background: #fff }
+.sim-close { background: #1e2b3e; color: #fff; border: 0; border-radius: 12px; padding: 8px 18px; cursor: pointer }
+.sim-closed { background: #1e2b3e; color: #fff; align-items: center; justify-content: center; gap: 10px }
+.sim-closed img { width: 140px; filter: brightness(0) invert(1); opacity: .9 }
+.sim-closed b { font-size: 30px }

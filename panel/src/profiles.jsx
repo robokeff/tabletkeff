@@ -1,4 +1,5 @@
 import { ScheduleEditor } from './sched.jsx'
+import { TabletSim } from './tabletsim.jsx'
 import React, { useEffect, useMemo, useState } from 'react'
 import { sb, SUPABASE_URL } from './supabase.js'
 import { useLinkIcons } from './linkicons.js'
@@ -181,7 +182,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
           </div>
           <FamilyFilterBar draft={draft} cur={cur} n={profiles.length} onSet={setFilter} onAll={setFilterAll} />
           <div className="tabs2">
-            {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['folders', '📁 תיקיות'], ['kiosk', '🔒 קיוסק'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות']].map(([k, t]) =>
+            {[['sites', '🔗 אתרים'], ['apps', '📱 אפליקציות'], ['folders', '📁 תיקיות'], ['kiosk', '🔒 קיוסק'], ['brand', '🎨 מיתוג'], ['settings', '⚙️ הגדרות'], ['schedule', '🕒 לוח זמנים'], ['groups', '🏫 קבוצות'], ['sim', '📱 סימולטור']].map(([k, t]) =>
               <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>)}
           </div>
           {tab === 'sites' && <SitesTab draft={draft} set={set} library={library} load={load} toast={toast} />}
@@ -191,6 +192,7 @@ export function Profiles({ profiles, groups, devices, library, brands = [], load
           {tab === 'brand' && <BrandTab draft={draft} set={set} brands={brands} load={load} toast={toast} />}
           {tab === 'settings' && <SettingsTab draft={draft} set={set} />}
           {tab === 'schedule' && <ScheduleTab draft={draft} set={set} />}
+          {tab === 'sim' && <TabletSim draft={draft} brands={brands} library={library} toast={toast} />}
           {tab === 'groups' && <GroupsTab draft={draft} groups={groups} devices={devices} load={load} toast={toast} />}
 
           <div className={`savebar ${dirty ? 'show' : ''}`}>
