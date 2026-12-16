@@ -5,17 +5,7 @@ import { protectContent } from './nocopy.js'
 
 const WA = WA_URL
 const SITE = 'https://robokeff.github.io/tabletkeff/'
-const SHARE_TEXT = `📱 Tabletkeff של רובוכיף – פינות טאבלטים שמנהלות את עצמן
-
-מערכת לניהול טאבלטים בבתי ספר ובמרחבים ציבוריים:
-🔒 נעילה במצב קיוסק – רק התכנים שבחרתם
-🧒 סינון תוכן וחסימת רשתות חברתיות
-🎬 ערוץ סרטונים סגור, בלי פרסומות והמלצות
-📲 התקנת אפליקציות ועדכונים אוטומטיים
-🖥️ שליטה מלאה במסך מרחוק, מהנייד
-🎨 מיתוג, לוח זמנים ומצב שיעור לכל בית ספר
-
-לכל היכולות: ${SITE}`
+const SHARE_TEXT = `📱 טאבלט כיף מבית רובוכיף | כל המקצועות, כל התכנים, בשליטה שלכם\n\nממשחק קניות במתמטיקה ועד חידון באנגלית – התלמידים לומדים דרך משחק, והמורים בוחרים מה ייפתח בכל הטאבלטים ולכמה זמן.\n\nהצצה לפעילויות ותיאום הדגמה בבית הספר 👇\n${SITE}`
 const SHARE = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 const PHONE = '054-9985605'
 const waMsg = t => 'https://wa.me/972549985605?text=' + encodeURIComponent(t)
@@ -279,7 +269,7 @@ export default function Landing({ loginForm }) {
     return () => io.disconnect()
   }, [])
 
-  const nav = [['#features', 'יכולות'], ['#watch', 'צפו'], ['#gallery', 'תמונות'], ['#teachers', 'הכיתה המודרנית'], ['#safety', 'בטיחות'], ['#videos', 'סרטונים'], ['#screen', 'מסך הטאבלט'], ['#how', 'איך זה עובד'], ['#who', 'למי זה מתאים'], ['#faq', 'שאלות'], ['#contact', 'צרו קשר']]
+  const nav = [['#learning', 'למידה'], ['#features', 'יכולות'], ['#watch', 'צפו'], ['#gallery', 'תמונות'], ['#teachers', 'הכיתה המודרנית'], ['#safety', 'בטיחות'], ['#videos', 'סרטונים'], ['#screen', 'מסך הטאבלט'], ['#how', 'איך זה עובד'], ['#who', 'למי זה מתאים'], ['#faq', 'שאלות'], ['#contact', 'צרו קשר']]
   const send = e => {
     e.preventDefault()
     const t = `היי, אשמח לשמוע על Tabletkeff\nשם: ${f.name}\nמוסד: ${f.org}\nמספר טאבלטים: ${f.count}${f.note ? `\nהערה: ${f.note}` : ''}`
@@ -301,22 +291,19 @@ export default function Landing({ loginForm }) {
 
       <section id="top" className="hero hero2">
         <div className="hero-text">
-          <a className="l-new" href="#teachers"><b>חדש</b> הכיתה המודרנית – המורה שולט בכל הטאבלטים מהטלפון ←</a>
-          <span className="badge">✨ עמדות משחק ולמידה למרחבים ציבוריים</span>
-          <h1>פינות טאבלטים<br /><span className="grad">שמנהלות את עצמן</span></h1>
-          <p>Tabletkeff של רובוכיף נועלת כל טאבלט לתכנים לימודיים שבחרתם – אתרים, אפליקציות ומיתוג לכל בית ספר – ונותנת לכם שליטה מלאה מהנייד.</p>
+          <span className="badge">טאבלט כיף מבית רובוכיף • לבתי ספר</span>
+          <h1>כל המקצועות.<br />כל התכנים.<br /><span className="grad">בשליטה שלכם.</span></h1>
+          <p>הפכו כל פינת טאבלטים למרחב למידה פעיל. התלמידים משחקים, חוקרים ויוצרים. המורים בוחרים מה ייפתח על המסכים ולכמה זמן, ישירות מהטלפון.</p>
           <div className="row hero-btns">
-            <a className="btn pink" href={WA} target="_blank">💬 לשיחה בוואטסאפ</a>
-            <a className="btn ghost" href="#features">גלו את כל היכולות ↓</a>
-            <a className="btn share" href={SHARE} target="_blank" rel="noopener">📤 שיתוף בוואטסאפ</a>
+            <a className="btn pink" href={waMsg('שלום, אשמח לתאם הדגמה של טאבלט כיף לבית הספר שלנו')} target="_blank" rel="noopener">לתיאום הדגמה בוואטסאפ</a>
+            <a className="btn ghost" href="#learning">הצצה לשיעור ↓</a>
           </div>
-          <div className="hero-pts">
-            <span>✓ עובד גם בלי אינטרנט</span><span>✓ רישום בסריקת QR</span><span>✓ אנדרואיד 11–15</span>
-          </div>
+          <div className="hero-pts"><span>✓ תוכן לפי כיתה ונושא</span><span>✓ סביבה מסוננת</span><a href={SHARE} target="_blank" rel="noopener">שיתוף בוואטסאפ</a></div>
         </div>
         <TabletMock />
       </section>
 
+      <LearningShowcase />
       <section className="l-stats">
         <div><Count to={st.links} />קישורים לימודיים</div>
         <div><Count to={total} />יכולות ניהול</div>
@@ -497,7 +484,7 @@ export default function Landing({ loginForm }) {
       </section>
 
       <section id="contact" className="l-sec cta reveal">
-        <h2>רוצים פינת טאבלטים?</h2>
+        <h2>איך תיראה פינת טאבלט כיף בבית הספר שלכם?</h2>
         <p>השאירו פרטים וההודעה תישלח אלינו בוואטסאפ.</p>
         <form className="l-form" onSubmit={send}>
           <input required placeholder="שם מלא" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
@@ -525,4 +512,40 @@ export default function Landing({ loginForm }) {
       {showLogin && <div className="modal-bg" onClick={() => setShowLogin(false)}><div onClick={e => e.stopPropagation()}>{loginForm}</div></div>}
     </div>
   )
+}
+
+const lessonIdeas = [
+  ['מתמטיקה', '🛒', 'סופר כיף', 'נותרו לכם 20 ₪. מה נכנס לסל?', 'קוראים רשימה, משווים מחירים ומחשבים עודף. כל בחירה בסופר הופכת לתרגיל בצרכנות נבונה.', '#ffedd2', '#89400c'],
+  ['אנגלית', '🍎', 'מילים מהחיים', 'Can you find the red apple?', 'קוראים הוראה באנגלית ובוחרים את התמונה המתאימה. כך מתרגלים צבעים, פירות והבנת הנקרא יחד.', '#e5efff', '#2249a0'],
+  ['מדעים', '🌱', 'חוקרים בטבע', 'מה צריך זרע כדי לנבוט?', 'צופים בסרטון קצר, מעלים השערה ועונים על חידון. אחר כך בודקים בכיתה מה קורה לזרעים עם מים ובלעדיהם.', '#d7f7eb', '#106350'],
+  ['עברית ויצירה', '🎙️', 'סיפור בקול שלי', 'איך הייתם מסיימים את הסיפור?', 'קוראים קטע קצר, ממציאים סוף חדש ומקליטים אותו בקול. גם מי שבדרך כלל שותק בכיתה מקבל הזדמנות לספר.', '#f2e7ff', '#663997']
+]
+function LearningShowcase() {
+  const [active, choose] = useState(0)
+  const [subject,icon,name,question,body,bg,ink] = lessonIdeas[active]
+  return <section id="learning" className="l-sec tk-learn">
+    <style>{`
+      .landing .hero.hero2{background:radial-gradient(ellipse at 19% 54%,#cdefff 0%,transparent 46%),linear-gradient(120deg,#f0f5ff,#fff 76%);border-radius:0 0 42px 42px}
+      .landing .hero.hero2 h1{color:#15274e;font-weight:900;letter-spacing:-.03em}
+      .landing .hero-pts a{color:#136650;text-decoration:underline}
+      .tk-learn{scroll-margin-top:90px;color:#15274e}
+      .tk-options{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:24px auto}
+      .tk-options button{background:white;font:inherit;font-weight:700;cursor:pointer;color:#213560;border:1px solid #ced9ee;border-radius:32px;padding:12px 20px}
+      .tk-options button[aria-pressed=true]{background:#172d57;color:white;border-color:#172d57}
+      .tk-idea{max-width:980px;margin:auto;display:grid;grid-template-columns:2fr 3fr;align-items:center;text-align:right;border-radius:28px;padding:clamp(18px,4vw,50px);gap:32px}
+      .tk-prompt{background:white;border-radius:20px;box-shadow:0 12px 28px #15274e14;text-align:center;padding:26px 16px;font-size:1.25rem;line-height:1.4;transform:rotate(-2deg)}
+      .tk-prompt span{display:block;font-size:4rem;margin-bottom:12px}
+      .tk-idea h3{font-size:clamp(25px,3vw,36px);margin:6px 0}
+      .tk-idea p{font-size:1.14rem;line-height:1.65;color:#172d49;margin:8px 0 18px}
+      .tk-idea a{font-weight:bold;color:inherit;text-decoration:underline;text-underline-offset:4px}
+      @media(max-width:680px){.tk-idea{grid-template-columns:1fr;gap:20px}.tk-options{display:grid;grid-template-columns:1fr 1fr}.tk-options button{padding:11px 4px}.tk-prompt{padding:16px}.tk-prompt span{font-size:3rem}}
+    `}</style>
+    <h2>מה לומדים היום?</h2>
+    <p className="l-sub">בחרו מקצוע וגלו איך שיעור יכול להפוך למשחק. המורים יכולים לשלב גם תכנות, גאוגרפיה, פעילויות רגיעה ויצירות של תלמידים בעזרת AI.</p>
+    <div className="tk-options" role="group" aria-label="דוגמאות לפי מקצוע">{lessonIdeas.map(([label],i)=><button key={label} type="button" aria-pressed={i===active} onClick={()=>choose(i)}>{label}</button>)}</div>
+    <div className="tk-idea" style={{background:bg,color:ink}} aria-live="polite">
+      <div className="tk-prompt"><span aria-hidden="true">{icon}</span><b dir="auto">{question}</b></div>
+      <div><strong>רעיון לפעילות • {subject}</strong><h3>{name}</h3><p>{body}</p><a href="#teachers">איך המורה מפעיל את כל הכיתה? ←</a></div>
+    </div>
+  </section>
 }
