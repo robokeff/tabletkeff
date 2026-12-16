@@ -518,7 +518,8 @@ const lessonIdeas = [
   ['מתמטיקה', '🛒', 'סופר כיף', 'נותרו לכם 20 ₪. מה נכנס לסל?', 'קוראים רשימה, משווים מחירים ומחשבים עודף. כל בחירה בסופר הופכת לתרגיל בצרכנות נבונה.', '#ffedd2', '#89400c'],
   ['אנגלית', '🍎', 'מילים מהחיים', 'Can you find the red apple?', 'קוראים הוראה באנגלית ובוחרים את התמונה המתאימה. כך מתרגלים צבעים, פירות והבנת הנקרא יחד.', '#e5efff', '#2249a0'],
   ['מדעים', '🌱', 'חוקרים בטבע', 'מה צריך זרע כדי לנבוט?', 'צופים בסרטון קצר, מעלים השערה ועונים על חידון. אחר כך בודקים בכיתה מה קורה לזרעים עם מים ובלעדיהם.', '#d7f7eb', '#106350'],
-  ['עברית ויצירה', '🎙️', 'סיפור בקול שלי', 'איך הייתם מסיימים את הסיפור?', 'קוראים קטע קצר, ממציאים סוף חדש ומקליטים אותו בקול. גם מי שבדרך כלל שותק בכיתה מקבל הזדמנות לספר.', '#f2e7ff', '#663997']
+  ['עברית ויצירה', '🎙️', 'סיפור בקול שלי', 'איך הייתם מסיימים את הסיפור?', 'קוראים קטע קצר, ממציאים סוף חדש ומקליטים אותו בקול. גם מי שבדרך כלל שותק בכיתה מקבל הזדמנות לספר.', '#f2e7ff', '#663997'],
+  ['פינת הספורט', '🏃', 'דקה של תנועה', 'תצליחו לחזור על הרצף בלי להתבלבל?', 'מתחילים בשתי מחיאות כפיים, מוסיפים שלושה צעדים במקום ומסיימים בהרמת ידיים. בכל סיבוב תלמיד אחר מוסיף תנועה וכל הכיתה חוזרת על הרצף יחד.', '#ffeadf', '#923310']
 ]
 function LearningShowcase() {
   const [active, choose] = useState(0)
@@ -538,11 +539,11 @@ function LearningShowcase() {
       .tk-idea h3{font-size:clamp(25px,3vw,36px);margin:6px 0}
       .tk-idea p{font-size:1.14rem;line-height:1.65;color:#172d49;margin:8px 0 18px}
       .tk-idea a{font-weight:bold;color:inherit;text-decoration:underline;text-underline-offset:4px}
-      @media(max-width:680px){.tk-idea{grid-template-columns:1fr;gap:20px}.tk-options{display:grid;grid-template-columns:1fr 1fr}.tk-options button{padding:11px 4px}.tk-prompt{padding:16px}.tk-prompt span{font-size:3rem}}
+      @media(max-width:680px){.tk-idea{grid-template-columns:1fr;gap:20px}.tk-options{display:grid;grid-template-columns:1fr 1fr}.tk-options button{padding:11px 4px}.tk-options button:last-child:nth-child(odd){grid-column:1/-1}.tk-prompt{padding:16px}.tk-prompt span{font-size:3rem}}
     `}</style>
     <h2>מה לומדים היום?</h2>
-    <p className="l-sub">בחרו מקצוע וגלו איך שיעור יכול להפוך למשחק. המורים יכולים לשלב גם תכנות, גאוגרפיה, פעילויות רגיעה ויצירות של תלמידים בעזרת AI.</p>
-    <div className="tk-options" role="group" aria-label="דוגמאות לפי מקצוע">{lessonIdeas.map(([label],i)=><button key={label} type="button" aria-pressed={i===active} onClick={()=>choose(i)}>{label}</button>)}</div>
+    <p className="l-sub">בחרו פעילות וגלו איך משלבים בשיעור משחק, יצירה ותנועה בפינת הספורט. המורים יכולים לשלב גם תכנות, גאוגרפיה, פעילויות רגיעה ויצירות של תלמידים בעזרת AI.</p>
+    <div className="tk-options" role="group" aria-label="דוגמאות לפעילויות">{lessonIdeas.map(([label],i)=><button key={label} type="button" aria-pressed={i===active} onClick={()=>choose(i)}>{label}</button>)}</div>
     <div className="tk-idea" style={{background:bg,color:ink}} aria-live="polite">
       <div className="tk-prompt"><span aria-hidden="true">{icon}</span><b dir="auto">{question}</b></div>
       <div><strong>רעיון לפעילות • {subject}</strong><h3>{name}</h3><p>{body}</p><a href="#teachers">איך המורה מפעיל את כל הכיתה? ←</a></div>
