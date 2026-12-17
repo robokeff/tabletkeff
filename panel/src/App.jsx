@@ -456,7 +456,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
                 {shown.map(d => (
                   <tr key={d.id} className={sel.has(d.id) ? 'sel' : ''}>
                     <td><input type="checkbox" checked={sel.has(d.id)} onChange={() => toggle(d.id)} /></td>
-                    <td><a href="#" onClick={e => { e.preventDefault(); setDetail(d) }}><b>{d.name}</b></a>
+                    <td><a href="#" onClick={e => { e.preventDefault(); setDetail(d) }}><b>{d.name}</b></a>{d.test_device && <span className="pill" title={`מכשיר בדיקה · Tabletkeff ${d.info?.agent_version || ''}`} style={{ marginInlineStart: 6, fontSize: 11 }}>🧪 בדיקה</span>}
                       <div className="muted">{d.manufacturer} {d.model} · אנדרואיד {d.android_version}</div></td>
                     <td><GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => {
                       await activateGroup(groups, v)

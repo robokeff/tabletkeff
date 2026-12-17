@@ -86,6 +86,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
               <input className="dname" value={name} onChange={e => setName(e.target.value)} onBlur={() => name !== d.name && patch({ name }, 'rename')}
                 onKeyDown={e => e.key === 'Enter' && e.target.blur()} title="לחיצה לשינוי שם" />
               <div>{on ? '🟢 מחובר עכשיו' : `⚪ חיבור אחרון ${ago(d.last_seen)}`}</div>
+              {'test_device' in d && <label style={{ fontSize: 13, cursor: 'pointer' }} title="מכשיר בדיקה: יכולה לרוץ עליו גרסת בדיקה של Tabletkeff שלא פורסמה"><input type="checkbox" checked={!!d.test_device} onChange={e => patch({ test_device: e.target.checked }, 'test_device')} /> 🧪 מכשיר בדיקה{d.test_device && d.info?.agent_version ? ` · גרסה ${d.info.agent_version}` : ''}</label>}
             </div>
             <div className="dacts">
               <button title="שליטה מרחוק – לראות את המסך ולעבוד על הטאבלט" className="rmt-btn" onClick={() => setRemote(true)}>🖥️ שליטה מרחוק</button>
