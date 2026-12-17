@@ -301,7 +301,11 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
 
   const list = useMemo(() => devices.filter(d => {
     if (!d.group_id && !Object.keys(d.info || {}).length && d.last_seen && d.enrolled_at && Math.abs(new Date(d.last_seen) - new Date(d.enrolled_at)) < 5000 && Date.now() - new Date(d.enrolled_at) > 10 * 60e3) return false
-    if (q && !`${d.name} ${d.model} ${d.ssid}`.toLowerCase().includes(q.toLowerCase())) return false
+    if (q) {
+      // every word must appear somewhere: name, model, network, serial, IP, MAC, the short code, group or profile
+      const hay = `${d.name} ${d.model} ${d.ssid} ${d.info?.serial || ''} ${d.info?.ip || ''} ${d.info?.mac || ''} ${d.id.slice(0, 4)} ${gName(d.group_id) || 'ממתינים לשיוך'} ${profOf(d)?.name || ''}`.toLowerCase()
+      if (!q.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w))) return false
+    }
     if (fg === 'none' && d.group_id) return false
     if (fg !== 'all' && fg !== 'none' && d.group_id !== fg) return false
     if (fs === 'online' && !online(d)) return false
@@ -409,13 +413,15 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
       </div>
       <div className="card">
         <div className="row" style={{ marginBottom: 12 }}>
-          <input placeholder="חיפוש לפי שם, דגם או רשת…" value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+          <input type="search" placeholder={fg === 'none' ? '🔍 חיפוש בממתינים לשיוך: שם, דגם, מספר סידורי, רשת…' : '🔍 חיפוש לפי שם, דגם, מספר סידורי, רשת או קבוצה…'} value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
           <select value={fg} onChange={e => setFg(e.target.value)}>
             <option value="all">כל הקבוצות</option>
             <option value="none">ממתינים לשיוך</option>
             {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
-          <button className="ghost small" onClick={() => setSel(new Set(devices.filter(d => d.group_id).map(d => d.id)))}>בחירת כל המכשירים המשויכים</button>
+          {(q || fg !== 'all') && list.length > 0
+            ? <button className="small" onClick={() => setSel(new Set([...sel, ...list.map(d => d.id)]))}>☑ בחירת כל {list.length} התוצאות</button>
+            : <button className="ghost small" onClick={() => setSel(new Set(devices.filter(d => d.group_id).map(d => d.id)))}>בחירת כל המכשירים המשויכים</button>}
           <select value={fs} onChange={e => setFs(e.target.value)}>
             <option value="all">כל המצבים</option>
             <option value="online">מחוברים</option>
@@ -700,8 +706,8 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
   function undoDelete() { if (!delPend) return; clearTimeout(delPend.timer); toast(`המחיקה של "${delPend.g.name}" בוטלה`); setDelPend(null) }
   // automatic names for the tablets already in a group, with a preview first
   async function autoNames(g, ds) {
-    const plan = planGroupRename(g, ds)
-    if (!plan.length) return toast(`כל הטאבלטים ב"${g.name}" כבר בשם הקבוצה עם מספר`)
+    const plan = planGroupRename(g, ds, groups.map(x => x.name))
+    if (!plan.length) return toast(`כל הטאבלטים ב"${g.name}" כבר בשם הקבוצה עם מספר, או בשם שנתתם להם`)
     if (!confirm(`שמות אוטומטיים ל"${g.name}":\n\n${plan.map(p => `${p.from} ← ${p.to}`).join('\n')}\n\nלשנות?`)) return
     for (const p of plan) {
       const { error } = await sb.from('devices').update({ name: p.to }).eq('id', p.id)
