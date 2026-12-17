@@ -1210,3 +1210,17 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .sim-closed { background: #1e2b3e; color: #fff; align-items: center; justify-content: center; gap: 10px }
 .sim-closed img { width: 140px; filter: brightness(0) invert(1); opacity: .9 }
 .sim-closed b { font-size: 30px }
+
+/* ===== devices list: use the whole screen height, always reach the last tablet (2026-12-17) ===== */
+/* the table scrolls sideways only; up/down is the page itself, so every row can be reached */
+.devtable { overflow-x: auto; overflow-y: visible; }
+/* room under the last row so the sticky actions bar never hides it */
+.actions-room { height: 8px; }
+.actions { max-height: 46vh; overflow-y: auto; z-index: 20; box-shadow: 0 -6px 20px rgba(30,43,62,.18); }
+.actions.shut > button:not(.act-toggle), .actions.shut > .gpick { display: none; }
+.actions .act-toggle { flex: 0 0 auto !important; }
+@media (max-width: 900px) { .actions { max-height: 40vh; } .actions .act-toggle { font-size: 13px; } }
+/* pick-list windows (add tablets to a group, install an app): grow with the screen, buttons stay visible */
+.modal.tall { display: flex; flex-direction: column; max-height: 92vh; max-height: 92dvh; overflow: hidden; }
+.modal.tall > * { flex: none; }
+.modal.tall > .tall-list { flex: 1 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; }

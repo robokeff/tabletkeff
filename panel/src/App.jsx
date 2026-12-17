@@ -279,6 +279,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
   const [fseen, setFseen] = useState('all')
   const [sort, setSort] = useState({ k: 'last_seen', dir: -1 })
   const [page, setPage] = useState(0)
+  const [actOpen, setActOpen] = useState(() => typeof window === 'undefined' || window.innerWidth > 900)
   const PER = 50
   // by-groups view: one line per school, click → its tablets
   const [byGroup, setByGroup] = useState(() => { try { return localStorage.getItem('tk_dev_bygroup') !== '0' } catch { return true } })
@@ -385,7 +386,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
           <b style={{ fontSize: 18 }}>{fg === 'none' ? 'ממתינים לשיוך' : gName(fg)}</b></div>}
         {byGroup && fg === 'all' && devices.length > 0 ? <GroupsOverview list={list} groups={groups} profOf={profOf} onOpen={setFg} /> :
         devices.length === 0 ? <p className="muted">אין עדיין מכשירים. עברו ללשונית "רישום מכשיר" כדי לחבר את הטאבלט הראשון.</p> :
-          <div style={{ overflowX: 'auto' }}>
+          <div className="devtable">
             <table>
               <thead><tr>
                 <th><input type="checkbox" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(list.map(d => d.id)))} title="בחירת כל המסוננים" /></th>
@@ -422,9 +423,12 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
               <span className="muted">עמוד {page + 1} מתוך {Math.ceil(list.length / PER)}</span>
               <button className="ghost small" disabled={(page + 1) * PER >= list.length} onClick={() => setPage(page + 1)}>הבא</button></div>}
           </div>}
+        {ids.length > 0 && <div className="actions-room" />}
         {ids.length > 0 && (
-          <div className="actions">
+          <div className={`actions ${actOpen ? '' : 'shut'}`}>
             <b>{ids.length} נבחרו:</b>
+            <button className="ghost small act-toggle" onClick={() => setActOpen(!actOpen)}>{actOpen ? 'הסתרת הפעולות ▾' : 'הצגת הפעולות ▴'}</button>
+            <button className="ghost small act-toggle" onClick={() => setSel(new Set())}>ביטול הבחירה ✕</button>
             <GroupPick groups={groups} profiles={profiles} value={null} placeholder="שיוך לקבוצה…" onPick={v => { activateGroup(groups, v); update({ group_id: v, status: 'active' }, 'assign_group') }} />
             <button className="yellow" onClick={() => setModal({ type: 'message' })}>💬 הודעה</button>
             <button className="green" onClick={() => update({ manual_state: 'open' }, 'force_open')}>פתיחה</button>
@@ -583,13 +587,13 @@ function AddDevices({ g, groups, devices, close, load, toast }) {
     }
     toast(error ? error.message : `${ids.length} טאבלטים נוספו ל"${g.name}"`); load(); close()
   }
-  return <div className="modal-bg" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
+  return <div className="modal-bg" onClick={close}><div className="modal tall" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
     <h3 style={{ marginTop: 0 }}>➕ הוספת טאבלטים ל"{g.name}"</h3>
     <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
       <input autoFocus placeholder="חיפוש לפי שם, דגם, רשת או קבוצה…" value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
       <label className="row" style={{ gap: 4 }}><input type="checkbox" style={{ width: 'auto' }} checked={only} onChange={e => setOnly(e.target.checked)} /> רק ממתינים לשיוך</label>
     </div>
-    <div style={{ maxHeight: 360, overflow: 'auto', margin: '10px 0' }}>
+    <div className="tall-list" style={{ margin: '10px 0' }}>
       {list.length === 0 && <p className="muted">{only ? 'אין טאבלטים שממתינים לשיוך. בטלו את הסימון כדי לראות את כולם.' : 'לא נמצאו טאבלטים.'}</p>}
       {list.length > 1 && <label className="row" style={{ gap: 6, padding: '4px 0' }}><input type="checkbox" style={{ width: 'auto' }}
         checked={list.every(d => sel.has(d.id))} onChange={e => setSel(e.target.checked ? new Set(list.map(d => d.id)) : new Set())} /> <b>סימון הכול ({list.length})</b></label>}

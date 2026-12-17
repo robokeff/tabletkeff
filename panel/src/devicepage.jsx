@@ -150,10 +150,10 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
               <p className="muted">{homeLinks.length} אתרים ו-{(p.apps || []).length} אפליקציות במסך הבית · {(p.links || []).length - homeLinks.length} אתרים מאושרים בלבד · פרופיל "{p.name}"</p>
             </div>)}
           {tab === 'actions' && <DeviceState d={d} patch={patch} />}
-          {apkPick && <div className="modal-bg" onClick={() => setApkPick(false)}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
+          {apkPick && <div className="modal-bg" onClick={() => setApkPick(false)}><div className="modal tall" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
             <h3 style={{ marginTop: 0 }}>📦 התקנה ב-{d.name}</h3>
             <p className="muted" style={{ fontSize: 13 }}>מותקן בשקט, בלי חשבון גוגל. רק בטאבלט הזה – כדי שיותקן בכל הקבוצה מסמנים את האפליקציה בפרופיל. אפליקציה חדשה מוסיפים ב"רשימה לבנה" ← "+ אפליקציה" ← העלאת קובץ APK.</p>
-            <div style={{ maxHeight: 360, overflow: 'auto' }}>
+            <div className="tall-list">
               {library.filter(x => x.kind === 'app' && x.apk_url).map(x => <div key={x.id} className="row" style={{ gap: 8, padding: '6px 0', borderBottom: '1px solid #eee' }}>
                 <span style={{ flex: 1 }}><b>{x.title}</b> <span className="muted" dir="ltr" style={{ fontSize: 12 }}>{x.package}</span></span>
                 <button className="green small" onClick={() => { cmd('install', { apk_url: x.apk_url }, `התקנת ${x.title}`); setApkPick(false) }}>התקנה</button></div>)}
