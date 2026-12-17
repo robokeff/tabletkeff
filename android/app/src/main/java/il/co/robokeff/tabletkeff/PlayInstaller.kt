@@ -275,14 +275,17 @@ object PlayInstaller {
 
     private val INSTALL = Regex("^(התקנה|התקן|install|تثبيت)$", RegexOption.IGNORE_CASE)
     // some tablets show the button with extra words ("התקנה בטאבלט", "Install on tablet"); never "install on more devices"
-    private val INSTALL_LOOSE = Regex("^(התקנה|התקן|להתקנה|install)\\b(?!.*(מכשירים|devices))", RegexOption.IGNORE_CASE)
+    private val INSTALL_LOOSE = Regex("^(התקנה|התקן|להתקנה|install)(\\s|$)(?!.*(מכשירים|devices))", RegexOption.IGNORE_CASE)
     private val ACCEPT = Regex("^(אישור|קבל|accept|continue|המשך|قبول)$", RegexOption.IGNORE_CASE)
 
-    private fun find(n: AccessibilityNodeInfo?, rx: Regex): AccessibilityNodeInfo? {
+    // newer Android (13+) marks the store's nodes "not visible" while our install cover is over them,
+    // although the button is there ("התקנה" seen in the screen text on בית 32 / השחר) → fall back to any match
+    private fun find(n: AccessibilityNodeInfo?, rx: Regex): AccessibilityNodeInfo? = findIn(n, rx, true) ?: findIn(n, rx, false)
+    private fun findIn(n: AccessibilityNodeInfo?, rx: Regex, visibleOnly: Boolean): AccessibilityNodeInfo? {
         if (n == null) return null
         val t = (n.text ?: n.contentDescription)?.toString()?.trim().orEmpty()
-        if (t.isNotEmpty() && rx.containsMatchIn(t) && n.isVisibleToUser) return n
-        for (i in 0 until n.childCount) find(n.getChild(i), rx)?.let { return it }
+        if (t.isNotEmpty() && rx.containsMatchIn(t) && (!visibleOnly || n.isVisibleToUser) && n.isEnabled) return n
+        for (i in 0 until n.childCount) findIn(n.getChild(i), rx, visibleOnly)?.let { return it }
         return null
     }
     private fun click(n: AccessibilityNodeInfo) {
