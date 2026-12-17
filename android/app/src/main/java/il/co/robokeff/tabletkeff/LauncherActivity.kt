@@ -587,6 +587,8 @@ class LauncherActivity : Activity() {
             setOnClickListener {
                 Toast.makeText(this@LauncherActivity, tr("בודק עדכונים…"), Toast.LENGTH_SHORT).show()
                 animate().rotationBy(-360f).setDuration(700).start()
+                // the update button also tries again the store apps that failed before (at the next quiet moment)
+                PlayInstaller.retryFailed()
                 Sync.now(this@LauncherActivity)
                 Sync.updateNow(this@LauncherActivity) { msg -> if (!isFinishing) { Toast.makeText(this@LauncherActivity, msg, Toast.LENGTH_LONG).show(); updateUpdBtn() } }
             }

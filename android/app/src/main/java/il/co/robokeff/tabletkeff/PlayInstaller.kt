@@ -36,8 +36,22 @@ object PlayInstaller {
     fun ready(ctx: Context) = KioskAccessibilityService.instance != null
 
     /** called after every sync: start installing what is missing */
+    /** When a store install first showed as failed; after a while it is tried again by itself (at a quiet moment). */
+    private val failedSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private const val RETRY_AFTER_MS = 2 * 3600_000L
+    private fun retryOldFailures() {
+        val now = System.currentTimeMillis()
+        status.keys.toList().forEach { pkg ->
+            if (status[pkg]?.startsWith("failed") == true) {
+                val since = failedSince.getOrPut(pkg) { now }
+                if (now - since >= RETRY_AFTER_MS) { status.remove(pkg); failedSince.remove(pkg) }
+            } else failedSince.remove(pkg)
+        }
+    }
+
     fun check(ctx: Context, profile: JSONObject, force: Boolean = false) {
         if (running) return
+        retryOldFailures()
         val apps = profile.optJSONArray("apps") ?: return
         val missing = (0 until apps.length()).mapNotNull { apps.optJSONObject(it) }
             .filter { it.optString("apk_url").isBlank() }
@@ -63,7 +77,7 @@ object PlayInstaller {
         Thread { try { installAll(ctx.applicationContext, missing) } finally { running = false } }.start()
     }
 
-    fun retryFailed() { status.keys.toList().forEach { if (status[it]?.startsWith("failed") == true) status.remove(it) } }
+    fun retryFailed() { status.keys.toList().forEach { if (status[it]?.startsWith("failed") == true) { status.remove(it); failedSince.remove(it) } } }
 
     private fun installAll(ctx: Context, pkgs: List<String>) {
         log("play install: $pkgs")
