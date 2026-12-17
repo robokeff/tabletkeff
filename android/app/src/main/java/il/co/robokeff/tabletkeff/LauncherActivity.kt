@@ -65,10 +65,11 @@ class LauncherActivity : Activity() {
     private lateinit var logoView: ImageView
     private lateinit var brandTitle: TextView
     private lateinit var wifiBtn: TextView
+    private lateinit var btBtn: TextView
     private lateinit var saver: ImageView
     private var saverIdx = 0
     private val saverTick = object : Runnable {
-        override fun run() { checkSaver(); updateWifiBtn(); mainHandler.postDelayed(this, 5_000) }
+        override fun run() { checkSaver(); updateWifiBtn(); updateBtBtn(); mainHandler.postDelayed(this, 5_000) }
     }
     private lateinit var dateView: TextView
     private lateinit var tickerView: TextView
@@ -184,6 +185,12 @@ class LauncherActivity : Activity() {
         if (info.networkId == -1 || info.supplicantState != android.net.wifi.SupplicantState.COMPLETED) return false
         val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return true
         return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+    }
+    /** Blue while Bluetooth is on, grey while it is off. */
+    private fun updateBtBtn() {
+        if (!::btBtn.isInitialized || btBtn.visibility != View.VISIBLE) return
+        val on = Bt.adapter(this)?.isEnabled == true
+        btBtn.background = rounded(if (on) Brand.BLUE else 0xFF9AA5B4.toInt(), dp(20).toFloat())
     }
     private fun updateWifiBtn() {
         if (!::wifiBtn.isInitialized) return
@@ -554,6 +561,18 @@ class LauncherActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@LauncherActivity, WifiActivity::class.java)) }
         }
         header.addView(wifiBtn)
+        // Bluetooth (keyboard, mouse, headphones): shown only when the profile turns it on
+        btBtn = TextView(this).apply {
+            text = tr("בלוטות'"); textSize = 13f; setTextColor(Color.WHITE); isSingleLine = true
+            compoundDrawablePadding = dp(4)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_bluetooth, 0, 0, 0)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = rounded(Brand.BLUE, dp(20).toFloat())
+            contentDescription = tr("בלוטות'")
+            visibility = View.GONE
+            setOnClickListener { startActivity(Intent(this@LauncherActivity, BluetoothActivity::class.java)) }
+        }
+        header.addView(btBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         // update button: refresh content now, and install a newer Tabletkeff if there is one
         updBtn = TextView(this).apply {
             text = "⟳"; textSize = 22f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
@@ -728,6 +747,8 @@ class LauncherActivity : Activity() {
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         status.text = dev?.optString("name").orEmpty()
 
+        btBtn.visibility = if (Bt.showButton(profile)) View.VISIBLE else View.GONE
+        updateBtBtn()
         wifiBtn.visibility = if ((profile?.optJSONObject("settings")?.optBoolean("hide_wifi", false) == true || profile?.optJSONObject("brand")?.optJSONObject("widgets")?.optBoolean("wifi", true) == false) && !Prefs.adminMode) View.GONE else View.VISIBLE
 
         // brand: header colour, title, logo

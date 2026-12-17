@@ -97,6 +97,8 @@ object Policy {
         if (PlayInstaller.busy) apps += listOf("com.android.vending", "com.google.android.gms", "com.google.android.gsf")
         if (Prefs.adminMode || Prefs.accountPending) apps += listOf("com.google.android.gms", "com.google.android.gsf", "com.google.android.gsf.login",
             "com.android.vending", "com.google.android.setupwizard", "com.android.settings")
+        // pairing a Bluetooth keyboard / headphones: Android's own confirm window must be let in for a moment
+        if (Bt.systemWindowOpen) apps += listOf("com.android.settings", "com.android.bluetooth", "com.google.android.bluetooth")
         runCatching { dpm(ctx).setLockTaskPackages(admin(ctx), apps.distinct().toTypedArray()) }
     }
 

@@ -24,7 +24,10 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # claude/* development branches: compile check only. No release key, so the APK cannot update a tablet
+      # and the "keep the file" / publish steps below are skipped.
       - name: Signing key
+        if: ${{ !startsWith(github.ref, 'refs/heads/claude/') }}
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |

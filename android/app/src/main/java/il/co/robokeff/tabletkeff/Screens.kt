@@ -24,7 +24,7 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 
-private fun Activity.topBar(title: String, onBack: (() -> Unit)? = null): LinearLayout =
+internal fun Activity.topBar(title: String, onBack: (() -> Unit)? = null): LinearLayout =
     LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
