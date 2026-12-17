@@ -52,7 +52,7 @@ async function drawCard({ payload, email, password, school }) {
   return c
 }
 
-function InstallCard({ payload, groups, toast, email, setEmail }) {
+function InstallCard({ payload, groups, toast, email, setEmail, message, phone }) {
   const [accounts, setAccounts] = useState([])
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
@@ -79,7 +79,26 @@ function InstallCard({ payload, groups, toast, email, setEmail }) {
       const c = await drawCard({ payload, email, password, school })
       const blob = await new Promise(r => c.toBlob(r, 'image/png'))
       blobRef.current = blob; setUrl(URL.createObjectURL(blob))
+      return blob
     } catch (e) { toast?.('לא הצלחנו ליצור את הכרטיס: ' + (e?.message || e)) }
+  }
+  // "new joiner": the guide message and the card picture go out together, in one WhatsApp message
+  async function newJoiner() {
+    const blob = blobRef.current || await make()
+    if (!blob) return
+    if (!message?.includes('guide.html')) return toast?.('הקישור למדריך חסר בנוסח ההודעה למטה. לחצו "איפוס הנוסח" ונסו שוב.')
+    const file = new File([blob], fname(), { type: 'image/png' })
+    if (navigator.canShare?.({ files: [file], text: message })) {
+      try { await navigator.share({ files: [file], text: message }) ; toast?.('בחרו את המורה בוואטסאפ ושלחו. התמונה והמדריך יוצאים יחד.') }
+      catch (e) { if (e?.name !== 'AbortError') toast?.('השיתוף נכשל: ' + e.message) }
+      return
+    }
+    // computer: put the picture on the clipboard and open the chat with the guide text ready
+    let copied = false
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true } catch {}
+    const to = phone ? waPhone(phone) : ''
+    window.open(`https://wa.me/${to}?text=${encodeURIComponent(message)}`, '_blank', 'noopener')
+    toast?.(copied ? 'נפתח וואטסאפ עם המדריך. מדביקים את התמונה (Ctrl+V) ושולחים, והכול יוצא בהודעה אחת.' : 'נפתח וואטסאפ עם המדריך. הדפדפן לא העתיק את התמונה, אז מורידים אותה (⬇) ומצרפים.')
   }
   const fname = () => `כרטיס-התקנה${school ? '-' + school : ''}.png`
   function download() { const a = document.createElement('a'); a.href = url; a.download = fname(); a.click() }
@@ -114,7 +133,11 @@ function InstallCard({ payload, groups, toast, email, setEmail }) {
         <option value="">בית ספר על הכרטיס (לא חובה)</option>
         {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select>
-      <button className="green" disabled={!ready} onClick={make}>🎫 יצירת הכרטיס</button>
+      <button className="ghost" disabled={!ready} onClick={make}>🎫 יצירת הכרטיס</button>
+    </div>
+    <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+      <button className="green" disabled={!ready} onClick={newJoiner}>👋 מצטרף חדש: שליחת המדריך + כרטיס ההתקנה</button>
+      <span className="muted" style={{ fontSize: 12 }}>{phone ? `נשלח ל-${phone}` : 'בוחרים את המורה בוואטסאפ'} · הנוסח לקוח מההודעה למטה</span>
     </div>
     {!accounts.length && <p className="muted" style={{ fontSize: 13 }}>אין חשבונות Google פעילים. מוסיפים אותם בלשונית חשבונות Google.</p>}
     {url && <div style={{ marginTop: 10, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -127,7 +150,7 @@ function InstallCard({ payload, groups, toast, email, setEmail }) {
         <button className="ghost small" onClick={() => { setPassword(''); setUrl('') }}>🧹 ניקוי הסיסמה והכרטיס</button>
       </div>
     </div>}
-    <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>שליחה דרך המערכת שולחת רק טקסט (המדריך והאימייל), כי וואטסאפ של המערכת לא שולח תמונות, ושם כל הודעה נשמרת בהיסטוריה. את הכרטיס עם הסיסמה שולחים מהטלפון או מוואטסאפ ווב.</p>
+    <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>שליחה דרך המערכת שולחת רק טקסט (המדריך והאימייל), כי וואטסאפ של המערכת לא שולח תמונות, ושם כל הודעה נשמרת בהיסטוריה. לכן "מצטרף חדש" שולח את המדריך והכרטיס יחד מהוואטסאפ שלכם: בטלפון בשיתוף ישיר, ובמחשב בוואטסאפ ווב עם הדבקת התמונה.</p>
   </div>
 }
 
@@ -146,7 +169,7 @@ export function TeacherGuide({ payload, hasWifi, groups = [], toast }) {
 
   const link = useMemo(() => withQr && payload ? `${GUIDE}#q=${b64url(payload)}` : GUIDE, [withQr, payload])
   const group = groups.find(g => g.id === gid)
-  const defText = `שלום! 👋\nמצורף מדריך קצר להכנת הטאבלטים${group ? ` של ${group.name}` : ''} עם Tabletkeff (כ-10 דקות לטאבלט), כולל הדמיה וקוד ה-QR לסריקה:\n${link}\n\nאת כרטיס ההתקנה, עם הברקוד, אימייל ההתקנה והסיסמה, אני שולח בהודעה נפרדת.${email ? `\nאימייל ההתקנה: ${email}` : ''}\nכשהטאבלט מראה "ממתין לשיוך", כתבו לי ואחבר אותו לבית הספר.\nתודה!`
+  const defText = `שלום! 👋\nמצורף מדריך קצר להכנת הטאבלטים${group ? ` של ${group.name}` : ''} עם Tabletkeff (כ-10 דקות לטאבלט), כולל הדמיה וקוד ה-QR לסריקה:\n${link}\n\nכרטיס ההתקנה, עם הברקוד, אימייל ההתקנה והסיסמה, מגיע כתמונה.${email ? `\nאימייל ההתקנה: ${email}` : ''}\nכשהטאבלט מראה "ממתין לשיוך", כתבו לי ואחבר אותו לבית הספר.\nתודה!`
   useEffect(() => { if (!edited) setText(defText) }, [defText, edited])
 
   const loadLog = () => sb.from('wa_outbox').select('id,to_phone,text,status,error,created_at').eq('kind', 'guide').order('id', { ascending: false }).limit(15)
@@ -193,7 +216,7 @@ export function TeacherGuide({ payload, hasWifi, groups = [], toast }) {
     <label className="row" style={{ gap: 6, marginTop: 10 }}><input type="checkbox" style={{ width: 'auto' }} checked={withQr} disabled={!payload} onChange={e => setWithQr(e.target.checked)} />
       לצרף את קוד ה-QR לדף (המורה סורקת ישירות מהמדריך)</label>
     {withQr && <p className="note" style={{ fontSize: 13 }}>🔒 הקישור מכיל את קוד ההרשמה שלכם{hasWifi ? ' ואת סיסמת הוויי-פיי שבקוד' : ''}. שלחו אותו רק למורים של בית הספר. בלי הסימון, המדריך נשלח בלי קוד ושולחים את הקוד בנפרד.</p>}
-    <InstallCard payload={payload} groups={groups} toast={toast} email={email} setEmail={setEmail} />
+    <InstallCard payload={payload} groups={groups} toast={toast} email={email} setEmail={setEmail} message={text} phone={targets.length === 1 ? targets[0].phone : ''} />
     <p className="muted" style={{ fontSize: 13 }}>בהדפסה ל-PDF ההדמיה המונפשת לא נכללת, רק השלבים{withQr ? ' וקוד ה-QR' : ''}.</p>
 
     <h3>💬 שליחה בוואטסאפ דרך המערכת</h3>
