@@ -25,6 +25,7 @@ import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.VideoView
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
@@ -65,6 +66,8 @@ class LauncherActivity : Activity() {
     private lateinit var brandTitle: TextView
     private lateinit var wifiBtn: TextView
     private lateinit var saver: ImageView
+    private lateinit var saverVideoBox: FrameLayout
+    private lateinit var saverVideo: VideoView
     private var saverIdx = 0
     private val saverTick = object : Runnable {
         override fun run() { checkSaver(); updateWifiBtn(); mainHandler.postDelayed(this, 5_000) }
@@ -205,8 +208,23 @@ class LauncherActivity : Activity() {
     private fun checkSaver() {
         val ss = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("settings")?.optJSONObject("screensaver")
         val files = File(filesDir, "ss").listFiles()?.sortedBy { it.name } ?: emptyList()
-        if (ss?.optBoolean("enabled") != true || files.isEmpty() || Prefs.adminMode) { saver.visibility = View.GONE; return }
+        val video = File(filesDir, "ssv/video").takeIf { it.length() > 0 && Prefs.ssVideo.isNotEmpty() }
+        if (ss?.optBoolean("enabled") != true || (files.isEmpty() && video == null) || Prefs.adminMode) { hideSaver(); return }
         val idle = System.currentTimeMillis() - Kiosk.lastTouch
+        // a video plays on a loop, muted, until someone touches the screen
+        if (video != null) {
+            if (saverVideoBox.visibility != View.VISIBLE && idle > ss.optInt("idle_min", 3) * 60_000L) {
+                saver.visibility = View.GONE
+                saverVideoBox.visibility = View.VISIBLE
+                runCatching {
+                    saverVideo.setVideoPath(video.path)
+                    saverVideo.setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); saverVideo.start() }
+                    saverVideo.setOnErrorListener { _, _, _ -> hideSaver(); true }
+                }.onFailure { hideSaver() }
+            }
+            return
+        }
+        saverVideoBox.visibility = View.GONE
         if (saver.visibility != View.VISIBLE) {
             if (idle > ss.optInt("idle_min", 3) * 60_000L) { saver.visibility = View.VISIBLE; saverShownAt = 0 } else return
         }
@@ -218,10 +236,18 @@ class LauncherActivity : Activity() {
         }
     }
 
+    private fun hideSaver() {
+        if (::saver.isInitialized) saver.visibility = View.GONE
+        if (::saverVideoBox.isInitialized && saverVideoBox.visibility != View.GONE) {
+            runCatching { saverVideo.stopPlayback() }
+            saverVideoBox.visibility = View.GONE
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         mainHandler.removeCallbacks(saverTick)
-        if (::saver.isInitialized) saver.visibility = View.GONE
+        hideSaver()
         // the screen just went to sleep on the home screen: that's not a student opening an app (installs may still run)
         val asleep = !getSystemService(android.os.PowerManager::class.java).isInteractive
         if (!asleep) { Kiosk.onHome = false; Kiosk.touched() }
@@ -717,6 +743,17 @@ class LauncherActivity : Activity() {
             setOnClickListener { visibility = View.GONE; Kiosk.touched() }
         }
         root.addView(saver, FrameLayout.LayoutParams(-1, -1))
+        saverVideo = VideoView(this)
+        saverVideoBox = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            visibility = View.GONE
+            isClickable = true
+            setOnClickListener { hideSaver(); Kiosk.touched() }
+            addView(saverVideo, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        }
+        // the video itself takes the touch too, so any touch closes it
+        saverVideo.setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_UP) { hideSaver(); Kiosk.touched() }; true }
+        root.addView(saverVideoBox, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
 

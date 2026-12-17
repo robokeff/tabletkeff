@@ -181,6 +181,13 @@ object Sync {
             want.forEachIndexed { i, u -> runCatching { Installer.download(u, File(dir, "$i.img")) } }
             Prefs.ssUrls = want.joinToString("|")
         }
+        // screen-saver video (a group's screensaver can be one looping video instead of pictures)
+        val vUrl = ss?.takeIf { it.optBoolean("enabled") }?.optString("video")?.takeIf { it.startsWith("http") } ?: ""
+        if (vUrl != Prefs.ssVideo) {
+            val vdir = File(ctx.filesDir, "ssv"); vdir.deleteRecursively(); vdir.mkdirs()
+            val ok = vUrl.isEmpty() || runCatching { Installer.download(vUrl, File(vdir, "video")) }.isSuccess
+            if (ok) Prefs.ssVideo = vUrl else File(vdir, "video").delete()
+        }
 
         // link icons for the home-screen tiles (cached by URL, only new ones are downloaded)
         runCatching {
