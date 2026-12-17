@@ -107,6 +107,10 @@ object Prefs {
     var appUpdatesNight: String
         get() = sp.getString("app_updates_night", "") ?: ""
         set(v) = sp.edit().putString("app_updates_night", v).apply()
+    /** When the "add Google account" screen was last opened (kept across restarts of the app). */
+    var accountOpenedAt: Long
+        get() = sp.getLong("account_opened_at", 0L)
+        set(v) = sp.edit().putLong("account_opened_at", v).apply()
     var accountPending: Boolean
         get() = sp.getBoolean("account_pending", false)
         set(v) = sp.edit().putBoolean("account_pending", v).apply()

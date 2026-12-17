@@ -472,6 +472,8 @@ class LauncherActivity : Activity() {
     private var accountAsks = 0
     private var accountAskDay = 0
     private fun maybeAskAccount() {
+        // a sign-in screen that was left without adding an account must not block the next ask
+        if (Prefs.accountPending && Kiosk.onHome) PlayInstaller.checkAccountDone(this)
         if (isFinishing || Prefs.adminMode || Prefs.accountPending || !Kiosk.onHome) return
         val prof = Prefs.lastSync?.optJSONObject("profile") ?: return
         if (prof.optJSONObject("settings")?.optBoolean("google_account_setup", true) == false) return

@@ -323,6 +323,7 @@ object PlayInstaller {
     fun openAddAccount(ctx: Context) {
         if (googleAccount(ctx) != null) return
         accountOpenedAt = System.currentTimeMillis()
+        Prefs.accountOpenedAt = accountOpenedAt
         emailDone = false
         Prefs.accountPending = true
         Prefs.adminUntil = System.currentTimeMillis() + 10 * 60_000L
@@ -394,7 +395,10 @@ object PlayInstaller {
         // account visible, or the admin finished the sign-in screens and came back home
         // (the home screen can flash for a moment between Google's sign-in screens: only after 3 minutes
         //  back home without an account do we give up and relock, so a slow sign-in is never cut off)
-        val back = accountOpenedAt > 0 && System.currentTimeMillis() - accountOpenedAt > 180_000
+        // after a restart of the app the time in memory is gone: use the saved one, so a skipped sign-in
+        // does not leave the tablet "waiting for the account" forever (then it never asked again)
+        val opened = if (accountOpenedAt > 0) accountOpenedAt else Prefs.accountOpenedAt
+        val back = System.currentTimeMillis() - opened > 180_000
         if (googleAccount(ctx) == null && !back) return
         accountOpenedAt = 0
         retryFailed()
