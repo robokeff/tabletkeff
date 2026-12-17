@@ -583,6 +583,7 @@ function SettingsTab({ draft, set }) {
         <input type="range" min="0" max="255" value={s.brightness || 0} onChange={e => set(['settings', 'brightness'], +e.target.value)} /> <span className="muted">{s.brightness ? Math.round(s.brightness / 2.55) + '%' : 'ללא שינוי'}</span></Row>
       <Row title="חסימת מצלמה" desc="חוץ מאפליקציות שסומן להן &quot;📷 מותר להשתמש במצלמה&quot; בדף אפליקציות"><Sw k="block_camera" /></Row>
       <Row title="חסימת בלוטות'" desc="אי אפשר להפעיל בלוטות' או לחבר מכשירים"><Sw k="block_bluetooth" /></Row>
+      <Row title="כפתור בלוטות' במסך הבית" desc={s.block_bluetooth ? "הבלוטות' חסום בפרופיל, לכן הכפתור לא יופיע" : "ליד כפתור הוויי-פיי: חיבור מקלדת, עכבר או אוזניות. יופיע רק מגרסת האפליקציה הבאה (אחרי אישור גוגל)"}><label className="switch"><input type="checkbox" disabled={!!s.block_bluetooth} checked={!!s.show_bluetooth && !s.block_bluetooth} onChange={e => set(['settings', 'show_bluetooth'], e.target.checked)} /><span /></label></Row>
       <Row title="וויי-פיי תמיד דלוק" desc="אם הוויי-פיי נכבה, הטאבלט מדליק אותו מחדש לבד"><label className="switch"><input type="checkbox" checked={s.keep_wifi_on !== false} onChange={e => set(['settings', 'keep_wifi_on'], e.target.checked)} /><span /></label></Row>
       <Row title="נעילת הגדרות וויי-פיי" desc="אי אפשר לכבות את הוויי-פיי או לשנות רשתות (חוץ ממסך הוויי-פיי של Tabletkeff)"><Sw k="lock_wifi" /></Row>
       <Row title="נעילת עוצמת קול"><Sw k="lock_volume" /></Row>

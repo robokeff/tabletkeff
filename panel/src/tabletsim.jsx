@@ -117,6 +117,7 @@ export function TabletSim({ draft, brands = [], library = [], toast, deviceName 
           {w.clock !== false && <span className="sim-clock"><b style={{ fontSize: hh < 70 ? Math.min(w.clock_size || 26, hh * .32) : (w.clock_size || 26) }}>{now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', hour12: false })}</b>
             {w.date !== false && hh >= 60 && <small>{DAYS[now.getDay()]} · {now.getDate()}.{now.getMonth() + 1}.{now.getFullYear()}{w.hebrew_date !== false ? ' · ' + hebDate(now) : ''}</small>}</span>}
           {!s.hide_wifi && w.wifi !== false && <span className="sim-wifi">📶 וויי-פיי</span>}
+          {s.show_bluetooth && !s.block_bluetooth && <span className="sim-wifi">🎧 בלוטות'</span>}
           <span className="sim-ic">⟳</span><span className="sim-ic">🧹</span><span className="sim-ic">⚙</span>
         </div>
         {w.greeting && <div className="sim-greet">{w.greeting_text || greet(now.getHours())}</div>}
