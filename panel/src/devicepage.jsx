@@ -198,7 +198,12 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
                 ['apps', '📦', 'סנכרון רשימת אפליקציות', () => cmd('sync_apps', {}, 'סנכרון')],
                 ['gacc', gAcc ? '✅' : '👤', gAcc ? `חשבון Google מחובר${d.info?.google_account ? ` · ${d.info.google_account}` : ''}` : 'חיבור חשבון Google', () => gAcc ? toast('חשבון Google כבר מחובר לטאבלט הזה') : cmd('add_google_account', {}, 'חשבון Google')],
                 ['a11y', d.info?.remote_ready ? '✅' : '♿', d.info?.remote_ready ? 'הנגישות של Tabletkeff דלוקה' : 'פתיחת מסך נגישות (להדלקת Tabletkeff)', () => cmd('open_a11y', {}, 'מסך נגישות')],
-                ['play', '📲', 'התקנת אפליקציות מהחנות', () => cmd('install_play', {}, 'התקנה מהחנות')],
+                ['play', '📲', 'התקנת אפליקציות מהחנות', async () => {
+                  // like the tablet's own button: lock the kiosk first. In admin mode the store page opens
+                  // but the agent can't find the Install button (seen on "בית 32")
+                  if (d.kiosk_state === 'admin') await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'relock', p_payload: {} })
+                  cmd('install_play', {}, 'התקנה מהחנות')
+                }],
                 ['appupd', '🔃', 'עדכון אפליקציות מהחנות עכשיו', () => cmd('update_apps', {}, 'עדכון אפליקציות')],
                 ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
                 ['clear', '🧹', 'ניקוי נתוני אפליקציה', () => { const t = prompt('שם החבילה (package)'); t && cmd('clear_app', { package: t.trim() }, 'ניקוי') }],
