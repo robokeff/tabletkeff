@@ -20,6 +20,7 @@ import { Brands } from './brands.jsx'
 import { Contracts, contractAlerts, ManagerApp } from './business.jsx'
 import { TeacherPage, TeacherLogin } from './sched.jsx'
 import { ErrorLog, useOpenErrors } from './errorlog.jsx'
+import { Backups } from './backups.jsx'
 import { Compete } from './compete.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -47,7 +48,7 @@ const NAV = [
   ['ראשי', [['devices', '📱', 'מכשירים'], ['alerts', '🔔', 'התראות'], ['map', '🗺️', 'מפה'], ['reports', '📊', 'דוחות']]],
   ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות'], ['compete', '🏆', 'תחרות שבועית']]],
   ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג']]],
-  ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['settings', '⚙️', 'הגדרות']]],
+  ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['backups', '💾', 'גיבויים'], ['settings', '⚙️', 'הגדרות']]],
 ]
 
 export default function App() {
@@ -173,6 +174,7 @@ export default function App() {
         {tab === 'enroll' && <Enroll {...ctx} />}
         {tab === 'log' && <Log {...ctx} />}
         {tab === 'errors' && <ErrorLog {...ctx} />}
+        {tab === 'backups' && <Backups {...ctx} />}
         {tab === 'alerts' && <Alerts {...ctx} />}
         {tab === 'reports' && <Reports {...ctx} />}
         {tab === 'auto' && <Automations {...ctx} />}
@@ -291,9 +293,11 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
   const [detail, setDetail] = useState(null)
   useEffect(() => { if (focus?.type === 'device') { const d = devices.find(x => x.id === focus.id); if (d) setDetail(d) } }, [focus?.at])
   const [modal, setModal] = useState(null)
+  const [showUnf, setShowUnf] = useState(false)
   const gName = id => groups.find(g => g.id === id)?.name
 
   const list = useMemo(() => devices.filter(d => {
+    if (!d.group_id && !d.info && d.last_seen && d.enrolled_at && Math.abs(new Date(d.last_seen) - new Date(d.enrolled_at)) < 5000 && Date.now() - new Date(d.enrolled_at) > 10 * 60e3) return false
     if (q && !`${d.name} ${d.model} ${d.ssid}`.toLowerCase().includes(q.toLowerCase())) return false
     if (fg === 'none' && d.group_id) return false
     if (fg !== 'all' && fg !== 'none' && d.group_id !== fg) return false
@@ -337,18 +341,54 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
   }
   async function update(patch, label) {
     const { error } = await sb.from('devices').update(patch).in('id', ids)
+    if (error) { toast(`השינוי לא נשמר (${ids.length} מכשירים): ${error.message}. נסו שוב בעוד רגע.`); load(); return }
     await sb.from('audit_log').insert({ action: label, details: { devices: ids, patch } })
-    if (!error && ('manual_state' in patch || 'group_id' in patch)) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
-    toast(error ? `שגיאה: ${error.message}` : 'עודכן'); load()
+    let sent = true
+    if ('manual_state' in patch || 'group_id' in patch) sent = !(await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })).error
+    toast(sent ? 'עודכן' : 'נשמר, אבל הרענון לטאבלטים לא נשלח. הם יתעדכנו בסנכרון הבא.'); load()
   }
 
   if (detail) return <DevicePage d={devices.find(x => x.id === detail.id) || detail} groups={groups} profiles={profiles} brands={brands} library={library} load={load} toast={toast} close={() => setDetail(null)} />
   const on = devices.filter(online).length
   const low = devices.filter(d => d.battery != null && d.battery < 20).length
-  const pending = devices.filter(d => !d.group_id).length
+  // an enrollment that never finished: the tablet got no answer (slow server) and enrolled again, so this row was never used
+  const unfinished = devices.filter(d => !d.group_id && !d.info && d.last_seen && d.enrolled_at &&
+    Math.abs(new Date(d.last_seen) - new Date(d.enrolled_at)) < 5000 && Date.now() - new Date(d.enrolled_at) > 10 * 60e3)
+  const unfinishedIds = new Set(unfinished.map(d => d.id))
+  // the same tablet (same serial number) listed more than once
+  const bySerial = {}
+  devices.forEach(d => { const s = d.info?.serial; if (s && s !== 'unknown') (bySerial[s] = bySerial[s] || []).push(d) })
+  const dupSerials = Object.entries(bySerial).filter(([, ds]) => ds.length > 1)
+  async function removeUnfinished() {
+    const names = unfinished.map(d => d.name).join(', ')
+    if (!confirm(`למחוק ${unfinished.length} רישומים שלא הושלמו?\n\n${names}\n\nאלה שורות שנוצרו כשהטאבלט נרשם ולא קיבל תשובה מהשרת, ואף טאבלט לא מחובר אליהן. הטאבלטים עצמם לא מושפעים.`)) return
+    const ids = unfinished.map(d => d.id)
+    const { error } = await sb.from('devices').delete().in('id', ids)
+    if (error) return toast(`המחיקה נכשלה: ${error.message}`)
+    await sb.from('audit_log').insert({ action: 'unfinished_enrollments_deleted', details: { devices: ids, names } })
+    toast(`נמחקו ${ids.length} רישומים שלא הושלמו`); load()
+  }
+  const pending = devices.filter(d => !d.group_id && !unfinishedIds.has(d.id)).length
 
   return (
     <>
+      {unfinished.length > 0 && <div className="card" style={{ borderRight: '4px solid var(--pink)' }}>
+        <b>⚠️ {unfinished.length} רישומים שלא הושלמו</b>
+        <p className="muted" style={{ margin: '6px 0' }}>טאבלט נרשם, לא קיבל תשובה מהשרת ונרשם שוב, ולכן נוצרה שורה שאף טאבלט לא מחובר אליה. הן לא נספרות כממתינות לשיוך.</p>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <button className="ghost small" onClick={() => setShowUnf(!showUnf)}>{showUnf ? 'הסתרה' : 'הצגת הרשימה'}</button>
+          <button className="pink small" onClick={removeUnfinished}>🗑️ מחיקת {unfinished.length} הרישומים</button></div>
+        {showUnf && <div className="muted" style={{ marginTop: 6 }}>{unfinished.map(d => `${d.name} (${new Date(d.enrolled_at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })})`).join(' · ')}</div>}
+      </div>}
+      {dupSerials.length > 0 && <div className="card" style={{ borderRight: '4px solid var(--pink)' }}>
+        <b>⚠️ אותו טאבלט מופיע יותר מפעם אחת (לפי המספר הסידורי)</b>
+        {dupSerials.map(([s, ds]) => <div key={s} style={{ marginTop: 6 }}>
+          <span className="muted">{s}: </span>
+          {ds.sort((a, b) => String(b.last_seen).localeCompare(String(a.last_seen))).map((d, i) =>
+            <a key={d.id} href="#" style={{ marginInlineEnd: 10 }} onClick={e => { e.preventDefault(); setDetail(d) }}>{d.name}{i === 0 ? ' (מחובר אחרון)' : ` (${ago(d.last_seen)})`}</a>)}
+        </div>)}
+        <p className="muted" style={{ margin: '6px 0 0' }}>הרשומה שמחוברת אחרונה היא הפעילה. אפשר לפתוח את הישנה ולמחוק אותה מתוך עמוד המכשיר.</p>
+      </div>}
       <div className="stats">
         <div className="stat" style={{ background: 'var(--navy)' }}>סה״כ מכשירים<b>{devices.length}</b></div>
         <div className="stat" style={{ background: 'var(--green)' }}>מחוברים עכשיו<b>{on}</b></div>
@@ -402,7 +442,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
                       await activateGroup(groups, v)
                       const { error } = await sb.from('devices').update({ group_id: v, status: 'active' }).eq('id', d.id)
                       if (!error) { await sb.from('audit_log').insert({ action: 'assign_group', details: { devices: [d.id], patch: { group_id: v } } }); await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' }) }
-                      toast(error ? `שגיאה: ${error.message}` : `שויך ל-${gName(v) || 'ללא קבוצה'}`); load()
+                      toast(error ? `השיוך של "${d.name}" לא נשמר: ${error.message}. נסו שוב בעוד רגע.` : `שויך ל-${gName(v) || 'ללא קבוצה'}`); load()
                     }} /></td>
                     <td className="muted">{profOf(d)?.name || '—'}</td>
                     <td><StatePill d={d} /></td>
@@ -429,7 +469,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
             <b>{ids.length} נבחרו:</b>
             <button className="ghost small act-toggle" onClick={() => setActOpen(!actOpen)}>{actOpen ? 'הסתרת הפעולות ▾' : 'הצגת הפעולות ▴'}</button>
             <button className="ghost small act-toggle" onClick={() => setSel(new Set())}>ביטול הבחירה ✕</button>
-            <GroupPick groups={groups} profiles={profiles} value={null} placeholder="שיוך לקבוצה…" onPick={v => { activateGroup(groups, v); update({ group_id: v, status: 'active' }, 'assign_group') }} />
+            <GroupPick groups={groups} profiles={profiles} value={null} placeholder="שיוך לקבוצה…" onPick={async v => { await activateGroup(groups, v); update({ group_id: v, status: 'active' }, 'assign_group') }} />
             <button className="yellow" onClick={() => setModal({ type: 'message' })}>💬 הודעה</button>
             <button className="green" onClick={() => update({ manual_state: 'open' }, 'force_open')}>פתיחה</button>
             <button className="pink" onClick={() => update({ manual_state: 'closed' }, 'force_close')}>סגירה</button>
@@ -578,14 +618,19 @@ function AddDevices({ g, groups, devices, close, load, toast }) {
       (!q || `${d.name} ${d.model || ''} ${d.ssid || ''} ${gName(d.group_id) || ''}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => (!!a.group_id - !!b.group_id) || String(b.enrolled_at || '').localeCompare(String(a.enrolled_at || '')))
   const toggle = id => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const [saving, setSaving] = useState(false)
   async function save() {
     const ids = [...sel]
-    const { error } = await sb.from('devices').update({ group_id: g.id }).in('id', ids)
-    if (!error) {
-      await sb.from('audit_log').insert({ action: 'assign_group', details: { group: g.name, devices: ids } })
-      await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
-    }
-    toast(error ? error.message : `${ids.length} טאבלטים נוספו ל"${g.name}"`); load(); close()
+    if (!ids.length) return
+    setSaving(true)
+    // same as assigning from the devices list: the tablet becomes active and an inactive group is turned on
+    await activateGroup(groups, g.id)
+    const { error } = await sb.from('devices').update({ group_id: g.id, status: 'active' }).in('id', ids)
+    setSaving(false)
+    if (error) { toast(`הטאבלטים לא נוספו ל"${g.name}": ${error.message}. נסו שוב בעוד רגע.`); return }
+    await sb.from('audit_log').insert({ action: 'assign_group', details: { group: g.name, devices: ids } })
+    await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
+    toast(`${ids.length} טאבלטים נוספו ל"${g.name}"`); load(); close()
   }
   return <div className="modal-bg" onClick={close}><div className="modal tall" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
     <h3 style={{ marginTop: 0 }}>➕ הוספת טאבלטים ל"{g.name}"</h3>
@@ -629,7 +674,15 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
   const [usedSnap] = useState(() => { try { return JSON.parse(localStorage.getItem('tk_g_used') || '{}') } catch { return {} } })
   const touchG = id => { try { const u = JSON.parse(localStorage.getItem('tk_g_used') || '{}'); u[id] = Date.now(); localStorage.setItem('tk_g_used', JSON.stringify(u)) } catch {} }
   const created = g => new Date(g.created_at || 0).getTime()
-  const list = groups.filter(g => (show === 'all' || (show === 'active' ? g.active : !g.active)) && (!q || g.name.includes(q)))
+  // search: every word must appear in the group's name, its profile's name or its notes (any order, no case, extra spaces ignored)
+  const norm = s => String(s || '').toLowerCase().replace(/["'״׳`]/g, '').replace(/\s+/g, ' ').trim()
+  const qWords = norm(q).split(' ').filter(Boolean)
+  const profName = g => profiles.find(p => p.id === g.profile_id)?.name || ''
+  const hit = g => !qWords.length || qWords.every(w => norm(`${g.name} ${profName(g)} ${g.notes || ''}`).includes(w))
+  const inShow = (g, k) => k === 'all' || (k === 'active' ? g.active : !g.active)
+  const found = groups.filter(hit)
+  const cnt = k => found.filter(g => inShow(g, k)).length
+  const list = found.filter(g => inShow(g, show))
     .sort((a, b) => gsort === 'az' ? a.name.localeCompare(b.name, 'he')
       : ((usedSnap[b.id] || 0) - (usedSnap[a.id] || 0)) || (created(b) - created(a)))
   async function add() {
@@ -658,11 +711,14 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
         <button className="ghost" onClick={() => setImporting(true)}>📥 ייבוא מאקסל</button>
         <div className="spacer" />
         <input placeholder="חיפוש קבוצה…" value={q} onChange={e => setQ(e.target.value)} />
-        {[['active', `פעילות (${groups.filter(g => g.active).length})`], ['inactive', `לא פעילות (${groups.filter(g => !g.active).length})`], ['all', `הכול (${groups.length})`]].map(([k, t]) =>
+        {[['active', `פעילות (${cnt('active')})`], ['inactive', `לא פעילות (${cnt('inactive')})`], ['all', `הכול (${cnt('all')})`]].map(([k, t]) =>
           <button key={k} className={show === k ? 'navy small' : 'ghost small'} onClick={() => setShow(k)}>{t}</button>)}
         <select value={gsort} onChange={e => setGsort(e.target.value)} title="מיון">
           <option value="recent">🕘 בשימוש אחרון</option><option value="az">א–ב</option></select>
       </div>
+      {qWords.length > 0 && !list.length && <div className="muted" style={{ margin: '0 0 12px' }}>
+        {found.length ? <>אין תוצאות ב"{show === 'active' ? 'פעילות' : 'לא פעילות'}" עבור "{q}", אבל נמצאו {found.length} בקטגוריה האחרת. <button className="ghost small" onClick={() => setShow('all')}>הצגת הכול</button></>
+          : <>לא נמצאה קבוצה עבור "{q}". אפשר לחפש לפי חלק מהשם, שם הפרופיל או ההערות.</>}</div>}
       <div className="gcards">{list.map(g => {
         const ds = devices.filter(d => d.group_id === g.id)
         const online = ds.filter(d => d.last_seen && Date.now() - new Date(d.last_seen) < 10 * 60e3).length
