@@ -1241,3 +1241,8 @@ html.a11y-nomotion .bpticker span { animation: none; padding: 0 8px; }
 .mbadge { position: absolute; top: 4px; right: 4px; background: #000a; color: #fff; border-radius: 6px; padding: 0 4px; font-size: 12px; }
 .mcheck { position: absolute; top: 12px; left: 12px; z-index: 1; } .mcheck input { width: auto; }
 .btnfile.small { padding: 4px 8px; font-size: 13px; }
+
+/* the group list of the bottom actions bar: the bar scrolls (overflow), so an absolute pop-up was cut off below it
+   and "שיוך לקבוצה…" did nothing. Open it as a floating window above the bar instead. */
+.actions .gpick-pop { position: fixed; top: auto; bottom: 84px; left: 50%; inset-inline-start: auto; transform: translateX(-50%); width: min(340px, 92vw); color: var(--navy); z-index: 60; }
+.actions .gpick-pop .gpick-list { max-height: min(300px, 45vh); }
