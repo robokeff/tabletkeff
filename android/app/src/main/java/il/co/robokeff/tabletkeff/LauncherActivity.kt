@@ -47,7 +47,8 @@ fun applyOrientation(a: Activity) {
 
 /** The kiosk home screen. */
 class LauncherActivity : Activity() {
-    private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null, val icon: String? = null, val missing: Boolean = false)
+    private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null, val icon: String? = null, val missing: Boolean = false,
+                                  val folder: String? = null, val emoji: String? = null, val fcolor: Int? = null)
 
     private lateinit var root: FrameLayout
     private lateinit var grid: GridView
@@ -65,12 +66,13 @@ class LauncherActivity : Activity() {
     private lateinit var logoView: ImageView
     private lateinit var brandTitle: TextView
     private lateinit var wifiBtn: TextView
+    private lateinit var btBtn: TextView
     private lateinit var saver: ImageView
     private lateinit var saverVideoBox: FrameLayout
     private lateinit var saverVideo: VideoView
     private var saverIdx = 0
     private val saverTick = object : Runnable {
-        override fun run() { checkSaver(); updateWifiBtn(); mainHandler.postDelayed(this, 5_000) }
+        override fun run() { checkSaver(); updateWifiBtn(); updateBtBtn(); mainHandler.postDelayed(this, 5_000) }
     }
     private lateinit var dateView: TextView
     private lateinit var tickerView: TextView
@@ -186,6 +188,12 @@ class LauncherActivity : Activity() {
         if (info.networkId == -1 || info.supplicantState != android.net.wifi.SupplicantState.COMPLETED) return false
         val cm = getSystemService(android.net.ConnectivityManager::class.java) ?: return true
         return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true }
+    }
+    /** Blue while Bluetooth is on, grey while it is off. */
+    private fun updateBtBtn() {
+        if (!::btBtn.isInitialized || btBtn.visibility != View.VISIBLE) return
+        val on = Bt.adapter(this)?.isEnabled == true
+        btBtn.background = rounded(if (on) Brand.BLUE else 0xFF9AA5B4.toInt(), dp(20).toFloat())
     }
     private fun updateWifiBtn() {
         if (!::wifiBtn.isInitialized) return
@@ -581,6 +589,18 @@ class LauncherActivity : Activity() {
             setOnClickListener { startActivity(Intent(this@LauncherActivity, WifiActivity::class.java)) }
         }
         header.addView(wifiBtn)
+        // Bluetooth (keyboard, mouse, headphones): shown only when the profile turns it on
+        btBtn = TextView(this).apply {
+            text = tr("בלוטות'"); textSize = 13f; setTextColor(Color.WHITE); isSingleLine = true
+            compoundDrawablePadding = dp(4)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_bluetooth, 0, 0, 0)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = rounded(Brand.BLUE, dp(20).toFloat())
+            contentDescription = tr("בלוטות'")
+            visibility = View.GONE
+            setOnClickListener { startActivity(Intent(this@LauncherActivity, BluetoothActivity::class.java)) }
+        }
+        header.addView(btBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
         // update button: refresh content now, and install a newer Tabletkeff if there is one
         updBtn = TextView(this).apply {
             text = "⟳"; textSize = 22f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
@@ -771,6 +791,8 @@ class LauncherActivity : Activity() {
         clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         status.text = dev?.optString("name").orEmpty()
 
+        btBtn.visibility = if (Bt.showButton(profile)) View.VISIBLE else View.GONE
+        updateBtBtn()
         wifiBtn.visibility = if ((profile?.optJSONObject("settings")?.optBoolean("hide_wifi", false) == true || profile?.optJSONObject("brand")?.optJSONObject("widgets")?.optBoolean("wifi", true) == false) && !Prefs.adminMode) View.GONE else View.VISIBLE
 
         // brand: header colour, title, logo
@@ -849,11 +871,21 @@ class LauncherActivity : Activity() {
         // tiles
         val list = mutableListOf<Tile>()
         var c = 0
+        val folders = profile?.optJSONArray("folders")
+        val folderIds = HashSet<String>(); val folderApps = HashSet<String>(); val folderIcons = HashMap<String, String>()
+        if (folders != null) for (i in 0 until folders.length()) folders.optJSONObject(i)?.let { f ->
+            folderIds += f.optString("id")
+            f.optJSONArray("apps")?.let { a -> for (j in 0 until a.length()) folderApps += a.optString(j) }
+        }
         profile?.optJSONArray("links")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val l = arr.optJSONObject(i) ?: continue
                 val url = l.optString("url").trim()
                 if (url.isEmpty() || !l.optBoolean("show", true)) continue  // hidden = allowed only
+                // folders: the server also sends each folder as a link tile (for v100); this version draws real folders instead
+                val fid = l.optString("folder").takeIf { it.isNotBlank() && it != "null" }
+                if (fid != null) { l.optString("icon").takeIf { it.startsWith("http") }?.let { folderIcons[fid] = it }; continue }
+                if (l.optString("in_folder").let { it.isNotBlank() && it != "null" } && folderIds.contains(l.optString("in_folder"))) continue
                 list += Tile(l.optString("title").ifBlank { url }, Brand.TILES[c++ % 4], link = url, icon = l.optString("icon").takeIf { it.startsWith("http") })
             }
         }
@@ -861,7 +893,7 @@ class LauncherActivity : Activity() {
             for (i in 0 until arr.length()) {
                 val a = arr.optJSONObject(i) ?: continue
                 val pkg = a.optString("package").trim()
-                if (pkg.isEmpty()) continue
+                if (pkg.isEmpty() || pkg in folderApps) continue  // apps inside a folder are shown in the folder
                 val installed = Installer.installedVersion(this, pkg) != null
                 // Play-store apps that are not on the tablet yet: the admin sees them (to install from Play), students don't
                 if (!installed && !Prefs.adminMode) continue
@@ -872,6 +904,19 @@ class LauncherActivity : Activity() {
         if (profile?.optJSONObject("settings")?.optBoolean("apps_first", false) == true) {
             val apps = list.filter { it.pkg != null }; val rest = list.filter { it.pkg == null }
             list.clear(); list.addAll(apps); list.addAll(rest)
+        }
+        // folders: one tile each (only if something in it can be shown), at the start or the end as the profile says
+        val ftiles = mutableListOf<Tile>()
+        if (folders != null) for (i in 0 until folders.length()) folders.optJSONObject(i)?.let { f ->
+            val id = f.optString("id"); if (id.isBlank() || folderItems(id).isEmpty()) return@let
+            val col = runCatching { Color.parseColor(f.optString("color")) }.getOrNull()
+            ftiles += Tile(f.optString("name").ifBlank { tr("תיקייה") }, col ?: Brand.TILES[c++ % 4], folder = id,
+                icon = folderIcons[id] ?: f.optString("icon").takeIf { it.startsWith("http") },
+                emoji = f.optString("emoji").takeIf { it.isNotBlank() && it != "null" } ?: "📁", fcolor = col)
+        }
+        if (ftiles.isNotEmpty()) {
+            if (profile?.optJSONObject("settings")?.optString("folders_pos", "start") == "end") list.addAll(ftiles)
+            else list.addAll(minOf(list.indexOfFirst { it.link?.contains("/tabletkeff/daily") == true } + 1, list.size), ftiles)
         }
         tiles = list
         // compact grid: column width follows the icon and text size, small gaps → as many tiles as possible
@@ -987,6 +1032,7 @@ class LauncherActivity : Activity() {
     private fun open(t: Tile) {
         if (!Prefs.adminMode && !Schedule.isOpen(Prefs.lastSync)) return
         Usage.add(if (t.link != null) "link" else "app", t.title, t.link ?: t.pkg ?: "")
+        if (t.folder != null) { openFolder(t); return }
         when {
             t.link != null -> startActivity(Intent(this, WebActivity::class.java).putExtra("url", t.link).putExtra("title", t.title))
             t.missing && t.pkg != null -> installFromPlay(t.pkg)
@@ -995,12 +1041,64 @@ class LauncherActivity : Activity() {
         }
     }
 
-    private inner class TileAdapter : BaseAdapter() {
-        override fun getCount() = tiles.size
-        override fun getItem(p: Int) = tiles[p]
+    /** What is inside a folder: the profile's links (with their title and picture) and the apps on this tablet. */
+    private fun folderItems(id: String): List<Tile> {
+        val prof = Prefs.lastSync?.optJSONObject("profile") ?: return emptyList()
+        val f = prof.optJSONArray("folders")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("id") == id } } ?: return emptyList()
+        fun key(u: String) = u.trim().replace(Regex("^https?://(www\\.)?", RegexOption.IGNORE_CASE), "").trimEnd('/')
+        val out = mutableListOf<Tile>(); var c = 0
+        val links = prof.optJSONArray("links")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+        f.optJSONArray("links")?.let { a -> for (j in 0 until a.length()) {
+            val u = a.optString(j); val l = links.firstOrNull { key(it.optString("url")) == key(u) && it.optString("folder").let { x -> x.isBlank() || x == "null" } }
+            val url = (l?.optString("url") ?: u).trim(); if (url.isEmpty()) continue
+            out += Tile(l?.optString("title")?.takeIf { it.isNotBlank() && it != "null" } ?: url, Brand.TILES[c++ % 4], link = url, icon = l?.optString("icon")?.takeIf { it.startsWith("http") })
+        } }
+        val apps = prof.optJSONArray("apps")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()
+        f.optJSONArray("apps")?.let { a -> for (j in 0 until a.length()) {
+            val pkg = a.optString(j); val ap = apps.firstOrNull { it.optString("package") == pkg } ?: continue
+            val installed = Installer.installedVersion(this, pkg) != null
+            if (!installed && !Prefs.adminMode) continue
+            out += Tile(ap.optString("name").ifBlank { pkg }, Brand.TILES[c++ % 4], pkg = pkg, icon = ap.optString("icon_url").takeIf { it.startsWith("http") }, missing = !installed)
+        } }
+        return out
+    }
+
+    private var folderDialog: AlertDialog? = null
+    /** A folder opens as a window over the home screen with its apps and links. */
+    private fun openFolder(t: Tile) {
+        val items = folderItems(t.folder ?: return)
+        if (items.isEmpty()) { Toast.makeText(this, tr("התיקייה ריקה"), Toast.LENGTH_SHORT).show(); return }
+        folderDialog?.dismiss()
+        val g = GridView(this).apply {
+            numColumns = GridView.AUTO_FIT
+            columnWidth = grid.columnWidth; horizontalSpacing = dp(tileGap); verticalSpacing = dp(tileGap)
+            stretchMode = GridView.STRETCH_SPACING_UNIFORM
+            setPadding(dp(16), dp(12), dp(16), dp(16)); clipToPadding = false
+            adapter = TileAdapter { items }
+        }
+        val titleView = TextView(this).apply {
+            text = (t.emoji?.let { "$it  " } ?: "") + t.title; textSize = 22f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(10))
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded((t.fcolor ?: Brand.NAVY) and 0x00FFFFFF or 0xEE000000.toInt(), dp(28).toFloat())
+            addView(titleView); addView(g, LinearLayout.LayoutParams(-1, -2))
+        }
+        val d = AlertDialog.Builder(this).setView(box).create()
+        g.setOnItemClickListener { _, _, pos, _ -> d.dismiss(); open(items[pos]) }
+        d.setOnShowListener { d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)) }
+        d.setOnDismissListener { if (folderDialog === d) folderDialog = null }
+        folderDialog = d
+        runCatching { d.show() }
+    }
+
+    private inner class TileAdapter(private val src: () -> List<Tile> = { tiles }) : BaseAdapter() {
+        override fun getCount() = src().size
+        override fun getItem(p: Int) = src()[p]
         override fun getItemId(p: Int) = p.toLong()
         override fun getView(p: Int, convert: View?, parent: ViewGroup?): View {
-            val t = tiles[p]
+            val t = src()[p]
             val box = LinearLayout(this@LauncherActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -1032,10 +1130,10 @@ class LauncherActivity : Activity() {
                 if (circle) { background = rounded(Color.WHITE, dp(iconSize).toFloat()); setPadding(dp(8), dp(8), dp(8), dp(8)); elevation = dp(4).toFloat() }
             }, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
             else box.addView(TextView(this@LauncherActivity).apply {
-                text = t.title.take(1); textSize = iconSize * 0.45f; setTextColor(Color.WHITE)
+                text = t.emoji ?: t.title.take(1); textSize = iconSize * 0.45f; setTextColor(Color.WHITE)
                 typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-                if (circle) { background = rounded(tileColors[p % tileColors.size], dp(iconSize).toFloat()); elevation = dp(4).toFloat() }
-            }, if (circle) LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)) else LinearLayout.LayoutParams(-2, -2))
+                if (circle || t.folder != null) { background = rounded(t.fcolor ?: tileColors[p % tileColors.size], dp(if (t.folder != null) 18 else iconSize).toFloat()); elevation = dp(4).toFloat() }
+            }, if (circle || t.folder != null) LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)) else LinearLayout.LayoutParams(-2, -2))
             box.addView(TextView(this@LauncherActivity).apply {
                 text = if (t.missing) "⬇ " + t.title + "\n" + tr("(להתקנה)") else t.title; textSize = tileText; setTextColor(if (tileStyle == "white") Brand.NAVY else Color.WHITE); gravity = Gravity.CENTER
                 if (tileStyle == "icon") setShadowLayer(8f, 0f, 2f, 0xCC000000.toInt())

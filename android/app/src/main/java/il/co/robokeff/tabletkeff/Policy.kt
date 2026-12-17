@@ -97,6 +97,8 @@ object Policy {
         if (PlayInstaller.storeOpen) apps += listOf("com.android.vending", "com.google.android.gms", "com.google.android.gsf")
         if (Prefs.adminMode || Prefs.accountPending) apps += listOf("com.google.android.gms", "com.google.android.gsf", "com.google.android.gsf.login",
             "com.android.vending", "com.google.android.setupwizard", "com.android.settings")
+        // pairing a Bluetooth keyboard / headphones: Android's own confirm window must be let in for a moment
+        if (Bt.systemWindowOpen) apps += listOf("com.android.settings", "com.android.bluetooth", "com.google.android.bluetooth")
         runCatching { dpm(ctx).setLockTaskPackages(admin(ctx), apps.distinct().toTypedArray()) }
     }
 
@@ -135,6 +137,8 @@ object Policy {
         restrict(UserManager.DISALLOW_INSTALL_APPS, s.optBoolean("block_installs", true) && !PlayInstaller.busy && !AppUpdates.inWindow(s))
         // advanced Android restrictions chosen in the panel: { "no_config_date_time": true, ... }
         s.optJSONObject("restrictions")?.let { r -> r.keys().forEach { k -> restrict(k, r.optBoolean(k)) } }
+        // password-saving exceptions: lift the block again if an allowed app / site is on screen right now
+        Passwords.update(ctx)
         runCatching { d.setDeviceOwnerLockScreenInfo(a, s.optString("lockscreen_message").takeIf { it.isNotBlank() && it != "null" }) }
         runCatching { d.setGlobalSetting(a, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, if (s.optBoolean("stay_on_charging", false)) "7" else "0") }
         // the short enrollment QR no longer carries a time zone: Israel unless the profile says otherwise
