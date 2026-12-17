@@ -16,7 +16,7 @@
   .x:active { transform: scale(.95); }
   #hero { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 4vh 4vw; text-align: center; }
   #hero .card { background: #fff; border-radius: 6vmin; padding: 4vmin 6vmin; box-shadow: 0 3vh 8vh #0008; animation: grow .7s cubic-bezier(.2, 1.4, .4, 1) both; }
-  #hero img { display: block; width: min(70vw, 62vh); height: auto; }
+  #hero img { display: block; width: min(80vw, 72vh); height: auto; } /* the logo carries the phone number */
   #hero .phone { font-size: clamp(28px, 6vmin, 64px); font-weight: 800; letter-spacing: 1px; direction: ltr; animation: rise .6s .35s both; }
   #hero .site { font-size: clamp(18px, 3vmin, 30px); opacity: .85; animation: rise .6s .5s both; }
   #hero .next { font-size: clamp(16px, 2.6vmin, 24px); opacity: .7; min-height: 1.4em; }
@@ -25,7 +25,7 @@
   #player iframe, #player video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
   #player .tag { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); right: 14px; display: flex; align-items: center; gap: 10px;
     background: #fffe; color: #1E2B3E; border-radius: 16px; padding: 8px 14px; font-weight: 700; font-size: 18px; z-index: 3; }
-  #player .tag img { height: 34px; width: auto; }
+  #player .tag img { height: 56px; width: auto; }
   #player .skip { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 4; border: 0; border-radius: 999px;
     background: #ffffffd9; color: #1E2B3E; font: 700 18px/1 inherit; padding: 12px 18px; cursor: pointer; }
   #err { color: #ffd2dc; font-size: 18px; }
@@ -38,12 +38,11 @@
 <button class="x" id="close" type="button" aria-label="סגירה">✕ סגירה</button>
 <div id="hero">
   <div class="card"><img src="logo.png" alt="רובוכיף" /></div>
-  <div class="phone">📞 054-9985605</div>
   <div class="site">robokeff.co.il · חדשנות ומצוינות טכנולוגית</div>
   <div class="next" id="next"></div>
   <div id="err" hidden></div>
 </div>
-<div id="player"><button class="skip" id="skip" type="button" hidden>הסרטון הבא ⏭</button><div class="tag"><img src="logo.png" alt="" />📞 054-9985605</div><div id="slot"></div></div>
+<div id="player"><button class="skip" id="skip" type="button" hidden>הסרטון הבא ⏭</button><div class="tag"><img src="logo.png" alt="" /></div><div id="slot"></div></div>
 <script src="errlog-page.js"></script>
 <script>
 const RPC = 'https://ewsmzimfccmnxpfjyoor.supabase.co/rest/v1/rpc/promo_playlist'
