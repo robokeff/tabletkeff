@@ -5,6 +5,7 @@ import { GroupOptions, GroupPick, activateGroup } from './App.jsx'
 import { RemoteScreen } from './remote.jsx'
 import { assignToGroup } from './naming.js'
 import { useGoogleAccounts, deviceGoogle } from './gaccounts.jsx'
+import { StoreSkips } from './storeskips.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -95,6 +96,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
               <button title="כיבוי מסך" onClick={() => cmd('lock', {}, 'כיבוי מסך')}>🔒</button>
             </div>
           </div>
+          <StoreSkips devices={[d]} groups={groups} profiles={profiles} toast={toast} deviceId={d.id} compact />
           <div className="dinfos">
             <Info icon="🏫" label="קבוצה">
               <GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => {
