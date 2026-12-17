@@ -111,6 +111,11 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
             <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>
             <Info icon="⚡" label="פקודות מיידיות">{d.info?.live ? "✓ מחובר – פקודות מגיעות תוך שנייה" : "לא מחובר – פקודות מגיעות בסנכרון הבא"}</Info>
             {p && <Info icon="🔑" label="קוד יציאה">{p.settings?.exit_code || "1234"}</Info>}
+            {'brightness' in d && <Info icon="🔆" label="בהירות מסך">
+              <select value={d.brightness ?? ''} onChange={e => patch({ brightness: e.target.value === '' ? null : +e.target.value }, 'brightness')}>
+                <option value="">כמו בקבוצה{g?.brightness ? ` (${g.brightness}%)` : ' (100%)'}</option>
+                {[100, 90, 80, 70, 60, 50, 40, 30].map(v => <option key={v} value={v}>{v}%</option>)}
+              </select></Info>}
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
             <Info icon="📶" label="וויי-פיי">{d.ssid ? `${d.ssid}${info.wifi_rssi ? ` · ${info.wifi_rssi} dBm` : ''}` : null}</Info>
             <Info icon="📱" label="דגם ומערכת">{[d.manufacturer, d.model].filter(Boolean).join(' ')} · אנדרואיד {d.android_version}</Info>
