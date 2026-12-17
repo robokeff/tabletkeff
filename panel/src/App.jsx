@@ -21,6 +21,8 @@ import { Contracts, contractAlerts, ManagerApp } from './business.jsx'
 import { TeacherPage, TeacherLogin } from './sched.jsx'
 import { ErrorLog, useOpenErrors } from './errorlog.jsx'
 import { Backups } from './backups.jsx'
+import { assignToGroup, planGroupRename } from './naming.js'
+import { MediaLibrary, GroupScreensaver } from './media.jsx'
 import { Compete } from './compete.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -47,7 +49,7 @@ function useToast() {
 const NAV = [
   ['ראשי', [['devices', '📱', 'מכשירים'], ['alerts', '🔔', 'התראות'], ['map', '🗺️', 'מפה'], ['reports', '📊', 'דוחות']]],
   ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות'], ['compete', '🏆', 'תחרות שבועית']]],
-  ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג']]],
+  ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג'], ['media', '🖼️', 'ספריית מדיה']]],
   ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['backups', '💾', 'גיבויים'], ['settings', '⚙️', 'הגדרות']]],
 ]
 
@@ -184,6 +186,7 @@ export default function App() {
         {tab === 'apps' && <AppsCenter {...ctx} />}
         {tab === 'videos' && <Videos {...ctx} />}
         {tab === 'brands' && <Brands {...ctx} />}
+        {tab === 'media' && <MediaLibrary {...ctx} />}
         {tab === 'contracts' && <Contracts {...ctx} />}
         {tab === 'settings' && <SettingsTab {...ctx} session={session} />}
           </main>
@@ -339,6 +342,15 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
     toast(error ? `שגיאה: ${error.message}` : `${label || 'הפקודה'} נשלחה ל-${ids.length} מכשירים`)
     load()
   }
+  // assigning several tablets: each one is named "<group> <n>" with the lowest free number
+  async function assignMany(v) {
+    const g = groups.find(x => x.id === v)
+    const { error, names } = await assignToGroup(ids, g)
+    if (error) { toast(`השיוך לא נשמר${names.length ? ` (${names.length} מתוך ${ids.length} כבר שויכו)` : ''}: ${error.message}. נסו שוב בעוד רגע.`); load(); return }
+    await sb.from('audit_log').insert({ action: 'assign_group', details: { devices: ids, patch: { group_id: v }, names } })
+    const sent = !(await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })).error
+    toast(`${ids.length} שויכו ל-${g?.name || 'ללא קבוצה'}${sent ? '' : '. הרענון לטאבלטים לא נשלח, והם יתעדכנו בסנכרון הבא.'}`); load()
+  }
   async function update(patch, label) {
     const { error } = await sb.from('devices').update(patch).in('id', ids)
     if (error) { toast(`השינוי לא נשמר (${ids.length} מכשירים): ${error.message}. נסו שוב בעוד רגע.`); load(); return }
@@ -440,9 +452,9 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
                       <div className="muted">{d.manufacturer} {d.model} · אנדרואיד {d.android_version}</div></td>
                     <td><GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => {
                       await activateGroup(groups, v)
-                      const { error } = await sb.from('devices').update({ group_id: v, status: 'active' }).eq('id', d.id)
-                      if (!error) { await sb.from('audit_log').insert({ action: 'assign_group', details: { devices: [d.id], patch: { group_id: v } } }); await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' }) }
-                      toast(error ? `השיוך של "${d.name}" לא נשמר: ${error.message}. נסו שוב בעוד רגע.` : `שויך ל-${gName(v) || 'ללא קבוצה'}`); load()
+                      const { error, names } = await assignToGroup([d.id], groups.find(x => x.id === v))
+                      if (!error) { await sb.from('audit_log').insert({ action: 'assign_group', details: { devices: [d.id], patch: { group_id: v }, names } }); await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' }) }
+                      toast(error ? `השיוך של "${d.name}" לא נשמר: ${error.message}. נסו שוב בעוד רגע.` : `שויך ל-${gName(v) || 'ללא קבוצה'}${names[0] ? ` בשם "${names[0].to}"` : ''}`); load()
                     }} /></td>
                     <td className="muted">{profOf(d)?.name || '—'}</td>
                     <td><StatePill d={d} /></td>
@@ -469,7 +481,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
             <b>{ids.length} נבחרו:</b>
             <button className="ghost small act-toggle" onClick={() => setActOpen(!actOpen)}>{actOpen ? 'הסתרת הפעולות ▾' : 'הצגת הפעולות ▴'}</button>
             <button className="ghost small act-toggle" onClick={() => setSel(new Set())}>ביטול הבחירה ✕</button>
-            <GroupPick groups={groups} profiles={profiles} value={null} placeholder="שיוך לקבוצה…" onPick={async v => { await activateGroup(groups, v); update({ group_id: v, status: 'active' }, 'assign_group') }} />
+            <GroupPick groups={groups} profiles={profiles} value={null} placeholder="שיוך לקבוצה…" onPick={async v => { await activateGroup(groups, v); assignMany(v) }} />
             <button className="yellow" onClick={() => setModal({ type: 'message' })}>💬 הודעה</button>
             <button className="green" onClick={() => update({ manual_state: 'open' }, 'force_open')}>פתיחה</button>
             <button className="pink" onClick={() => update({ manual_state: 'closed' }, 'force_close')}>סגירה</button>
@@ -625,10 +637,10 @@ function AddDevices({ g, groups, devices, close, load, toast }) {
     setSaving(true)
     // same as assigning from the devices list: the tablet becomes active and an inactive group is turned on
     await activateGroup(groups, g.id)
-    const { error } = await sb.from('devices').update({ group_id: g.id, status: 'active' }).in('id', ids)
+    const { error, names } = await assignToGroup(ids, g)
     setSaving(false)
-    if (error) { toast(`הטאבלטים לא נוספו ל"${g.name}": ${error.message}. נסו שוב בעוד רגע.`); return }
-    await sb.from('audit_log').insert({ action: 'assign_group', details: { group: g.name, devices: ids } })
+    if (error) { toast(`הטאבלטים לא נוספו ל"${g.name}"${names.length ? ` (${names.length} כבר נוספו)` : ''}: ${error.message}. נסו שוב בעוד רגע.`); load(); return }
+    await sb.from('audit_log').insert({ action: 'assign_group', details: { group: g.name, devices: ids, names } })
     await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
     toast(`${ids.length} טאבלטים נוספו ל"${g.name}"`); load(); close()
   }
@@ -665,6 +677,39 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
   const [q, setQ] = useState('')
   const [openG, setOpenG] = useState(new Set())
   const [addFor, setAddFor] = useState(null)
+  const [ssFor, setSsFor] = useState(null)
+  // quick delete: the group is hidden at once and deleted after a few seconds, so "בטל" can bring it back
+  const [delPend, setDelPend] = useState(null)
+  const DEL_SEC = 8
+  function askDelete(g) {
+    const n = devices.filter(d => d.group_id === g.id).length
+    if (!confirm(`למחוק את הקבוצה "${g.name}"?\n\n` + (n ? `${n} טאבלטים משויכים אליה. הם יחזרו ל"ממתינים לשיוך" ויפסיקו לקבל את הפרופיל שלה.` : 'אין בה טאבלטים.') +
+      '\nגם המורים, השעות והמיתוג של הקבוצה יימחקו.\n\nאחרי האישור יש ' + DEL_SEC + ' שניות לביטול.')) return
+    if (delPend) { clearTimeout(delPend.timer); doDelete(delPend.g) }
+    const timer = setTimeout(() => { doDelete(g); setDelPend(null) }, DEL_SEC * 1000)
+    setDelPend({ g, n, timer })
+  }
+  async function doDelete(g) {
+    // keep a copy of the group and its teachers in the log, so it can be restored by hand if needed
+    const { data: teachers } = await sb.from('teachers').select('*').eq('group_id', g.id)
+    const devs = devices.filter(d => d.group_id === g.id).map(d => ({ id: d.id, name: d.name }))
+    await sb.from('audit_log').insert({ action: 'groups_delete_quick', details: { group: g, teachers: teachers || [], devices: devs } })
+    const { error } = await sb.from('groups').delete().eq('id', g.id)
+    toast(error ? `המחיקה של "${g.name}" נכשלה: ${error.message}` : `הקבוצה "${g.name}" נמחקה`); load()
+  }
+  function undoDelete() { if (!delPend) return; clearTimeout(delPend.timer); toast(`המחיקה של "${delPend.g.name}" בוטלה`); setDelPend(null) }
+  // automatic names for the tablets already in a group, with a preview first
+  async function autoNames(g, ds) {
+    const plan = planGroupRename(g, ds)
+    if (!plan.length) return toast(`כל הטאבלטים ב"${g.name}" כבר בשם הקבוצה עם מספר`)
+    if (!confirm(`שמות אוטומטיים ל"${g.name}":\n\n${plan.map(p => `${p.from} ← ${p.to}`).join('\n')}\n\nלשנות?`)) return
+    for (const p of plan) {
+      const { error } = await sb.from('devices').update({ name: p.to }).eq('id', p.id)
+      if (error) { toast(`שינוי השם של "${p.from}" נכשל: ${error.message}`); return load() }
+    }
+    await sb.from('audit_log').insert({ action: 'auto_names', details: { group: g.name, changes: plan } })
+    toast(`${plan.length} שמות עודכנו`); load()
+  }
   const pendingCount = devices.filter(d => !d.group_id).length
   const toggleG = id => setOpenG(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   useEffect(() => { if (focus?.type === 'group') { const g = groups.find(x => x.id === focus.id); if (g) { setQ(g.name); setShow('all'); setOpenG(new Set([g.id])) } } }, [focus?.at])
@@ -682,7 +727,7 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
   const inShow = (g, k) => k === 'all' || (k === 'active' ? g.active : !g.active)
   const found = groups.filter(hit)
   const cnt = k => found.filter(g => inShow(g, k)).length
-  const list = found.filter(g => inShow(g, show))
+  const list = found.filter(g => inShow(g, show) && g.id !== delPend?.g.id)
     .sort((a, b) => gsort === 'az' ? a.name.localeCompare(b.name, 'he')
       : ((usedSnap[b.id] || 0) - (usedSnap[a.id] || 0)) || (created(b) - created(a)))
   async function add() {
@@ -742,11 +787,18 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
               {g.compete_on && <span className="pill" title="מצב תחרות דלוק">🏆 תחרות</span>}
               {(g.search_on || prof?.settings?.home_search) && <span className="pill" title="חיפוש משחקים במסך הבית">🔍 חיפוש</span>}
             </span>
+            <span className="gcard-del" role="button" tabIndex={0} title={`מחיקת הקבוצה "${g.name}"`}
+              onClick={e => { e.stopPropagation(); askDelete(g) }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); askDelete(g) } }}>🗑️</span>
             <span className="gcard-chev">{isOpen ? '▲' : '▼'}</span>
           </button>
           {isOpen && <div className="gcard-b">
             <div className="gfield"><label>מכשירים בקבוצה ({ds.length})</label>
               <button className="green small" onClick={() => setAddFor(g)}>➕ הוספת טאבלטים{pendingCount ? ` · ${pendingCount} ממתינים` : ''}</button></div>
+            {ds.length > 0 && <div className="gfield"><label>שמות הטאבלטים</label>
+              <button className="ghost small" onClick={() => autoNames(g, ds)} title="שם הקבוצה ומספר, למשל ‏פסגות 3">🔢 שמות אוטומטיים</button></div>}
+            <div className="gfield"><label>🖼️ שומר מסך</label>
+              <button className={g.screensaver?.enabled ? 'green small' : 'ghost small'} onClick={() => setSsFor(g)}>
+                {g.screensaver == null ? 'לפי הפרופיל' : g.screensaver.enabled === false ? 'כבוי' : `${(g.screensaver.items || []).length} קבצים`}</button></div>
             <div className="gfield"><label>שם</label><input defaultValue={g.name} onBlur={e => e.target.value !== g.name && patch(g, { name: e.target.value })} /></div>
             <div className="gfield"><label>פרופיל</label><select value={g.profile_id || ''} onChange={e => patch(g, { profile_id: e.target.value || null })}>
               <option value="">ללא פרופיל</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
@@ -809,14 +861,14 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
               }}>ידני</button></div></div>
             <div className="gfield wide"><label>מכשירים ({ds.length})</label>
               {ds.length ? <div className="gdevs">{ds.map(d => <span key={d.id} className={`pill ${d.last_seen && Date.now() - new Date(d.last_seen) < 10 * 60e3 ? 'p-open' : ''}`}>{d.name}{d.battery != null ? ` · ${d.battery}%` : ''}</span>)}</div> : <span className="muted">אין עדיין מכשירים בקבוצה</span>}</div>
-            <div className="gfield wide" style={{ alignItems: 'flex-end' }}><button className="ghost small danger" onClick={async () => {
-              if (!confirm(`למחוק את "${g.name}"? המכשירים יחזרו לממתינים.`)) return
-              await sb.from('groups').delete().eq('id', g.id); load()
-            }}>🗑 מחיקת הקבוצה</button></div>
+            <div className="gfield wide" style={{ alignItems: 'flex-end' }}><button className="ghost small danger" onClick={() => askDelete(g)}>🗑 מחיקת הקבוצה</button></div>
           </div>}
         </div>
       })}</div>
       {importing && <GroupImport groups={groups} profiles={profiles} close={() => setImporting(false)} load={load} toast={toast} />}
+      {ssFor && <GroupScreensaver g={groups.find(x => x.id === ssFor.id) || ssFor} close={() => setSsFor(null)} load={load} toast={toast} />}
+      {delPend && <div className="undo-bar">🗑️ הקבוצה "{delPend.g.name}" תימחק בעוד כמה שניות{delPend.n ? ` · ${delPend.n} טאבלטים יחזרו לממתינים` : ''}
+        <button className="small" onClick={undoDelete}>↩ בטל</button></div>}
       {addFor && <AddDevices g={addFor} groups={groups} devices={devices} close={() => setAddFor(null)} load={load} toast={toast} />}
       {lockFor && <GroupLock g={groups.find(x => x.id === lockFor.id) || lockFor} devices={devices} profiles={profiles} library={library} close={() => setLockFor(null)} load={load} toast={toast} />}
       {placeFor && <PlacePicker g={placeFor} close={() => setPlaceFor(null)} save={async v => { await patch(placeFor, v); toast('המיקום נשמר'); setPlaceFor(null) }} />}

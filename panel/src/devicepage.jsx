@@ -3,6 +3,7 @@ import { sb } from './supabase.js'
 import { shortUrl, fav } from './profiles.jsx'
 import { GroupOptions, GroupPick, activateGroup } from './App.jsx'
 import { RemoteScreen } from './remote.jsx'
+import { assignToGroup } from './naming.js'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -92,7 +93,12 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
           </div>
           <div className="dinfos">
             <Info icon="🏫" label="קבוצה">
-              <GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => { await activateGroup(groups, v); patch({ group_id: v, status: 'active' }, 'assign_group') }} /></Info>
+              <GroupPick groups={groups} profiles={profiles} value={d.group_id} onPick={async v => {
+                await activateGroup(groups, v)
+                const { error, names } = await assignToGroup([d.id], groups.find(x => x.id === v))
+                if (!error) { await sb.from('audit_log').insert({ action: 'assign_group', details: { devices: [d.id], patch: { group_id: v }, names } }); await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' }) }
+                toast(error ? `השיוך לא נשמר: ${error.message}. נסו שוב בעוד רגע.` : names[0] ? `שויך, והשם עכשיו "${names[0].to}"` : 'עודכן'); load()
+              }} /></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
             <Info icon="👤" label="חשבון Google">{gAcc ? <span className="pill p-open">✅ מחובר{d.info?.google_account ? ` · ${d.info.google_account}` : ''}</span> : <span className="pill p-pending">לא מחובר / לא זוהה</span>}</Info>
             {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">
