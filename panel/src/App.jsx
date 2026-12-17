@@ -706,8 +706,8 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
   function undoDelete() { if (!delPend) return; clearTimeout(delPend.timer); toast(`המחיקה של "${delPend.g.name}" בוטלה`); setDelPend(null) }
   // automatic names for the tablets already in a group, with a preview first
   async function autoNames(g, ds) {
-    const plan = planGroupRename(g, ds)
-    if (!plan.length) return toast(`כל הטאבלטים ב"${g.name}" כבר בשם הקבוצה עם מספר`)
+    const plan = planGroupRename(g, ds, groups.map(x => x.name))
+    if (!plan.length) return toast(`כל הטאבלטים ב"${g.name}" כבר בשם הקבוצה עם מספר, או בשם שנתתם להם`)
     if (!confirm(`שמות אוטומטיים ל"${g.name}":\n\n${plan.map(p => `${p.from} ← ${p.to}`).join('\n')}\n\nלשנות?`)) return
     for (const p of plan) {
       const { error } = await sb.from('devices').update({ name: p.to }).eq('id', p.id)
