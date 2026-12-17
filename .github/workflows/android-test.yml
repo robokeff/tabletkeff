@@ -33,13 +33,13 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: tabletkeff
-          TK_VERSION_CODE: '103'
-          TK_VERSION_NAME: '0.1.103-test'
+          TK_VERSION_CODE: '104'
+          TK_VERSION_NAME: '0.1.104-test'
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Test release (prerelease, not latest, not announced)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk tabletkeff-test.apk
-          TAG="test-103-${GITHUB_SHA::7}"
+          TAG="test-104-${GITHUB_SHA::7}"
           gh release create "$TAG" tabletkeff-test.apk --target "$GITHUB_SHA" --title "TEST $TAG (one tablet only)" --notes "גרסת בדיקה. לא מפורסמת לטאבלטים." --prerelease --latest=false
