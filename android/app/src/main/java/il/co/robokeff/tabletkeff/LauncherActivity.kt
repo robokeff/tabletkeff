@@ -790,7 +790,7 @@ class LauncherActivity : Activity() {
         clock.visibility = if (w?.optBoolean("clock", true) != false) View.VISIBLE else View.GONE
         clock.textSize = (w?.optInt("clock_size", 26) ?: 26).toFloat()
         dateView.visibility = if (w?.optBoolean("date", true) != false) View.VISIBLE else View.GONE
-        dateView.text = tr(arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]) + " · " + SimpleDateFormat("d.M.yyyy", Locale.getDefault()).format(Date()) +
+        dateView.text = "📅 " + tr(arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]) + " · " + SimpleDateFormat("d.M.yyyy", Locale.getDefault()).format(Date()) +
             (if (w?.optBoolean("hebrew_date", true) != false) " · " + hebrewDate() else "")
         batteryView.visibility = if (w?.optBoolean("battery", true) != false) View.VISIBLE else View.GONE
         registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { b ->
