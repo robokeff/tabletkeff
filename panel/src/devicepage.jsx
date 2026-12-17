@@ -4,6 +4,7 @@ import { shortUrl, fav } from './profiles.jsx'
 import { GroupOptions, GroupPick, activateGroup } from './App.jsx'
 import { RemoteScreen } from './remote.jsx'
 import { assignToGroup } from './naming.js'
+import { useGoogleAccounts, deviceGoogle } from './gaccounts.jsx'
 
 const ONLINE_MS = 3 * 60 * 1000
 const online = d => d.last_seen && Date.now() - new Date(d.last_seen) < ONLINE_MS
@@ -29,6 +30,8 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
   const [apkPick, setApkPick] = useState(false)
   const gAcc = !!d.info?.google_account || Object.values(d.info?.play_status || {}).some(v => ['installed', 'installing', 'updated', 'updating', 'up to date'].includes(v))
   const [tab, setTab] = useState('overview')
+  const [gaccs] = useGoogleAccounts()
+  const gInfo = deviceGoogle(d, gaccs || [])
   const [remote, setRemote] = useState(false)
   const [wipeAsk, setWipeAsk] = useState(false)
   const [cmds, setCmds] = useState([])
@@ -101,6 +104,8 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
               }} /></Info>
             <Info icon="🧩" label="פרופיל">{p?.name || 'ללא'}</Info>
             <Info icon="👤" label="חשבון Google">{gAcc ? <span className="pill p-open">✅ מחובר{d.info?.google_account ? ` · ${d.info.google_account}` : ''}</span> : <span className="pill p-pending">לא מחובר / לא זוהה</span>}</Info>
+            <Info icon="📧" label="חשבון ששובץ">{gInfo.assigned ? <span dir="ltr">{gInfo.assigned.email}</span> : 'עוד לא שובץ'}
+              {gInfo.mismatch && <div className="warn-text" style={{ fontSize: 13 }}>⚠️ בטאבלט מחובר חשבון אחר: <span dir="ltr">{gInfo.actual}</span></div>}</Info>
             {d.info?.play_status && Object.keys(d.info.play_status).length > 0 && <Info icon="📲" label="התקנות מהחנות">
               {Object.entries(d.info.play_status).map(([k, v]) => <div key={k} style={{ fontSize: 12 }} dir="ltr">{k.split('.').slice(-1)[0]}: {({ installing: '⏳ מותקנת', installed: '✓ הותקנה', 'checking update': '⏳ בודקת עדכון', updating: '⏳ מתעדכנת', updated: '✓ עודכנה', 'up to date': '✓ מעודכנת' })[v] || (v.startsWith('failed: paid') ? '💳 בתשלום – צריך לקנות' : v.startsWith('failed') ? '✕ נכשלה' : v.includes('google') ? (v.startsWith('failed') ? '✕ אין חשבון Google בחנות' : 'מחכה לחשבון Google') : v.includes('quiet') ? '⏳ מחכה לרגע שקט במסך הבית' : v.includes('using') ? '⏳ מחכה – הטאבלט בשימוש' : v.startsWith('failed: not available') ? '✕ לא זמינה למכשיר הזה' : v.includes('accessibility') ? 'מחכה לנגישות' : v)}</div>)}</Info>}
             <Info icon="🖥️" label="שליטה מרחוק">{d.info?.remote_ready ? '✓ מוכן' : 'צריך להפעיל נגישות פעם אחת'}</Info>

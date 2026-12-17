@@ -23,6 +23,7 @@ import { ErrorLog, useOpenErrors } from './errorlog.jsx'
 import { Backups } from './backups.jsx'
 import { assignToGroup, planGroupRename } from './naming.js'
 import { MediaLibrary, GroupScreensaver } from './media.jsx'
+import { GoogleAccounts } from './gaccounts.jsx'
 import { Compete } from './compete.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -50,7 +51,7 @@ const NAV = [
   ['ראשי', [['devices', '📱', 'מכשירים'], ['alerts', '🔔', 'התראות'], ['map', '🗺️', 'מפה'], ['reports', '📊', 'דוחות']]],
   ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות'], ['compete', '🏆', 'תחרות שבועית']]],
   ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג'], ['media', '🖼️', 'ספריית מדיה']]],
-  ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['backups', '💾', 'גיבויים'], ['settings', '⚙️', 'הגדרות']]],
+  ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['gaccounts', '👤', 'חשבונות Google'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['backups', '💾', 'גיבויים'], ['settings', '⚙️', 'הגדרות']]],
 ]
 
 export default function App() {
@@ -187,6 +188,7 @@ export default function App() {
         {tab === 'videos' && <Videos {...ctx} />}
         {tab === 'brands' && <Brands {...ctx} />}
         {tab === 'media' && <MediaLibrary {...ctx} />}
+        {tab === 'gaccounts' && <GoogleAccounts {...ctx} />}
         {tab === 'contracts' && <Contracts {...ctx} />}
         {tab === 'settings' && <SettingsTab {...ctx} session={session} />}
           </main>
