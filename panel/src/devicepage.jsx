@@ -61,7 +61,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
   }
   const dist = g?.lat && d.lat ? distM(g.lat, g.lng, d.lat, d.lng) : null
   const st = { pending: '⏳ ממתין', sent: '📤 נשלח', done: '✓ בוצע', failed: '✗ נכשל' }
-  const names = { message: 'הודעה', lock: 'כיבוי מסך', reboot: 'אתחול', wipe: 'איפוס', refresh: 'רענון', buzz: 'צלצול', unlock_kiosk: 'פתיחת קיוסק', relock: 'נעילת קיוסק', clear_app: 'ניקוי נתוני אפליקציה', install: 'התקנה', uninstall: 'הסרה', update_agent: 'עדכון Tabletkeff', sync_apps: 'סנכרון אפליקציות', add_google_account: 'חיבור חשבון Google', install_play: 'התקנה מחנות Play', restart_app: 'הפעלה מחדש של Tabletkeff' }
+  const names = { message: 'הודעה', lock: 'כיבוי מסך', reboot: 'אתחול', wipe: 'איפוס', refresh: 'רענון', buzz: 'צלצול', unlock_kiosk: 'פתיחת קיוסק', relock: 'נעילת קיוסק', clear_app: 'ניקוי נתוני אפליקציה', install: 'התקנה', uninstall: 'הסרה', update_agent: 'עדכון Tabletkeff', sync_apps: 'סנכרון אפליקציות', add_google_account: 'חיבור חשבון Google', install_play: 'התקנה מחנות Play', restart_app: 'הפעלה מחדש של Tabletkeff', open_a11y: 'פתיחת מסך נגישות' }
   const homeLinks = (p?.links || []).filter(l => l.show !== false)
   const apps = (d.installed_apps || []).filter(a => !aq || `${a.name} ${a.package}`.toLowerCase().includes(aq.toLowerCase()))
 
@@ -197,6 +197,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
                 ['relock', '🔐', 'נעילת קיוסק', () => cmd('relock', {}, 'נעילת קיוסק')],
                 ['apps', '📦', 'סנכרון רשימת אפליקציות', () => cmd('sync_apps', {}, 'סנכרון')],
                 ['gacc', gAcc ? '✅' : '👤', gAcc ? `חשבון Google מחובר${d.info?.google_account ? ` · ${d.info.google_account}` : ''}` : 'חיבור חשבון Google', () => gAcc ? toast('חשבון Google כבר מחובר לטאבלט הזה') : cmd('add_google_account', {}, 'חשבון Google')],
+                ['a11y', d.info?.remote_ready ? '✅' : '♿', d.info?.remote_ready ? 'הנגישות של Tabletkeff דלוקה' : 'פתיחת מסך נגישות (להדלקת Tabletkeff)', () => cmd('open_a11y', {}, 'מסך נגישות')],
                 ['play', '📲', 'התקנת אפליקציות מהחנות', () => cmd('install_play', {}, 'התקנה מהחנות')],
                 ['appupd', '🔃', 'עדכון אפליקציות מהחנות עכשיו', () => cmd('update_apps', {}, 'עדכון אפליקציות')],
                 ['update', '⬆️', 'עדכון Tabletkeff', () => cmd('update_agent', {}, 'עדכון')],
