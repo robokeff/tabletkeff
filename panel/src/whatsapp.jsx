@@ -20,9 +20,9 @@ export function WhatsAppBox({ toast }) {
     if (error) return toast(error.message)
     setC(data); setF({ id_instance: data.id_instance || '', api_url: data.api_url, admin_phone: data.admin_phone || '', enabled: data.enabled, alerts: data.alerts || {},
       min_gap_sec: data.min_gap_sec, max_hour: data.max_hour, max_day: data.max_day, quiet_from: data.quiet_from, quiet_to: data.quiet_to })
-    return data
     const r = await sb.from('wa_outbox').select('id,to_phone,kind,status,error,created_at').order('id', { ascending: false }).limit(8)
     setLog(r.data || [])
+    return data
   }
   useEffect(() => { load() }, [])
   async function save(extra = {}) {
@@ -52,7 +52,7 @@ export function WhatsAppBox({ toast }) {
   const paused = c.paused_until && new Date(c.paused_until) > new Date()
   const ready = c.has_token && f.id_instance
   const st = { sent: '✅', failed: '❌', sending: '⏳', pending: '🕓', skipped: '⏭' }
-  const kinds = { alert: 'התראה', teacher: 'מורה', test: 'בדיקה', manual: 'ידני', contract: 'חוזה' }
+  const kinds = { alert: 'התראה', teacher: 'מורה', test: 'בדיקה', manual: 'ידני', contract: 'חוזה', guide: 'מדריך התקנה' }
   return <div className="card">
     <div className="row"><h3 style={{ margin: 0, flex: 1 }}>💬 וואטסאפ (Green API)</h3>
       <span className={'pill ' + (c.enabled && ready ? 'ok' : '')}>{c.enabled && ready ? 'פעיל' : ready ? 'כבוי' : 'לא מחובר'}</span></div>

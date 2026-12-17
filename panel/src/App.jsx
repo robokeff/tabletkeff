@@ -25,6 +25,7 @@ import { assignToGroup, planGroupRename } from './naming.js'
 import { MediaLibrary, GroupScreensaver } from './media.jsx'
 import { GoogleAccounts } from './gaccounts.jsx'
 import { Compete } from './compete.jsx'
+import { TeacherGuide } from './teacherguide.jsx'
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const ONLINE_MS = 3 * 60 * 1000
@@ -1055,6 +1056,7 @@ function Enroll({ settings, groups = [], load, toast }) {
         <p className="muted" style={{ fontSize: 12 }}>טיפים לסריקה: בהירות מסך מלאה, מרחק של כ-20–30 ס״מ, בלי השתקפות. וויי-פיי בתוך הקוד הופך אותו לצפוף יותר – אפשר גם להתחבר ידנית לפני הסריקה.</p>
         {full && <div className="qrfull" onClick={() => setFull(false)}><img src={img} alt="QR" /><span>לחיצה לסגירה</span></div>}
       </div>
+      <TeacherGuide payload={payload} hasWifi={!!(ssid && pass)} groups={groups} toast={toast} />
     </div>
   )
 }

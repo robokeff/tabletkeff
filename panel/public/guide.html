@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>מדריך התקנת טאבלט – Tabletkeff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#1e2b3e;--blue:#5ab9e9;--green:#8eb946;--pink:#d85984;--yellow:#f2b945;--line:#e3eaf2;--muted:#6b7a8f}
+*{box-sizing:border-box}
+body{margin:0;font-family:Rubik,Arial,sans-serif;color:var(--navy);background:linear-gradient(#eaf6fd,#fff 320px);line-height:1.6}
+.wrap{max-width:980px;margin:0 auto;padding:18px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+header img{width:64px;height:auto}
+header h1{margin:0;font-size:28px}
+header p{margin:0;color:var(--muted)}
+.card{background:#fff;border-radius:22px;padding:18px 20px;box-shadow:0 8px 24px rgba(30,43,62,.07);margin:16px 0}
+.card h2{margin:0 0 10px;font-size:22px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.btn{border:0;border-radius:12px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--blue);color:#fff;text-decoration:none;display:inline-block}
+.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line)}
+.time{display:inline-block;background:#eef5fb;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:600}
+.need{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}
+.need div{background:#f7fafd;border-radius:14px;padding:10px 12px;font-size:15px}
+.need b{display:block;font-size:22px}
+
+/* ---------- the simulation ---------- */
+.sim{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:center}
+@media(max-width:760px){.sim{grid-template-columns:1fr}}
+.tablet{position:relative;aspect-ratio:16/10;background:#222b38;border-radius:26px;padding:16px;box-shadow:0 14px 30px rgba(30,43,62,.25)}
+.screen{position:relative;width:100%;height:100%;border-radius:12px;overflow:hidden;background:#fff}
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;transition:opacity .5s;text-align:center;padding:14px}
+.scene.on{opacity:1}
+.scene h3{margin:0;font-size:clamp(16px,2.6vw,26px)}
+.scene p{margin:0;font-size:clamp(12px,1.6vw,16px);color:var(--muted)}
+.s-reset{background:#10151d;color:#fff}.s-reset p{color:#9fb0c4}
+.bar{width:60%;height:10px;border-radius:9px;background:#2d3949;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:9px}
+.scene.on .bar i{animation:fill 3.4s linear forwards}
+@keyframes fill{to{width:100%}}
+.s-welcome{background:linear-gradient(#dff1fb,#fff)}
+.hello{font-size:clamp(22px,4vw,40px);font-weight:800}
+.tapspot{position:relative;width:70px;height:70px}
+.tapspot i{position:absolute;inset:0;border-radius:50%;border:4px solid var(--pink);opacity:0}
+.scene.on .tapspot i{animation:tap .55s ease-out 6}
+@keyframes tap{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.2);opacity:0}}
+.count{font-weight:800;color:var(--pink);font-size:clamp(14px,2vw,20px)}
+.s-camera{background:#0d1117;color:#fff}.s-camera p{color:#9fb0c4}
+.viewfinder{position:relative;width:38%;aspect-ratio:1;border-radius:14px;background:#fff;display:grid;place-items:center;overflow:hidden}
+.viewfinder .qr{width:78%;aspect-ratio:1;background:
+ conic-gradient(from 90deg at 30% 30%,#000 25%,#fff 0) 0 0/20% 20%;opacity:.9;border-radius:4px}
+.viewfinder::after{content:"";position:absolute;inset:0;border:4px solid var(--green);border-radius:14px}
+.scan{position:absolute;left:0;right:0;height:4px;background:var(--green);box-shadow:0 0 12px var(--green);top:0}
+.scene.on .scan{animation:scan 1.4s ease-in-out infinite alternate}
+@keyframes scan{to{top:96%}}
+.s-org{background:#fff}
+.org{width:56px;height:56px;border-radius:50%;background:#eef5fb;display:grid;place-items:center;font-size:30px}
+.pill{display:inline-block;border-radius:999px;padding:6px 16px;font-weight:600;background:var(--blue);color:#fff;font-size:clamp(12px,1.6vw,16px)}
+.s-wait{background:linear-gradient(#f3f8fc,#fff)}
+.spin{width:44px;height:44px;border-radius:50%;border:5px solid #dbe8f3;border-top-color:var(--blue)}
+.scene.on .spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.s-a11y{background:#fff;align-items:stretch}
+.a11y-row{display:flex;align-items:center;gap:10px;border-radius:14px;background:#f7fafd;padding:12px 16px;max-width:420px;margin:0 auto;width:100%}
+.a11y-row span{flex:1;text-align:start;font-weight:600}
+.sw{width:54px;height:30px;border-radius:999px;background:#c9d3de;position:relative;transition:background .3s}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:right .3s}
+.scene.on .sw{animation:swbg .1s 1.4s forwards}
+.scene.on .sw::after{animation:swknob .3s 1.4s forwards}
+@keyframes swbg{to{background:var(--green)}}
+@keyframes swknob{to{right:27px}}
+.s-google{background:#fff}
+.field{width:min(380px,80%);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;text-align:start;font-size:clamp(12px,1.6vw,16px);direction:ltr}
+.field.pw{color:#b5c0cd}
+.s-apps{background:linear-gradient(#eaf6fd,#fff)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(420px,85%)}
+.tiles i{aspect-ratio:1;border-radius:14px;opacity:0;transform:scale(.6)}
+.scene.on .tiles i{animation:pop .4s forwards}
+.tiles i:nth-child(1){background:var(--blue);animation-delay:.3s!important}.tiles i:nth-child(2){background:var(--pink);animation-delay:.8s!important}
+.tiles i:nth-child(3){background:var(--green);animation-delay:1.3s!important}.tiles i:nth-child(4){background:var(--yellow);animation-delay:1.8s!important}
+.tiles i:nth-child(5){background:var(--green);animation-delay:2.3s!important}.tiles i:nth-child(6){background:var(--yellow);animation-delay:2.8s!important}
+.tiles i:nth-child(7){background:var(--blue);animation-delay:3.3s!important}.tiles i:nth-child(8){background:var(--pink);animation-delay:3.8s!important}
+@keyframes pop{to{opacity:1;transform:scale(1)}}
+.caption{font-size:18px}
+.caption .n{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;margin-inline-end:6px}
+.caption b{display:block;font-size:20px;margin:8px 0 4px}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.dots button{width:30px;height:30px;border-radius:50%;border:0;background:#e3eaf2;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--navy)}
+.dots button.on{background:var(--blue);color:#fff}
+.ctrl{display:flex;gap:8px;margin-top:10px}
+
+/* ---------- the steps ---------- */
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:48px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+ol.steps>li:last-child{border-bottom:0}
+ol.steps>li::before{content:counter(s);width:42px;height:42px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;font-size:20px;display:grid;place-items:center}
+ol.steps>li.mine::before{background:var(--pink)}
+ol.steps h3{margin:6px 0 4px;font-size:19px}
+ol.steps p{margin:4px 0}
+ol.steps ul{margin:4px 0;padding-inline-start:20px}
+.who{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 10px;background:#eef5fb;margin-inline-start:6px;vertical-align:2px}
+.who.us{background:#fde8ef;color:#a83a61}
+.tip{background:#fff8e6;border-radius:12px;padding:8px 12px;font-size:15px;margin-top:6px}
+.warn{background:#fdecec;border-radius:12px;padding:8px 12px;font-size:15px;margin-top:6px}
+
+/* ---------- QR ---------- */
+.qrbox{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#qr{width:300px;max-width:100%;background:#fff;border-radius:14px;padding:10px;border:1.5px solid var(--line)}
+#qr img,#qr canvas{width:100%;height:auto;image-rendering:pixelated;display:block}
+.qrfull{position:fixed;inset:0;background:#fff;z-index:9;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;cursor:zoom-out}
+.qrfull.on{display:flex}
+.qrfull img{width:min(92vw,92vh);image-rendering:pixelated}
+
+details{background:#f7fafd;border-radius:14px;padding:10px 14px;margin:8px 0}
+details summary{cursor:pointer;font-weight:600}
+footer{color:var(--muted);font-size:13px;text-align:center;margin:20px 0}
+
+@media print{
+  body{background:#fff}
+  .tools,.ctrl,.dots,.no-print,.qrfull{display:none!important}
+  .card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}
+  .sim-card{display:none}
+  ol.steps>li{break-inside:avoid}
+  details{display:block}details>*{display:block}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="logo.png" alt="רובוכיף">
+    <div>
+      <h1>מדריך התקנת טאבלט למורים</h1>
+      <p>Tabletkeff · רובוכיף</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <p style="margin:0 0 6px">שלום! המדריך הזה מסביר איך מכינים טאבלט חדש לכיתה עם קוד ה-QR שקיבלתם מאיתנו. אחרי ההתקנה אנחנו מחברים אותו לבית הספר מרחוק, והוא מתקין לבד את כל האפליקציות.</p>
+    <span class="time">⏱ בערך 10 דקות לטאבלט</span>
+    <div class="need">
+      <div><b>🔌</b>טאבלט טעון (לפחות 50%) ומחובר לחשמל</div>
+      <div><b>📶</b>שם וסיסמה של הוויי-פיי בבית הספר</div>
+      <div><b>📱</b>קוד ה-QR שקיבלתם (על מסך אחר או מודפס)</div>
+      <div><b>🔑</b>הסיסמה של חשבון Google שנמסרה לכם</div>
+    </div>
+    <div class="tools">
+      <button class="btn" onclick="window.print()">🖨️ הדפסה / שמירה כ-PDF</button>
+      <a class="btn ghost" href="#steps">⬇ לשלבים</a>
+      <a class="btn ghost" href="#qr-card" id="go-qr" hidden>📷 לקוד ה-QR</a>
+    </div>
+  </div>
+
+  <div class="card sim-card">
+    <h2>🎬 הדמיה: כך זה נראה</h2>
+    <div class="sim">
+      <div class="tablet"><div class="screen" id="screen">
+        <div class="scene s-reset"><h3>איפוס להגדרות יצרן</h3><p>הגדרות ← ניהול כללי ← איפוס ← איפוס נתוני יצרן</p><div class="bar"><i></i></div></div>
+        <div class="scene s-welcome"><div class="hello">ברוכים הבאים</div><div class="tapspot"><i></i></div><div class="count">👆 6 הקשות מהירות באותו מקום</div></div>
+        <div class="scene s-camera"><div class="viewfinder"><div class="qr"></div><div class="scan"></div></div><p>מכוונים את המצלמה לקוד ה-QR</p></div>
+        <div class="scene s-org"><div class="org">🏫</div><h3>המכשיר הזה שייך לארגון</h3><p>Tabletkeff יורדת ומותקנת לבד</p><span class="pill">אישור / הבא</span></div>
+        <div class="scene s-wait"><div class="spin"></div><h3>ממתין לשיוך</h3><p>אנחנו מחברים את הטאבלט לבית הספר מרחוק</p></div>
+        <div class="scene s-a11y"><h3>הפעלת Tabletkeff בנגישות</h3><div class="a11y-row"><span>Tabletkeff</span><div class="sw"></div></div><p>מדליקים את המתג ולוחצים "אישור"</p></div>
+        <div class="scene s-google"><h3>חשבון Google</h3><div class="field">school@gmail.com</div><div class="field pw">••••••••</div><p>האימייל כבר מוקלד. מקלידים רק את הסיסמה</p></div>
+        <div class="scene s-apps"><h3>האפליקציות מותקנות לבד</h3><div class="tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>משאירים את הטאבלט מחובר לוויי-פיי ולחשמל</p></div>
+      </div></div>
+      <div>
+        <div class="caption" id="caption"></div>
+        <div class="dots" id="dots"></div>
+        <div class="ctrl">
+          <button class="btn ghost" id="prev">→ הקודם</button>
+          <button class="btn" id="play">⏸ עצירה</button>
+          <button class="btn ghost" id="next">הבא ←</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="steps">
+    <h2>📋 שלב אחרי שלב</h2>
+    <ol class="steps">
+      <li><div><h3>מאפסים את הטאבלט <span class="who">אתם</span></h3>
+        <p>בהגדרות מחפשים <b>"איפוס"</b> ובוחרים <b>"איפוס נתוני יצרן"</b> (בסמסונג: ניהול כללי ← איפוס). מאשרים ומחכים שהטאבלט יעלה מחדש.</p>
+        <div class="warn">⚠️ האיפוס מוחק את כל מה שבטאבלט. אם הטאבלט חדש מהקופסה, מדלגים על השלב הזה.</div></div></li>
+      <li><div><h3>מקישים 6 פעמים על מסך הפתיחה <span class="who">אתם</span></h3>
+        <p>במסך הראשון (<b>"ברוכים הבאים"</b> / "Hi there" / "Welcome") <b>לא</b> לוחצים "התחל". מקישים <b>6 פעמים מהר באותו מקום</b> על אזור ריק במסך.</p>
+        <div class="tip">💡 אם לא קרה כלום, מחכים 3 שניות ומנסים שוב. בחלק מהטאבלטים מופיעה קודם שאלה על התקנת סורק QR: מאשרים.</div></div></li>
+      <li><div><h3>מתחברים לוויי-פיי <span class="who">אתם</span></h3>
+        <p>אם הטאבלט מבקש, בוחרים את רשת בית הספר ומקלידים את הסיסמה. אם הרשת כבר בתוך הקוד, הוא יתחבר לבד.</p></div></li>
+      <li><div><h3>סורקים את קוד ה-QR <span class="who">אתם</span></h3>
+        <p>נפתחת מצלמה. מכוונים אותה לקוד ה-QR ממרחק של 20–30 ס"מ, עד שהיא קולטת אותו.</p>
+        <div class="tip">💡 על מסך מחשב: בהירות מלאה ובלי השתקפות. אפשר גם להדפיס את הקוד.</div></div></li>
+      <li><div><h3>מאשרים את המסכים של גוגל <span class="who">אתם</span></h3>
+        <p>מופיע <b>"המכשיר הזה שייך לארגון"</b>. לוחצים <b>אישור / הבא / קבלה</b> בכל מסך. Tabletkeff יורדת ומותקנת לבד, וכל ההרשאות מאושרות לבד.</p>
+        <p>בסוף נפתח מסך הבית של Tabletkeff עם הכיתוב <b>"ממתין לשיוך"</b>.</p></div></li>
+      <li class="mine"><div><h3>אנחנו משייכים את הטאבלט <span class="who us">רובוכיף</span></h3>
+        <p>הטאבלט מופיע אצלנו במערכת, ואנחנו מחברים אותו לבית הספר שלכם. אין צורך לעשות כלום, רק להשאיר אותו דלוק ומחובר לוויי-פיי.</p></div></li>
+      <li><div><h3>מדליקים את Tabletkeff בנגישות <span class="who">אתם</span></h3>
+        <p>אחרי השיוך נפתח לבד מסך <b>נגישות</b>. לוחצים על <b>Tabletkeff</b>, מדליקים את המתג ולוחצים <b>"אישור" / "אפשר"</b>.</p>
+        <p>בלי זה הטאבלט לא יוכל להתקין לבד אפליקציות מהחנות.</p>
+        <div class="tip">💡 אם המסך לא נפתח: הגדרות ← נגישות ← אפליקציות שהורדו (או "שירותים מותקנים") ← Tabletkeff ← הפעלה.</div></div></li>
+      <li><div><h3>מתחברים לחשבון Google <span class="who">אתם</span></h3>
+        <p>נפתח חלון התחברות של Google, וכתובת האימייל של בית הספר <b>כבר מוקלדת</b>. מקלידים את <b>הסיסמה שנמסרה לכם</b> ומאשרים.</p>
+        <div class="tip">💡 אם גוגל מציעה להוסיף טלפון לשחזור או גיבוי, לוחצים "דילוג" / "לא עכשיו".</div></div></li>
+      <li><div><h3>מחכים שהאפליקציות יותקנו <span class="who">לבד</span></h3>
+        <p>הטאבלט פותח את החנות ומתקין את האפליקציות של הכיתה אחת אחרי השנייה. על המסך כתוב <b>"מתקין אפליקציות…"</b>. לא לוחצים על כלום ולא מכבים.</p>
+        <p>כשזה נגמר, האפליקציות מופיעות במסך הבית. ✅ הטאבלט מוכן!</p></div></li>
+    </ol>
+  </div>
+
+  <div class="card" id="qr-card" hidden>
+    <h2>📷 קוד ה-QR שלכם</h2>
+    <div class="qrbox">
+      <div id="qr"></div>
+      <div>
+        <p>סורקים את הקוד הזה בשלב 4, ישירות מהמסך הזה (במחשב או בטלפון אחר).</p>
+        <button class="btn" id="qr-full">⛶ מסך מלא לסריקה</button>
+        <p class="tip" style="margin-top:10px">🔒 הקוד מיועד רק לטאבלטים של בית הספר. בבקשה לא להעביר אותו הלאה.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🛟 משהו לא עובד?</h2>
+    <details><summary>6 הקשות לא פותחות מצלמה</summary><p>מוודאים שזה באמת המסך הראשון אחרי איפוס, ושלא לחצתם "התחל". מקישים מהר יותר, באותו מקום בדיוק. אם עדיין לא, מאפסים שוב ומנסים.</p></details>
+    <details><summary>המצלמה לא קולטת את הקוד</summary><p>מגדילים את הקוד למסך מלא, מעלים בהירות, ומתרחקים מעט. אם הקוד מודפס, צריך הדפסה חדה ובלי קיפולים.</p></details>
+    <details><summary>כתוב "לא ניתן להתקין" / "Play Protect חסם"</summary><p>לוחצים "פרטים נוספים" ← "להתקין בכל זאת" אם מופיע. אם אין אפשרות כזו, כתבו לנו ונתקין בדרך אחרת.</p></details>
+    <details><summary>הטאבלט תקוע על "ממתין לשיוך"</summary><p>זה אומר שהוא מחכה לנו. כתבו לנו שהטאבלט מוכן, ונשייך אותו.</p></details>
+    <details><summary>מסך הנגישות לא נפתח, או שאין שם Tabletkeff</summary><p>הגדרות ← נגישות ← אפליקציות שהורדו ← Tabletkeff ← הפעלה. אם לא מוצאים, כתבו לנו ונפתח את המסך מרחוק.</p></details>
+    <details><summary>אפליקציה לא הותקנה</summary><p>לא צריך לעשות כלום. הטאבלט מנסה שוב לבד, ואנחנו רואים במערכת אילו אפליקציות חסרות.</p></details>
+  </div>
+
+  <footer>רובוכיף · Tabletkeff · מדריך למורים</footer>
+</div>
+
+<div class="qrfull" id="qrfull"><img id="qrbig" alt="QR"><span>לחיצה לסגירה</span></div>
+
+<script>
+// ---------- simulation ----------
+const CAPS = [
+  ['איפוס להגדרות יצרן', 'מתחילים מטאבלט נקי. טאבלט חדש מהקופסה לא צריך איפוס.'],
+  ['6 הקשות על מסך הפתיחה', 'במסך "ברוכים הבאים" מקישים 6 פעמים מהר באותו מקום, עד שנפתחת מצלמה.'],
+  ['סריקת קוד ה-QR', 'מכוונים את המצלמה לקוד ה-QR שקיבלתם.'],
+  ['"המכשיר שייך לארגון"', 'לוחצים אישור/הבא. Tabletkeff מותקנת לבד עם כל ההרשאות.'],
+  ['ממתין לשיוך', 'אנחנו מחברים את הטאבלט לבית הספר מרחוק. רק מחכים.'],
+  ['הפעלת הנגישות', 'נפתח לבד מסך נגישות: מדליקים את Tabletkeff ומאשרים.'],
+  ['חשבון Google', 'האימייל כבר מוקלד. מקלידים את הסיסמה שנמסרה לכם.'],
+  ['התקנת האפליקציות', 'הטאבלט מתקין לבד את כל האפליקציות של הכיתה. מוכן!'],
+]
+const scenes = [...document.querySelectorAll('.scene')], dots = document.getElementById('dots'), cap = document.getElementById('caption')
+let cur = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, timer = null
+CAPS.forEach((c, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = c[0]; b.onclick = () => show(i, true); dots.appendChild(b) })
+function show(i, user) {
+  cur = (i + scenes.length) % scenes.length
+  scenes.forEach((s, k) => { s.classList.remove('on'); if (k === cur) { void s.offsetWidth; s.classList.add('on') } })
+  ;[...dots.children].forEach((d, k) => d.classList.toggle('on', k === cur))
+  cap.innerHTML = '<span class="n">' + (cur + 1) + '</span><b>' + CAPS[cur][0] + '</b>' + CAPS[cur][1]
+  clearTimeout(timer); if (playing) timer = setTimeout(() => show(cur + 1), cur === 1 ? 5200 : 4600)
+}
+document.getElementById('prev').onclick = () => show(cur - 1, true)
+document.getElementById('next').onclick = () => show(cur + 1, true)
+const playBtn = document.getElementById('play')
+function setPlay(v) { playing = v; playBtn.textContent = v ? '⏸ עצירה' : '▶ הפעלה'; show(cur) }
+playBtn.onclick = () => setPlay(!playing)
+setPlay(playing)
+
+// ---------- the QR, carried in the link after # (never sent to any server) ----------
+;(function () {
+  const h = new URLSearchParams(location.hash.slice(1)), q = h.get('q')
+  if (!q) return
+  let payload = ''
+  try { payload = decodeURIComponent(escape(atob(q.replace(/-/g, '+').replace(/_/g, '/')))) } catch (e) { return }
+  const s = document.createElement('script')
+  s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'
+  s.onload = () => {
+    try {
+      qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8']
+      const qr = qrcode(0, 'L'); qr.addData(payload, 'Byte'); qr.make()
+      const src = qr.createDataURL(10, 4)
+      document.getElementById('qr').innerHTML = '<img alt="QR" src="' + src + '">'
+      document.getElementById('qrbig').src = src
+      document.getElementById('qr-card').hidden = false
+      document.getElementById('go-qr').hidden = false
+    } catch (e) { document.getElementById('qr').textContent = 'לא הצלחנו להציג את הקוד. השתמשו בקוד שקיבלתם בנפרד.'; document.getElementById('qr-card').hidden = false }
+  }
+  s.onerror = () => { document.getElementById('qr').textContent = 'אין חיבור לאינטרנט, אז הקוד לא מוצג. השתמשו בקוד שקיבלתם בנפרד.'; document.getElementById('qr-card').hidden = false }
+  document.head.appendChild(s)
+  const full = document.getElementById('qrfull')
+  document.getElementById('qr-full').onclick = () => full.classList.add('on')
+  full.onclick = () => full.classList.remove('on')
+})()
+
+// ?print=1: open the print window (save as PDF) once the page is ready
+if (new URLSearchParams(location.search).get('print')) addEventListener('load', () => setTimeout(() => window.print(), 1200))
+</script>
+</body>
+</html>
