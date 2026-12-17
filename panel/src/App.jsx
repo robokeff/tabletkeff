@@ -114,16 +114,31 @@ export default function App() {
     setData({ devices: d.data || [], groups: g.data || [], profiles: profs, settings: s.data, library: l.data || [], brands: b.data || [], contracts: c.data || [] })
   }, [])
 
+  // only the devices table changes often (every tablet report), so a live change reloads just that table,
+  // at most once every 8 seconds; the full reload runs once a minute and only while this tab is visible.
+  // (Before: every tablet report reloaded all 8 tables in every open tab, which used up the database Disk IO budget.)
+  const loadDevices = useCallback(async () => {
+    const { data: d, error } = await sb.from('devices').select('*').order('enrolled_at', { ascending: false })
+    if (!error && d) setData(x => ({ ...x, devices: d }))
+  }, [])
   useEffect(() => {
     if (!isAdmin) return
     load()
-    const t = setInterval(load, 30000)
+    let timer = null, last = 0
+    const soon = () => {
+      if (document.hidden || timer) return
+      const wait = Math.max(0, 8000 - (Date.now() - last))
+      timer = setTimeout(() => { timer = null; last = Date.now(); loadDevices() }, wait)
+    }
+    const t = setInterval(() => { if (!document.hidden) load() }, 60000)
+    const onVis = () => { if (!document.hidden) load() }
+    document.addEventListener('visibilitychange', onVis)
     const ch = sb.channel('live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'devices' }, load)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'commands' }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'devices' }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'commands' }, soon)
       .subscribe()
-    return () => { clearInterval(t); sb.removeChannel(ch) }
-  }, [isAdmin, load])
+    return () => { clearInterval(t); clearTimeout(timer); document.removeEventListener('visibilitychange', onVis); sb.removeChannel(ch) }
+  }, [isAdmin, load, loadDevices])
 
   const wf = hash.match(/^#\/wifi\/([0-9a-f]{30,})/)
   if (wf) return <WifiForm token={wf[1]} />
