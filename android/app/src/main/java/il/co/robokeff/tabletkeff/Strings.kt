@@ -124,15 +124,64 @@ object Weather {
         at = System.currentTimeMillis()
         Thread {
             runCatching {
-                val lm = ctx.getSystemService(android.location.LocationManager::class.java)
-                val loc = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+                val loc = lastLocation(ctx)
                 val lat = loc?.latitude ?: 31.77; val lng = loc?.longitude ?: 35.21
                 val j = org.json.JSONObject(java.net.URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&current=temperature_2m,weather_code").readText())
                 val c = j.getJSONObject("current")
-                val icon = when (c.optInt("weather_code")) { 0 -> "☀️"; 1, 2 -> "🌤️"; 3 -> "☁️"; 45, 48 -> "🌫️"; in 51..67 -> "🌧️"; in 71..77 -> "❄️"; in 80..82 -> "🌦️"; in 95..99 -> "⛈️"; else -> "🌡️" }
+                val icon = icon(c.optInt("weather_code"))
                 val t = "$icon ${Math.round(c.optDouble("temperature_2m"))}°"
                 text = t; cb(t)
             }.onFailure { at = 0 }
+        }.start()
+    }
+
+    fun icon(code: Int) = when (code) { 0 -> "☀️"; 1, 2 -> "🌤️"; 3 -> "☁️"; 45, 48 -> "🌫️"; in 51..67 -> "🌧️"; in 71..77 -> "❄️"; in 80..82 -> "🌦️"; in 95..99 -> "⛈️"; else -> "🌡️" }
+
+    fun describe(code: Int) = when (code) {
+        0 -> "בהיר"; 1 -> "בהיר בעיקר"; 2 -> "מעונן חלקית"; 3 -> "מעונן"; 45, 48 -> "ערפל"
+        in 51..57 -> "טפטוף"; in 61..67 -> "גשם"; in 71..77 -> "שלג"; in 80..82 -> "ממטרים"; in 85..86 -> "ממטרי שלג"; in 95..99 -> "סופות רעמים"; else -> ""
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    fun lastLocation(ctx: android.content.Context): android.location.Location? = runCatching {
+        val lm = ctx.getSystemService(android.location.LocationManager::class.java)
+        lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+    }.getOrNull()
+
+    class Day(val date: java.util.Date, val code: Int, val max: Long, val min: Long, val rain: Int)
+    /** days = null and error set when it could not be loaded; place = town name when known; noLocation = shown for Jerusalem. */
+    class Forecast(val days: List<Day>?, val error: String?, val place: String?, val noLocation: Boolean)
+
+    /** 7-day forecast for where the tablet is (open-meteo, no key). Calls back on a background thread. */
+    fun forecast(ctx: android.content.Context, cb: (Forecast) -> Unit) {
+        Thread {
+            val loc = lastLocation(ctx)
+            val lat = loc?.latitude ?: 31.77; val lng = loc?.longitude ?: 35.21
+            val place = if (loc == null) null else runCatching {
+                @Suppress("DEPRECATION")
+                android.location.Geocoder(ctx, java.util.Locale("iw")).getFromLocation(lat, lng, 1)?.firstOrNull()?.let { it.locality ?: it.subAdminArea ?: it.adminArea }
+            }.getOrNull()
+            val res = runCatching {
+                val conn = java.net.URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng" +
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7")
+                    .openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 10_000; conn.readTimeout = 10_000
+                val d = org.json.JSONObject(conn.inputStream.bufferedReader().readText()).getJSONObject("daily")
+                val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                val times = d.getJSONArray("time")
+                (0 until times.length()).map { i ->
+                    Day(fmt.parse(times.getString(i))!!, d.getJSONArray("weather_code").optInt(i),
+                        Math.round(d.getJSONArray("temperature_2m_max").optDouble(i)), Math.round(d.getJSONArray("temperature_2m_min").optDouble(i)),
+                        d.optJSONArray("precipitation_probability_max")?.optInt(i, -1) ?: -1)
+                }
+            }
+            res.onSuccess { cb(Forecast(it, null, place, loc == null)) }
+                .onFailure { e ->
+                    val msg = if (e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.net.ConnectException)
+                        "אין חיבור לאינטרנט, אז אי אפשר לטעון את התחזית. נסו שוב כשהטאבלט מחובר לוויי-פיי."
+                    else "לא הצלחנו לטעון את התחזית כרגע. נסו שוב בעוד כמה דקות."
+                    cb(Forecast(null, msg, place, loc == null))
+                }
         }.start()
     }
 }

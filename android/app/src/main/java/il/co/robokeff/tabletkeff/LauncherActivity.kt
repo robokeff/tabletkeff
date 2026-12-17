@@ -24,6 +24,7 @@ import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.VideoView
 import android.widget.Toast
@@ -569,7 +570,11 @@ class LauncherActivity : Activity() {
         header.addView(brandTitle, LinearLayout.LayoutParams(0, -1, 1f))
         status = TextView(this).apply { textSize = 15f; setTextColor(Brand.NAVY) }
         header.addView(status)
-        weatherView = TextView(this).apply { textSize = 18f; setTextColor(Brand.NAVY); setPadding(dp(12), 0, dp(12), 0) }
+        weatherView = TextView(this).apply {
+            textSize = 18f; setTextColor(Brand.NAVY); setPadding(dp(12), 0, dp(12), 0)
+            // tap the weather: the week's forecast for where the tablet is
+            setOnClickListener { openForecast() }
+        }
         header.addView(weatherView)
         batteryView = TextView(this).apply { textSize = 15f; setTextColor(Brand.NAVY); setPadding(dp(8), 0, dp(8), 0) }
         header.addView(batteryView)
@@ -1061,6 +1066,72 @@ class LauncherActivity : Activity() {
             out += Tile(ap.optString("name").ifBlank { pkg }, Brand.TILES[c++ % 4], pkg = pkg, icon = ap.optString("icon_url").takeIf { it.startsWith("http") }, missing = !installed)
         } }
         return out
+    }
+
+    private var forecastDialog: AlertDialog? = null
+    /** The week's forecast (7 days) for the tablet's location, in a window over the home screen. */
+    private fun openForecast() {
+        forecastDialog?.dismiss()
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(16)) }
+        val titleView = TextView(this).apply {
+            text = "🌤️  " + tr("תחזית לשבוע"); textSize = 22f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(4))
+        }
+        val sub = TextView(this).apply { textSize = 14f; setTextColor(0xCCFFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(dp(16), 0, dp(16), dp(8)) }
+        val loading = TextView(this).apply { text = tr("טוען תחזית…"); textSize = 17f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(24), 0, dp(24)) }
+        list.addView(loading)
+        val close = TextView(this).apply {
+            text = tr("סגירה"); textSize = 16f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = rounded(Brand.BLUE, dp(20).toFloat()); setPadding(dp(24), dp(10), dp(24), dp(10))
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            background = rounded(0xEE0B2545.toInt(), dp(28).toFloat()); setPadding(0, 0, 0, dp(16))
+            addView(titleView); addView(sub)
+            addView(ScrollView(this@LauncherActivity).apply { addView(list) }, LinearLayout.LayoutParams(-1, -2))
+            addView(close, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
+        }
+        val d = AlertDialog.Builder(this).setView(box).create()
+        close.setOnClickListener { d.dismiss() }
+        d.setOnShowListener { d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)) }
+        d.setOnDismissListener { if (forecastDialog === d) forecastDialog = null }
+        forecastDialog = d
+        runCatching { d.show() }
+        val days = arrayOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")
+        Weather.forecast(this) { f -> runOnUiThread {
+            if (forecastDialog !== d) return@runOnUiThread
+            sub.text = when {
+                f.noLocation -> tr("לא נמצא מיקום לטאבלט, אז מוצגת תחזית לירושלים")
+                f.place != null -> "📍 " + f.place
+                else -> ""
+            }
+            sub.visibility = if (sub.text.isNullOrBlank()) View.GONE else View.VISIBLE
+            list.removeAllViews()
+            if (f.days == null) {
+                list.addView(TextView(this).apply { text = "⚠️ " + tr(f.error ?: "לא הצלחנו לטעון את התחזית כרגע."); textSize = 17f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(24), 0, dp(24)) })
+                return@runOnUiThread
+            }
+            val cal = java.util.Calendar.getInstance()
+            f.days.forEachIndexed { i, day ->
+                cal.time = day.date
+                val name = when (i) { 0 -> tr("היום"); 1 -> tr("מחר"); else -> tr(days[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]) } +
+                    "  " + SimpleDateFormat("d.M", Locale.getDefault()).format(day.date)
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    background = rounded(if (i == 0) 0x33FFFFFF else 0x14FFFFFF, dp(16).toFloat())
+                }
+                fun cell(t: String, size: Float, w: Float, bold: Boolean = false) = TextView(this).apply {
+                    text = t; textSize = size; setTextColor(Color.WHITE); isSingleLine = true
+                    if (bold) typeface = Typeface.DEFAULT_BOLD
+                }.also { row.addView(it, LinearLayout.LayoutParams(0, -2, w)) }
+                cell(name, 17f, 2.2f, bold = i == 0)
+                cell(Weather.icon(day.code) + "  " + tr(Weather.describe(day.code)), 17f, 2.6f)
+                cell("${day.max}° / ${day.min}°", 18f, 1.6f, bold = true)
+                cell(if (day.rain >= 0) "💧 ${day.rain}%" else "", 15f, 1.2f)
+                list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+            }
+        } }
     }
 
     private var folderDialog: AlertDialog? = null
