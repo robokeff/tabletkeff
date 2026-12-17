@@ -138,14 +138,14 @@ object PlayInstaller {
             // the maker's "auto cleanup" popup can cover the store page: close it first
             runCatching { KioskAccessibilityService.instance?.dismissCleanupPopup() }
             val root = KioskAccessibilityService.instance?.rootInActiveWindow ?: run { seen = "no window"; null } ?: continue
-            seen = (root.packageName?.toString() ?: "?") + ": " + texts(root).take(6).joinToString(" | ").take(140)
+            seen = (root.packageName?.toString() ?: "?") + ": " + texts(root).joinToString(" | ").take(400)
             if (root.packageName?.toString() != "com.android.vending") { if (!clicked) mainHandler.post { runCatching { ctx.startActivity(open) } }; continue }
             // paid app → stop, an admin has to buy it first
             if (find(root, Regex("^[₪$€]\\s?\\d|^\\d+[.,]\\d+\\s?[₪$€]")) != null && find(root, INSTALL) == null) { status[pkg] = "failed: paid app"; return false }
             if (find(root, Regex("^(לא זמין|not available|غير متوفر)", RegexOption.IGNORE_CASE)) != null) { status[pkg] = "failed: not available"; return false }
             // store asks to sign in → no Google account on this tablet
             if (find(root, Regex("^(כניסה|היכנס|sign in|تسجيل الدخول)$", RegexOption.IGNORE_CASE)) != null && find(root, INSTALL) == null) { status[pkg] = "failed: no google account"; return false }
-            val btn = find(root, INSTALL) ?: find(root, ACCEPT)
+            val btn = find(root, INSTALL) ?: find(root, ACCEPT) ?: find(root, INSTALL_LOOSE)
             if (btn != null && !clicked) { click(btn); clicked = true; clickedAt = System.currentTimeMillis(); setCoverText(tr("מוריד ומתקין…")) }
             // the download started (no install button any more): go on, the store finishes it in the background
             else if (btn == null && clicked && System.currentTimeMillis() - clickedAt > 4000) return true
@@ -274,6 +274,8 @@ object PlayInstaller {
     private val OPEN = Regex("^(פתיחה|פתח|open|فتح|הפעלה|play)$", RegexOption.IGNORE_CASE)
 
     private val INSTALL = Regex("^(התקנה|התקן|install|تثبيت)$", RegexOption.IGNORE_CASE)
+    // some tablets show the button with extra words ("התקנה בטאבלט", "Install on tablet"); never "install on more devices"
+    private val INSTALL_LOOSE = Regex("^(התקנה|התקן|להתקנה|install)\\b(?!.*(מכשירים|devices))", RegexOption.IGNORE_CASE)
     private val ACCEPT = Regex("^(אישור|קבל|accept|continue|המשך|قبول)$", RegexOption.IGNORE_CASE)
 
     private fun find(n: AccessibilityNodeInfo?, rx: Regex): AccessibilityNodeInfo? {
