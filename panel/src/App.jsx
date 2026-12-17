@@ -483,6 +483,14 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
           </div>}
         {ids.length > 0 && <div className="actions-room" />}
         {ids.length > 0 && (
+          <div className="actions assign-only">
+            <b>{ids.length} נבחרו</b>
+            <button className="assign-big" onClick={() => setModal({ type: 'assign' })}>📂 שיוך לקבוצה</button>
+            <button className="ghost small act-toggle" onClick={() => setSel(new Set())}>ביטול הבחירה ✕</button>
+          </div>
+        )}
+        {/* the device actions (message, open/close, lock…) are done from the groups page; kept here, hidden */}
+        {SHOW_DEVICE_ACTIONS && ids.length > 0 && (
           <div className={`actions ${actOpen ? '' : 'shut'}`}>
             <b>{ids.length} נבחרו:</b>
             <button className="ghost small act-toggle" onClick={() => setActOpen(!actOpen)}>{actOpen ? 'הסתרת הפעולות ▾' : 'הצגת הפעולות ▴'}</button>
@@ -510,6 +518,8 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
 
 
 
+      {modal?.type === 'assign' && <AssignWindow n={ids.length} groups={groups} profiles={profiles} onClose={() => setModal(null)}
+        onPick={async v => { setModal(null); await activateGroup(groups, v); assignMany(v) }} />}
       {modal?.type === 'install' && <div className="modal-bg" onClick={() => setModal(null)}><div className="modal" onClick={e => e.stopPropagation()}>
         <h2>התקנת אפליקציה על {ids.length} מכשירים</h2>
         <p className="muted">אפליקציות עם קובץ APK מותקנות מיד. אפליקציות מהחנות יותקנו אחרי החיבור ל-Android Management. כדי שהאפליקציה תופיע גם במסך הבית, מוסיפים אותה לפרופיל.</p>
@@ -595,6 +605,28 @@ export function GroupOptions({ groups, profiles = [] }) {
   const label = g => `${g.name}${pn(g) ? ` · ${pn(g)}` : ''}${g.active ? '' : ' (לא פעילה)'}`
   const sorted = [...groups].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'he'))
   return sorted.map(g => <option key={g.id} value={g.id}>{label(g)}</option>)
+}
+// devices page: selecting tablets offers only "assign to a group" (other actions live in the groups page)
+const SHOW_DEVICE_ACTIONS = false
+// big window for assigning the selected tablets: search + a scrolling list of groups, most of the screen
+function AssignWindow({ n, groups, profiles = [], onPick, onClose }) {
+  const [q, setQ] = useState('')
+  const pn = g => profiles.find(p => p.id === g.profile_id)?.name
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+  const list = [...groups].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name, 'he'))
+    .filter(g => words.every(w => (g.name + ' ' + (pn(g) || '')).toLowerCase().includes(w)))
+  return (
+    <div className="modal-bg" onClick={onClose}><div className="modal tall assign-win" onClick={e => e.stopPropagation()}>
+      <h2>שיוך {n} מכשירים לקבוצה</h2>
+      <input autoFocus className="assign-search" placeholder="🔍 חיפוש קבוצה / בית ספר / פרופיל" value={q} onChange={e => setQ(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter' && list.length === 1) onPick(list[0].id); if (e.key === 'Escape') onClose() }} />
+      <div className="tall-list assign-list">
+        {list.map(g => <button key={g.id} type="button" className="assign-item" onClick={() => onPick(g.id)}>
+          <b>{g.name}</b>{pn(g) && <span className="muted"> · {pn(g)}</span>}{!g.active && <span className="muted"> (לא פעילה)</span>}</button>)}
+        {!list.length && <div className="muted" style={{ padding: 12 }}>לא נמצאה קבוצה בשם הזה</div>}
+      </div>
+      <div className="row" style={{ marginTop: 10 }}><button className="ghost" onClick={onClose}>סגירה</button></div>
+    </div></div>)
 }
 // group chooser with search: a button that opens a list you can type into
 export function GroupPick({ groups, profiles = [], value, onPick, placeholder = 'ממתין לשיוך', allowNone = true, className = '' }) {
