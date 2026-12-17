@@ -25,6 +25,10 @@ object PlayInstaller {
     @Volatile private var running = false
     /** while the store installs, the kiosk lock must keep allowing the store */
     val busy get() = running
+    /** only while the full-screen cover is up: once it drops, the store leaves the kiosk again
+     *  (downloads go on in the background), so students can't reach the store from an ad or a link */
+    @Volatile var storeOpen = false
+        private set
     /** pkg -> status (installing / installed / failed: reason) – reported to the panel */
     val status = java.util.concurrent.ConcurrentHashMap<String, String>()
     private var cover: android.view.View? = null
@@ -86,6 +90,7 @@ object PlayInstaller {
             .newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "tk:play-install")
             .also { it.acquire(25 * 60_000L) } }.getOrNull()
         Policy.allowInstalls(ctx, true)
+        storeOpen = true
         allowStore(ctx, true)
         cancelled = false
         mainHandler.post { showCover(ctx) }
@@ -105,6 +110,8 @@ object PlayInstaller {
                 hideCover(ctx)
                 ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             }
+            storeOpen = false
+            allowStore(ctx, false)
             // the store keeps downloading in the background while the tablet is already free to use
             val queued = pkgs.filter { status[it] == "downloading" }
             val until = System.currentTimeMillis() + 20 * 60_000
@@ -198,6 +205,7 @@ object PlayInstaller {
             .also { it.acquire(30 * 60_000L) } }.getOrNull()
         val before = pkgs.associateWith { Installer.installedVersion(ctx, it) ?: 0L }
         Policy.allowInstalls(ctx, true)
+        storeOpen = true
         allowStore(ctx, true)
         cancelled = false
         mainHandler.post { showCover(ctx) }
@@ -214,6 +222,8 @@ object PlayInstaller {
                 hideCover(ctx)
                 ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
             }
+            storeOpen = false
+            allowStore(ctx, false)
             // the store finishes the downloads in the background: wait for the new versions (up to 20 minutes)
             val queued = pkgs.filter { status[it] == "updating" }
             val until = System.currentTimeMillis() + 20 * 60_000
