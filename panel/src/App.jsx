@@ -297,7 +297,7 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
   const gName = id => groups.find(g => g.id === id)?.name
 
   const list = useMemo(() => devices.filter(d => {
-    if (!d.group_id && !d.info && d.last_seen && d.enrolled_at && Math.abs(new Date(d.last_seen) - new Date(d.enrolled_at)) < 5000 && Date.now() - new Date(d.enrolled_at) > 10 * 60e3) return false
+    if (!d.group_id && !Object.keys(d.info || {}).length && d.last_seen && d.enrolled_at && Math.abs(new Date(d.last_seen) - new Date(d.enrolled_at)) < 5000 && Date.now() - new Date(d.enrolled_at) > 10 * 60e3) return false
     if (q && !`${d.name} ${d.model} ${d.ssid}`.toLowerCase().includes(q.toLowerCase())) return false
     if (fg === 'none' && d.group_id) return false
     if (fg !== 'all' && fg !== 'none' && d.group_id !== fg) return false
@@ -352,12 +352,12 @@ function Devices({ devices, groups, profiles = [], brands = [], library = [], lo
   const on = devices.filter(online).length
   const low = devices.filter(d => d.battery != null && d.battery < 20).length
   // an enrollment that never finished: the tablet got no answer (slow server) and enrolled again, so this row was never used
-  const unfinished = devices.filter(d => !d.group_id && !d.info && d.last_seen && d.enrolled_at &&
+  const unfinished = devices.filter(d => !d.group_id && !Object.keys(d.info || {}).length && d.last_seen && d.enrolled_at &&
     Math.abs(new Date(d.last_seen) - new Date(d.enrolled_at)) < 5000 && Date.now() - new Date(d.enrolled_at) > 10 * 60e3)
   const unfinishedIds = new Set(unfinished.map(d => d.id))
   // the same tablet (same serial number) listed more than once
   const bySerial = {}
-  devices.forEach(d => { const s = d.info?.serial; if (s && s !== 'unknown') (bySerial[s] = bySerial[s] || []).push(d) })
+  devices.forEach(d => { if (d.status === 'retired') return; const s = d.info?.serial; if (s && s !== 'unknown') (bySerial[s] = bySerial[s] || []).push(d) })
   const dupSerials = Object.entries(bySerial).filter(([, ds]) => ds.length > 1)
   async function removeUnfinished() {
     const names = unfinished.map(d => d.name).join(', ')

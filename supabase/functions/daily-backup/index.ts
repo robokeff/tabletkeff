@@ -15,14 +15,15 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
     const url = Deno.env.get('SUPABASE_URL')!
-    const cronSecret = Deno.env.get('BACKUP_CRON_SECRET') || ''
-    const fromCron = !!cronSecret && req.headers.get('x-backup-secret') === cronSecret
+    const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    // the nightly job sends the secret kept in Vault; backup_cron_ok compares it inside the database
+    const given = req.headers.get('x-backup-secret') || ''
+    const fromCron = !!given && (await db.rpc('backup_cron_ok', { p: given })).data === true
     if (!fromCron) {
       const user = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
       const { data: admin } = await user.rpc('is_admin')
       if (!admin) return json({ error: 'not admin' }, 403)
     }
-    const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
     const kind = fromCron ? 'auto' : 'manual'
 
     const data: Record<string, unknown[]> = {}
