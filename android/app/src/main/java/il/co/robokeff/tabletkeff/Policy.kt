@@ -152,6 +152,7 @@ object Policy {
             d.setSystemSetting(a, Settings.System.SCREEN_BRIGHTNESS_MODE, "0")
             d.setSystemSetting(a, Settings.System.SCREEN_BRIGHTNESS, b.coerceIn(10, 255).toString())
         }
+        keepScreenNormal(ctx, s)
         runCatching {
             val pol = when (s.optString("os_updates", "night")) {
                 "auto" -> android.app.admin.SystemUpdatePolicy.createAutomaticInstallPolicy()
@@ -194,6 +195,38 @@ object Policy {
         if (!isOwner(ctx) || seconds <= 0) return
         runCatching {
             dpm(ctx).setSystemSetting(admin(ctx), Settings.System.SCREEN_OFF_TIMEOUT, (seconds * 1000).toString())
+        }
+    }
+    /**
+     * Keeps the screen readable: dark mode, colour inversion/correction, extra dim, magnification,
+     * screen reader (TalkBack / Select to Speak), the volume-key accessibility shortcut and the maker's
+     * screen saver are turned back off on every sync. Our own accessibility service stays on.
+     * Profile setting "screen_guard": false turns this off.
+     * Other apps' accessibility services: only ours may be turned on (system ones like TalkBack can't be blocked
+     * this way, so they are switched off below where the tablet allows it).
+     * Writing these settings needs WRITE_SECURE_SETTINGS (cable/adb installs); without it only the block above applies.
+     */
+    fun keepScreenNormal(ctx: Context, s: org.json.JSONObject) {
+        if (!s.optBoolean("screen_guard", true)) return
+        runCatching { dpm(ctx).setPermittedAccessibilityServices(admin(ctx), listOf(ctx.packageName)) }
+        if (ctx.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val cr = ctx.contentResolver
+        fun off(k: String) = runCatching { if (Settings.Secure.getInt(cr, k, 0) != 0) Settings.Secure.putInt(cr, k, 0) }
+        listOf("accessibility_display_inversion_enabled", "accessibility_display_daltonizer_enabled", "reduce_bright_colors_activated",
+            "accessibility_display_magnification_enabled", "accessibility_display_magnification_navbar_enabled",
+            "high_text_contrast_enabled", "screensaver_enabled", "screensaver_activate_on_dock", "screensaver_activate_on_sleep",
+            "accessibility_shortcut_on_lock_screen").forEach(::off)
+        runCatching { Settings.Secure.putString(cr, "accessibility_shortcut_target_service", "") }
+        runCatching { Settings.Secure.putString(cr, "accessibility_shortcut_target_magnification_controller", "") }
+        // dark mode off ("1" = always light)
+        runCatching { if (Settings.Secure.getInt(cr, "ui_night_mode", 1) != 1) Settings.Secure.putInt(cr, "ui_night_mode", 1) }
+        runCatching { ctx.getSystemService(android.app.UiModeManager::class.java).nightMode = android.app.UiModeManager.MODE_NIGHT_NO }
+        // any screen reader or other accessibility app: only ours stays on
+        runCatching {
+            val me = android.content.ComponentName(ctx, KioskAccessibilityService::class.java).flattenToString()
+            val cur = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            val keep = cur.split(':').filter { it.isNotBlank() && it.startsWith(ctx.packageName + "/") }.ifEmpty { if (cur.contains(me)) listOf(me) else emptyList() }
+            if (keep.joinToString(":") != cur) Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, keep.joinToString(":"))
         }
     }
 }
@@ -241,4 +274,5 @@ class PolicyComplianceActivity : Activity() {
         setResult(RESULT_OK)
         finish()
     }
+
 }

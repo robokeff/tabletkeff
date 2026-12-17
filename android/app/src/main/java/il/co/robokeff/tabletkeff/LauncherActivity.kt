@@ -620,7 +620,10 @@ class LauncherActivity : Activity() {
         // admin entry: a small gear (protected by the admin code)
         header.addView(TextView(this).apply {
             text = "⚙"; textSize = 22f; setTextColor(Brand.NAVY); gravity = Gravity.CENTER
-            alpha = 0.55f
+            // always visible: white circle with a dark ring, on any header colour, dark mode or wallpaper
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.WHITE); setStroke(dp(2), Brand.NAVY) }
+            minWidth = dp(44); minHeight = dp(44)
             contentDescription = tr("תפריט מנהל")
             setPadding(dp(14), dp(6), dp(14), dp(6))
             setOnClickListener { if (Prefs.adminMode) adminMenu() else askCode() }
