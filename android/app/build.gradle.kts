@@ -14,7 +14,7 @@ android {
         minSdk = 30          // Android 11
         targetSdk = 34
         versionCode = runNumber
-        versionName = "0.1.$runNumber"
+        versionName = System.getenv("TK_VERSION_NAME") ?: "0.1.$runNumber"
         buildConfigField("String", "SUPABASE_URL", "\"https://ewsmzimfccmnxpfjyoor.supabase.co\"")
         buildConfigField("String", "SUPABASE_KEY", "\"sb_publishable_KrFYK1NL3ZSzmRNrY9waNw_8xBSC67G\"")
     }
