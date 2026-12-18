@@ -1,6 +1,6 @@
 // קריינות מוקלטת למעבדות רובוכיף, מהספרייה המשותפת של הקולות (אותו שירות קול של VRKeff ו-ImmersiveKeff).
 // קול ילדי (Kore) לגן–ג, קול בוגר (Charon) מכיתה ד ומעלה. אף פעם לא מתנגן לבד: רק בלחיצה על כפתור ההסבר.
-// ההקלטות נוצרות מראש ונרשמות ב-narration.json (טקסט ← כתובת הקובץ). משפט שאין לו הקלטה מוקרא בקול המובנה של הדפדפן.
+// ההקלטות נרשמות ב-narration.json (טקסט ← כתובת הקובץ). משפט שאין לו הקלטה נבדק בספרייה המשותפת, ואם אין: הפעם קול הדפדפן, וברקע הוא נוצר פעם אחת בשירות הקול ונשמר לכל המכשירים.
 // המעבדה מגדירה בתג <html data-grades="ד+"> אם היא רק לגדולים: אז לא שואלים ומשמיעים תמיד את הקול הבוגר.
 (function () {
   'use strict'
@@ -34,17 +34,56 @@
     u.onend = u.onerror = function () { if (playing === text) stop() }
     speechSynthesis.cancel(); speechSynthesis.speak(u)
   }
+  // ---------- משפט שאין לו הקלטה: כמו באתר המשחקים וב-VRKeff
+  // מחפשים אותו בספרייה המשותפת (אולי מכשיר אחר כבר יצר אותו). אם אין, הפעם שומעים את קול הדפדפן,
+  // וברקע מבקשים משירות הקול (Google, vr-tts) ליצור אותו פעם אחת ולשמור בספרייה. מהפעם הבאה הוא מוקלט בכל המכשירים.
+  var LIB = 'https://jgyoclrqkcblnjosxihu.supabase.co'
+  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpneW9jbHJxa2NibG5qb3N4aWh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNTIxOTIsImV4cCI6MjA4MjkyODE5Mn0.TsyA61mtoL_361AT4L6-8tX9dhEmwrPKtfyHqRnQ0hc' // מפתח ציבורי (anon), אותו מפתח של אתר המשחקים
+  var VOICES = { kids: { voice: 'Kore', style: '' }, teen: { voice: 'Charon', style: 'teen' } }
+  var PAUSE = 'robokeff-lab-voice-pause', asked = {}
+  function hashName (text, v) {
+    if (!(window.crypto && crypto.subtle)) return Promise.reject(new Error('no crypto'))
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(v.voice + '|' + (v.style ? v.style + '|' : '') + text))
+      .then(function (d) { return Array.prototype.map.call(new Uint8Array(d), function (b) { return ('0' + b.toString(16)).slice(-2) }).join('').slice(0, 32) })
+  }
+  function findInLibrary (text, g) {
+    var v = VOICES[g]
+    return hashName(text, v).then(function (h) {
+      var base = LIB + '/storage/v1/object/public/vr-tts/' + v.voice + '/' + h
+      return fetch(base + '.wav', { method: 'HEAD' }).then(function (r) { return r.ok ? base + '.wav' : fetch(base + '.mp3', { method: 'HEAD' }).then(function (r2) { return r2.ok ? base + '.mp3' : null }) })
+    }).catch(function () { return null })
+  }
+  function paused () { try { return +localStorage.getItem(PAUSE) > Date.now() } catch (e) { return false } }
+  function pauseFor (ms) { try { localStorage.setItem(PAUSE, String(Date.now() + ms)) } catch (e) { /* */ } }
+  function recordLater (text, g) {
+    var k = g + '|' + text; if (asked[k] || paused()) return; asked[k] = 1
+    var v = VOICES[g], body = { voice: v.voice, text: text }; if (v.style) body.style = v.style
+    fetch(LIB + '/functions/v1/vr-tts', { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY, authorization: 'Bearer ' + KEY }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {} }).then(function (d) { d.status = r.status; return d }) })
+      .then(function (d) {
+        if (d && d.url) { map[g] = map[g] || {}; map[g][text] = d.url; return }
+        if (/quota|429|exhaust/i.test(String(d && (d.error || '') + ' ' + (d.detail || '') + ' ' + d.status))) pauseFor(3 * 3600e3)
+      })
+      .catch(function () { pauseFor(10 * 60e3) })
+  }
+  function playUrl (text, url) {
+    var a = audio = new Audio(url)
+    var fail = function () { if (audio === a && playing === text) { audio = null; browserSpeak(text) } }
+    a.onended = function () { if (audio === a && playing === text) stop() }
+    a.onerror = fail
+    var p = a.play(); if (p && p.catch) p.catch(fail)
+  }
   function play (text, g) {
     playing = text
     ready.then(function () {
       if (playing !== text) return
       var url = map[g] && map[g][text]
-      if (!url) { browserSpeak(text); return }
-      var a = audio = new Audio(url)
-      var fail = function () { if (audio === a && playing === text) { audio = null; browserSpeak(text) } }
-      a.onended = function () { if (audio === a && playing === text) stop() }
-      a.onerror = fail
-      var p = a.play(); if (p && p.catch) p.catch(fail)
+      if (url) { playUrl(text, url); return }
+      findInLibrary(text, g).then(function (found) {
+        if (playing !== text) return
+        if (found) { map[g] = map[g] || {}; map[g][text] = found; playUrl(text, found); return }
+        browserSpeak(text); recordLater(text, g)
+      })
     })
   }
 
