@@ -26,7 +26,6 @@ import { MediaLibrary, GroupScreensaver } from './media.jsx'
 import { GoogleAccounts } from './gaccounts.jsx'
 import { StoreSkips, useStoreSkips } from './storeskips.jsx'
 import { Compete } from './compete.jsx'
-import { Promo } from './promo.jsx'
 import { VrLib } from './vrlib.jsx'
 import { TeacherGuide } from './teacherguide.jsx'
 
@@ -54,7 +53,7 @@ function useToast() {
 const NAV = [
   ['ראשי', [['devices', '📱', 'מכשירים'], ['alerts', '🔔', 'התראות'], ['map', '🗺️', 'מפה'], ['reports', '📊', 'דוחות']]],
   ['ניהול', [['groups', '🏫', 'קבוצות'], ['profiles', '🧩', 'פרופילים'], ['auto', '⚡', 'אוטומציות'], ['compete', '🏆', 'תחרות שבועית']]],
-  ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג'], ['promo', '🎞️', 'סרטוני הלוגו'], ['vrlib', '🥽', 'ספריית VR כיף'], ['media', '🖼️', 'ספריית מדיה']]],
+  ['תוכן', [['apps', '📲', 'אפליקציות'], ['library', '✅', 'רשימה לבנה'], ['videos', '🎬', 'סרטונים'], ['brands', '🎨', 'מיתוג'], ['vrlib', '🥽', 'ספריית VR כיף'], ['media', '🖼️', 'ספריית מדיה']]],
   ['מערכת', [['enroll', '➕', 'רישום מכשיר'], ['gaccounts', '👤', 'חשבונות Google'], ['contracts', '📄', 'חוזים'], ['log', '📜', 'יומן'], ['errors', '🐞', 'יומן שגיאות'], ['storeskips', '📲', 'אפליקציות שלא הותקנו'], ['backups', '💾', 'גיבויים'], ['settings', '⚙️', 'הגדרות']]],
 ]
 
@@ -188,7 +187,6 @@ export default function App() {
         {tab === 'reports' && <Reports {...ctx} />}
         {tab === 'auto' && <Automations {...ctx} />}
         {tab === 'compete' && <Compete {...ctx} />}
-        {tab === 'promo' && <Promo {...ctx} />}
         {tab === 'vrlib' && <VrLib {...ctx} />}
         {tab === 'map' && <DeviceMap {...ctx} />}
         {tab === 'library' && <Library {...ctx} />}
