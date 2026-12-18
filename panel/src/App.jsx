@@ -789,6 +789,7 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
     if (ids.length) await sb.rpc('send_command', { p_device_ids: ids, p_type: 'refresh' })
     toast('profile_id' in p ? `הפרופיל של "${g.name}" עודכן${ids.length ? ` ונשלח ל-${ids.length} מכשירים` : ''}`
       : 'compete_on' in p ? `${p.compete_on ? '🏆 מצב התחרות הופעל' : '⏸️ מצב התחרות כובה'} ב"${g.name}"${ids.length ? ` · ${ids.length} טאבלטים יתעדכנו עכשיו` : ''}`
+      : 'camera_mode' in p ? `${p.camera_mode === 'on' ? '📷 מצלמה וגלריה הופעלו' : p.camera_mode === 'off' ? '🚫 המצלמה נחסמה' : 'המצלמה חזרה להגדרת הפרופיל'} ב"${g.name}"${ids.length ? ` · ${ids.length} טאבלטים יתעדכנו עכשיו` : ''}`
       : 'search_on' in p ? `${p.search_on ? '🔍 החיפוש נוסף למסך הבית' : 'החיפוש הוסר מהמסך הבית'} ב"${g.name}"${ids.length ? ` · ${ids.length} טאבלטים יתעדכנו עכשיו` : ''}` : 'נשמר ✓')
     load()
   }
@@ -889,6 +890,13 @@ function Groups({ groups, profiles, devices, library = [], brands = [], load, to
                 <option value="">100% (ברירת מחדל)</option>
                 {[90, 80, 70, 60, 50, 40, 30].map(v => <option key={v} value={v}>{v}%</option>)}
               </select></div>}
+            {'camera_mode' in g && <div className="gfield"><label>📷 מצלמה וגלריה</label>
+              <select value={g.camera_mode ?? ''} onChange={e => patch(g, { camera_mode: e.target.value || null })} style={{ maxWidth: 260 }}>
+                <option value="">לפי הפרופיל{profiles.find(x => x.id === g.profile_id)?.settings?.block_camera ? ' (חסומה)' : ''}</option>
+                <option value="on">✅ מופעלות – מצלמה וגלריה במסך הבית</option>
+                <option value="off">🚫 המצלמה חסומה</option>
+              </select>
+              <small className="muted" style={{ display: 'block' }}>אפשר לשנות לטאבלט אחד בדף המכשיר. נקבע לטאבלט – גובר על הקבוצה.</small></div>}
             <div className="gfield"><label>מורים (כניסה עם שם וקוד)</label>
               <button className="small" onClick={() => { setLockFor(g); setTimeout(() => document.getElementById('teachers-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350) }}>👩‍🏫 ניהול מורים</button></div>
             <div className="gfield"><label>וויי-פיי של בית הספר</label>

@@ -57,7 +57,7 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
   async function patch(x, label) {
     const { error } = await sb.from('devices').update(x).eq('id', d.id)
     await sb.from('audit_log').insert({ action: label, details: { devices: [d.id], patch: x } })
-    if (!error && ('group_id' in x || 'manual_state' in x)) await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' })
+    if (!error && ('group_id' in x || 'manual_state' in x || 'camera_mode' in x)) await sb.rpc('send_command', { p_device_ids: [d.id], p_type: 'refresh' })
     toast(error ? error.message : 'עודכן'); load()
   }
   const dist = g?.lat && d.lat ? distM(g.lat, g.lng, d.lat, d.lng) : null
@@ -118,6 +118,12 @@ export function DevicePage({ d, groups, profiles, brands = [], library = [], loa
               <select value={d.brightness ?? ''} onChange={e => patch({ brightness: e.target.value === '' ? null : +e.target.value }, 'brightness')}>
                 <option value="">כמו בקבוצה{g?.brightness ? ` (${g.brightness}%)` : ' (100%)'}</option>
                 {[100, 90, 80, 70, 60, 50, 40, 30].map(v => <option key={v} value={v}>{v}%</option>)}
+              </select></Info>}
+            {'camera_mode' in d && <Info icon="📷" label="מצלמה וגלריה">
+              <select value={d.camera_mode ?? ''} onChange={e => patch({ camera_mode: e.target.value || null }, 'camera_mode')}>
+                <option value="">כמו בקבוצה{g?.camera_mode === 'on' ? ' (מופעלות)' : g?.camera_mode === 'off' ? ' (חסומה)' : p?.settings?.block_camera ? ' (לפי הפרופיל: חסומה)' : ' (לפי הפרופיל)'}</option>
+                <option value="on">✅ מופעלות – מצלמה וגלריה במסך הבית</option>
+                <option value="off">🚫 המצלמה חסומה</option>
               </select></Info>}
             <Info icon="🔋" label="סוללה">{d.battery != null ? `${d.battery}%${d.charging ? ' ⚡ בטעינה' : ''}` : null}</Info>
             <Info icon="📶" label="וויי-פיי">{d.ssid ? `${d.ssid}${info.wifi_rssi ? ` · ${info.wifi_rssi} dBm` : ''}` : null}</Info>
