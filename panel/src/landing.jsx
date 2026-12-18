@@ -16,6 +16,8 @@ const IMM = 'https://robokeff-immersive.robokeff.workers.dev/'
 const VR = 'https://robokeff.github.io/robokeff-vr/'
 const DRONES = 'https://robokif-drone-academy.robokeff.chatgpt.site/'
 const LABS = '/tabletkeff/labs/index.html'
+const CODEKEFF = 'https://robocode-academy-robokif.robokeff.chatgpt.site/'
+const VR_IMG = 'https://robokeff.github.io/robokeff-vr/assets/vrkeff-tour.jpg'
 
 // What's new (December 2026). Each fact checked against the content library / repo on 18.12.2026.
 const NEWS = [
@@ -49,6 +51,7 @@ const STAGES = [
     ['🏛️', 'אזרחות בכיף', 'א׳–ט׳', '18 שיעורים ו-36 משחקים: זכויות, דמוקרטיה, בחירות וסמלי המדינה. מערך שיעור למורה בכל שכבה.'],
     ['🧠', 'חשיבה מתקדמת', 'מכיתה ג׳', '12 משחקים ומבחן דמה: מילים, מספרים, צורות והוראות.'],
     ['🔬', 'מעבדות רובוכיף', 'גן–ט׳', 'הדמיות מדע שמפעילים באצבע: חשמל, מכונות פשוטות ורחפן.'],
+    ['🧩', 'קוד כיף', 'לתלמידים ולמורים', 'אתר התכנות של רובוכיף: תכנות בבלוקים בעברית, מעבדת AI, ציורי לד, מנגינות, חיישנים ואתגרים.'],
     ['♟️', 'משחקי חשיבה', 'לכל הגילים', '17 משחקים: שחמט, דמקה, סודוקו, טנגרם, מגדלי האנוי ועוד.'],
     ['🏆', 'תחרות השבוע', 'לכל הגילים', 'אתגר שבועי, עם טבלת תוצאות ושם בית הספר.'],
     ['🏃', 'עולם הספורט', 'לכל הגילים', 'משחקי תנועה לשבירת שגרה בכיתה.'],
@@ -246,11 +249,32 @@ function Acc({ icon, title, tag, children, open, id, color }) {
   </details>
 }
 
+// Designed window that links to the sister landing page (VR כיף). Same design on both sites.
+function Sister({ onClose }) {
+  useEffect(() => {
+    const prev = document.activeElement
+    const k = e => e.key === 'Escape' && onClose()
+    addEventListener('keydown', k)
+    document.querySelector('.sis .sis-go')?.focus()
+    return () => { removeEventListener('keydown', k); prev?.focus?.() }
+  }, [])
+  return <div className="sis-bg" onClick={e => e.target === e.currentTarget && onClose()}>
+    <div className="sis" role="dialog" aria-modal="true" aria-labelledby="sis-h">
+      <button className="sis-x" aria-label="סגירה" onClick={onClose}>✕</button>
+      <div className="sis-top"><small>עוד מבית רובוכיף</small><h3 id="sis-h">VR כיף: עולמות לימוד במשקפות</h3><p>אותם תכנים של רובוכיף, גם במשקפות VR של בית הספר.</p>
+        <img src={VR_IMG} alt="סיור בעולם לימוד של VR כיף" loading="lazy" /></div>
+      <ul><li><span>🥽</span>עולמות לימוד שנכנסים אליהם במשקפת</li><li><span>👩‍🏫</span>המורה שולח עולם לכל המשקפות ורואה מה הן רואות</li><li><span>🏫</span>בית הספר בוחר אילו תכנים פתוחים</li></ul>
+      <div className="sis-act"><a className="sis-go" href={VR} target="_blank" rel="noopener">לדף של VR כיף ←</a><button className="sis-stay" onClick={onClose}>להישאר כאן</button></div>
+    </div>
+  </div>
+}
+
 export default function Landing({ loginForm }) {
   const [showLogin, setShowLogin] = useState(false)
   const [page, setPage] = useState(null)
   const [menu, setMenu] = useState(false)
   const [zoom, setZoom] = useState(null)
+  const [sis, setSis] = useState(false)
   const [stage, setStage] = useState('el')
   const [f, setF] = useState({ name: '', org: '', count: '', note: '' })
   const [st, setSt] = useState({ links: 1000, schools: 45, videos: 1100 })
@@ -307,6 +331,7 @@ export default function Landing({ loginForm }) {
           <a href="#/teacher" className="l-teacher">👩‍🏫 כניסת מורים</a>
           <button onClick={() => setShowLogin(true)}>כניסת מנהל</button>
         </nav>
+        <button className="sis-btn" type="button" aria-haspopup="dialog" onClick={() => setSis(true)}>🥽 <span className="full">גם VR כיף</span><span className="short">VR</span></button>
         <a className="lp-top-wa" href={DEMO} target="_blank" rel="noopener">💬 הדגמה</a>
         <button className="l-burger" aria-label="תפריט" aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? '✕' : '☰'}</button>
       </header>
@@ -353,6 +378,7 @@ export default function Landing({ loginForm }) {
         <div className="lp-accs" key={stage} role="tabpanel">{cur.items.map(([i, t, g, d], k) => (
           <Acc key={t} icon={i} title={t} tag={g} open={k === 0} id={t === 'ערוץ סרטונים סגור' ? 'videos' : undefined}>
             <p>{d}</p>
+            {t === 'קוד כיף' && <a className="lp-link" href={CODEKEFF} target="_blank" rel="noopener">לאתר קוד כיף ↗</a>}
             {t === 'מעבדות רובוכיף' && <a className="lp-link" href={LABS} target="_blank" rel="noopener">לגלריית המעבדות ↗</a>}
             {t === 'ערוץ סרטונים סגור' && <a className="lp-link" href="/tabletkeff/videos.html" target="_blank" rel="noopener">לצפייה בערוץ ↗</a>}
           </Acc>))}</div>
@@ -385,6 +411,10 @@ export default function Landing({ loginForm }) {
           const inner = <><span aria-hidden="true">{i}</span><b>{t}</b><small>{d}</small>{u && <em>לפרטים ↗</em>}</>
           return u ? <a key={t} className="lp-scr" href={u} target="_blank" rel="noopener">{inner}</a> : <div key={t} className="lp-scr">{inner}</div>
         })}</div>
+        <button className="sis-card" type="button" aria-haspopup="dialog" onClick={() => setSis(true)}>
+          <img src={VR_IMG} alt="" loading="lazy" />
+          <span><b>🥽 גם VR כיף מבית רובוכיף</b><small>עולמות לימוד במשקפות VR, שהמורה שולח לכל הכיתה בלחיצה.</small></span><i>לפרטים ←</i>
+        </button>
       </section>
 
       {/* 7. Watch + gallery */}
@@ -460,6 +490,7 @@ export default function Landing({ loginForm }) {
       <FloatingWidgets onOpenPage={setPage} />
       {page && <InfoPage page={page} onClose={() => setPage(null)} />}
       {showLogin && <div className="modal-bg" onClick={() => setShowLogin(false)}><div onClick={e => e.stopPropagation()}>{loginForm}</div></div>}
+      {sis && <Sister onClose={() => setSis(false)} />}
     </div>
   )
 }
