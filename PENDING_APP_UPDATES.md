@@ -30,6 +30,7 @@
 
 ## לתקן בעדכון הבא
 
+- [ ] **מציאות רבודה (WebAR) בספריית עולמות VR כיף** (ברוך, 18.12.2026: "אני רוצה אפשרות צפיה כמו במשב עולם... בתלת מימד webar"). תלת מימד כבר עובד בטאבלטים (WebGL). ל-AR צריך: WebChromeClient.onPermissionRequest שמאשר מצלמה רק לדומיין robokeff.github.io (ואת הרשאת CAMERA לאפליקציה), ו-WebView לא תומך ב-WebXR immersive-ar, לכן לפתוח את העולם ב-Chrome (Custom Tab / ACTION_VIEW עם חבילת Chrome) כשהדף מבקש AR, או לאפשר intent:// לסצנת ARCore. לבדוק בטאבלט שיש לו ARCore.
 - [ ] **לחיצה אחת על הלוגו במסך הבית → דף הנחיתה של טאבלט כיף** (ברוך, 18.12.2026: "שם יהיו הסרטונים, יהיו כל הדברים"). חמש לחיצות נשארות למצב מנהל. כדאי שהכתובת תגיע מהשרת (brand.logo_link), כדי שאפשר יהיה לשנות אותה מהפאנל.
 - [ ] **מצלמה וגלריה (camera_mode):** ב-Filter לחשוף גם חבילה מבוקשת שכבר מוסתרת ואינה ב-SYSTEM_APPS (getPackageInfo עם MATCH_UNINSTALLED_PACKAGES), לא להציג אריח לחבילה עם camera_gallery=true כש-camera_ok=false, ולא להסיר לעולם אפליקציית מערכת שיצאה מהרשימה (להסתיר במקום uninstall).
 
