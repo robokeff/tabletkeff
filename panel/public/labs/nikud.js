@@ -11,7 +11,9 @@
   // A word: two letters or more, not touching marks, quotes or geresh (abbreviations like ס"מ stay); a maqaf (־) separates.
   var WORD = /(^|[^\u05D0-\u05EA\u0591-\u05BD\u05BF-\u05C7"'\u05F3\u05F4])([\u05D0-\u05EA]{2,})(?=$|[^\u05D0-\u05EA\u0591-\u05BD\u05BF-\u05C7"'\u05F3\u05F4])/g;
   var SKIP = {SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, CODE: 1, PRE: 1, NOSCRIPT: 1, OPTION: 0};
-  var url = (document.currentScript && document.currentScript.dataset && document.currentScript.dataset.dict) || '/nikud.json';
+  var ds = (document.currentScript && document.currentScript.dataset) || {}, url = ds.dict || '/nikud.json';
+  // data-dom="off": the page draws its text itself (VRKeff's canvas signs) and calls vocalize(); the page's DOM is left alone.
+  var domOff = ds.dom === 'off', started = false;
   var dict = null, words = null, loading = null, on = false, gradeOf = null, force = null;
   var shown = new WeakMap(), back = new Map(), docs = [];
   // A page only for grades ד and up (<html data-grades="teen">, as in TabletKeff's labs) never gets niqqud.
@@ -90,8 +92,9 @@
     if (on) walk(doc.body, fixText);
   }
   function start() {
-    if (docs.length || !document.body) return;
-    watch(document);
+    if (started || !document.body) return;
+    started = true;
+    if (!domOff) watch(document);
     sync();
     // Frames on the page (same origin only) are followed once they load.
     document.addEventListener('load', function (e) { var f = e.target; if (f && f.nodeName === 'IFRAME') { try { watch(f.contentDocument); } catch (er) {} } }, true);
