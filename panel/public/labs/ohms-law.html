@@ -1,62 +1,40 @@
-<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><script src="narration.js"></script><script src="nikud.js" data-dict="nikud.json"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | חוק אוהם</title><meta name="lab:title" content="חוק אוהם"><meta name="lab:description" content="משנים מתח והתנגדות, מודדים זרם ורואים את הקו הישר בגרף."><meta name="lab:added" content="2026-12-18"><meta name="lab:cover-selector" content="#stage"><link rel="icon" href="ohms-law.svg"><style>
-*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:#092039;color:#f4f9ff;font:16px Arial,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
-nav{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#112e49;flex-wrap:wrap}nav h1{font-size:20px;margin:0 0 0 auto;white-space:nowrap}nav a,nav button{font:bold 15px Arial;color:#fff;border:1px solid #578397;border-radius:22px;background:transparent;padding:9px 14px;text-decoration:none;cursor:pointer}nav button.on{background:#64e7d6;color:#092039;border-color:#64e7d6}
-#lab{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:12px;padding:12px;min-height:0;overflow:auto}
-.card{background:#12304c;border:1px solid #2c5272;border-radius:18px;padding:12px}
-#stage{display:flex;flex-direction:column;gap:10px;min-height:0}#stage .card:first-child{flex:1;display:grid;place-items:center;min-height:240px;padding:6px}
-#circuit{width:100%;height:100%;max-height:62vh;touch-action:manipulation}
-.meters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.meter{background:#0d2740;border-radius:14px;padding:8px;text-align:center}.meter b{display:block;font-size:clamp(20px,2.6vw,30px);direction:ltr}.meter span{color:#b4d1e6;font-size:14px}.meter.i b{color:#64e7d6}.meter.p b{color:#f8bd64}
-aside{display:flex;flex-direction:column;gap:10px;min-height:0}
-label.sl{display:block;margin:6px 0 12px}label.sl div{display:flex;justify-content:space-between;margin-bottom:6px}label.sl b{direction:ltr}input[type=range]{width:100%;height:34px;accent-color:#64e7d6}
-.row{display:flex;gap:8px;flex-wrap:wrap}.btn{font:bold 16px Arial;border:0;border-radius:14px;padding:12px 14px;cursor:pointer;background:#64e7d6;color:#092039;flex:1;min-width:120px}.btn.alt{background:transparent;color:#f4f9ff;border:1px solid #578397}.btn.warn{background:#f8bd64}
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><script src="narration.js"></script><script src="nikud.js" data-dict="nikud.json"></script><script src="iso.js"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | חוק אוהם</title><meta name="lab:title" content="חוק אוהם"><meta name="lab:description" content="משנים מתח והתנגדות, מודדים זרם ורואים את הקו הישר בגרף."><meta name="lab:added" content="2026-12-18"><meta name="lab:cover-selector" content="#scene"><link rel="icon" href="ohms-law.svg">
+<link rel="stylesheet" href="lab-theme.css">
+<style>
+#formula{position:absolute;top:10px;right:10px;background:#fffaf0;border:2px solid var(--ink);border-radius:14px;padding:6px 14px;text-align:center;box-shadow:0 3px 0 var(--ink);pointer-events:none}
+#formula b{display:block;font:bold 22px monospace;direction:ltr}
+#fsub{display:block;font:bold 17px monospace;color:#0b7d6f;direction:ltr;min-height:22px}
+.meters .m.i b{color:#0b7d6f}.meters .m.p b{color:#b4621a}
 #graph{width:100%;height:auto;display:block}
-.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;font:bold 15px Arial;padding:10px;border-radius:12px;border:1px solid #578397;background:transparent;color:#fff;cursor:pointer}.tabs button.on{background:#f8bd64;color:#092039;border-color:#f8bd64}
-#tasks ol{list-style:none;padding:0;margin:0;counter-reset:t}#tasks li{background:#0d2740;border-radius:12px;padding:10px 12px;margin:0 0 8px;line-height:1.5;border-inline-start:5px solid #345975}#tasks li:before{counter-increment:t;content:"משימה " counter(t);display:block;font-weight:bold;color:#64e7d6}#tasks li.done{border-color:#64e7d6;opacity:.85}#tasks li.done:before{content:"✓ משימה " counter(t)}#tasks li.now{border-color:#f8bd64;background:#163a5a}
-#quiz .q{font-size:18px;line-height:1.5;margin:4px 0 10px}#quiz .opts{display:grid;gap:8px}#quiz .opts button{font:16px Arial;text-align:start;padding:12px;border-radius:12px;border:1px solid #578397;background:#0d2740;color:#fff;cursor:pointer}#quiz .opts button.ok{background:#1f6b5f;border-color:#64e7d6}#quiz .opts button.no{background:#6b2f2f;border-color:#ff8c8c}#quiz .fb{min-height:48px;line-height:1.5;margin-top:10px;color:#e8f6ff}
-#msg{min-height:24px;line-height:1.5;color:#f8bd64;font-weight:bold}
-table{width:100%;border-collapse:collapse;font-size:14px;direction:ltr}td,th{padding:4px;border-bottom:1px solid #2c5272;text-align:center}
-details{color:#b4d1e6;line-height:1.6;font-size:14px}summary{cursor:pointer;color:#f4f9ff}
-.hide{display:none!important}
-@media (max-width:820px),(orientation:portrait){body{overflow:auto;height:auto;min-height:100dvh}#lab{grid-template-columns:1fr;overflow:visible}#circuit{max-height:46vh}.meters{grid-template-columns:repeat(2,1fr)}nav h1{font-size:17px}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.cover nav,.cover #modes{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px;direction:ltr;margin-top:8px}td,th{padding:4px;border-bottom:1.5px solid var(--line);text-align:center}
+#tasks li.now{border-inline-start-color:var(--amber);background:#fff7e3}
+.cover #formula{display:none}
+@media (max-width:860px),(orientation:portrait){.meters{grid-template-columns:repeat(2,1fr)}#formula{top:6px;right:6px;padding:4px 10px}#formula b{font-size:17px}#fsub{font-size:14px}}
 </style></head><body>
 <nav><h1>⚡ חוק אוהם</h1><button id="speak" type="button" aria-label="הסבר קולי">🔊 הסבר</button><button id="full" type="button">⛶ מסך מלא</button><a href="index.html">חזרה למעבדות</a></nav>
 <main id="lab">
 <section id="stage">
-<div class="card"><svg id="circuit" viewBox="0 0 700 400" role="img" aria-label="מעגל חשמלי: סוללה, מפסק, נתיך, נגד ומד זרם. לחיצה על המפסק פותחת וסוגרת את המעגל">
-<defs><radialGradient id="heat"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".9"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient><linearGradient id="bat" x1="0" x2="1"><stop offset="0" stop-color="#2f6f95"/><stop offset=".5" stop-color="#4fa3c9"/><stop offset="1" stop-color="#2f6f95"/></linearGradient></defs>
-<g stroke="#9cc6df" stroke-width="6" fill="none" stroke-linecap="round" id="wires">
-<path d="M80 140V70H210"/><path d="M300 70H380"/><path d="M460 70H560V150"/><path d="M560 250V330H430"/><path d="M370 330H80V260"/>
-</g>
-<g id="volt-leads" stroke="#c9a6ff" stroke-width="3" stroke-dasharray="7 6" fill="none"><path d="M560 110H640V170"/><path d="M640 230V290H560"/></g>
-<g id="electrons" fill="#ffe28a"></g>
-<g id="battery" transform="translate(80 200)"><rect x="-34" y="-62" width="68" height="124" rx="12" fill="url(#bat)" stroke="#d9f1ff" stroke-width="3"/><rect x="-14" y="-72" width="28" height="12" rx="3" fill="#d9f1ff"/><text y="-30" text-anchor="middle" font-size="26" fill="#fff" font-weight="bold">+</text><text y="48" text-anchor="middle" font-size="30" fill="#fff" font-weight="bold">−</text><text id="batv" y="10" text-anchor="middle" font-size="19" fill="#092039" font-weight="bold" style="direction:ltr">6 V</text></g>
-<g id="switch" style="cursor:pointer" role="button" aria-label="מפסק" tabindex="0"><rect x="196" y="30" width="118" height="70" fill="transparent"/><circle cx="210" cy="70" r="8" fill="#d9f1ff"/><circle cx="300" cy="70" r="8" fill="#d9f1ff"/><line id="lever" x1="210" y1="70" x2="300" y2="70" stroke="#f8bd64" stroke-width="7" stroke-linecap="round"/><text x="255" y="25" text-anchor="middle" font-size="17" fill="#b4d1e6" id="swlabel">מפסק</text></g>
-<g id="fuse"><rect x="380" y="56" width="80" height="28" rx="14" fill="#1b3f5e" stroke="#d9f1ff" stroke-width="3" fill-opacity=".6"/><path id="fwire" d="M386 70H454" stroke="#ffd27a" stroke-width="3"/><path id="fbroken" d="M386 70H412M428 70H454" stroke="#7e8b96" stroke-width="3" class="hide"/><text x="420" y="110" text-anchor="middle" font-size="16" fill="#b4d1e6">נתיך 2A</text></g>
-<g data-lab-icon><rect x="490" y="95" width="200" height="210" fill="transparent"/>
-<ellipse id="glow" cx="560" cy="200" rx="46" ry="70" fill="url(#heat)" opacity="0"/>
-<g id="resistor"><rect x="545" y="150" width="30" height="100" rx="12" fill="#e6c79c" stroke="#fff3df" stroke-width="2"/><rect id="b1" x="545" y="164" width="30" height="9"/><rect id="b2" x="545" y="182" width="30" height="9"/><rect id="b3" x="545" y="200" width="30" height="9"/><rect x="545" y="228" width="30" height="7" fill="#d4af37"/></g>
-<text id="rlabel" x="520" y="205" text-anchor="end" font-size="20" fill="#fff" font-weight="bold" style="direction:ltr">10 Ω</text>
-<g id="vm"><circle cx="640" cy="200" r="30" fill="#2a1f4a" stroke="#c9a6ff" stroke-width="4"/><text x="640" y="210" text-anchor="middle" font-size="28" fill="#c9a6ff" font-weight="bold">V</text></g>
-<text id="vmread" x="640" y="258" text-anchor="middle" font-size="17" fill="#c9a6ff" style="direction:ltr">0.0 V</text>
-</g>
-<g id="am"><circle cx="400" cy="330" r="30" fill="#0d2740" stroke="#64e7d6" stroke-width="4"/><text x="400" y="340" text-anchor="middle" font-size="28" fill="#64e7d6" font-weight="bold">A</text><text id="amread" x="400" y="388" text-anchor="middle" font-size="18" fill="#64e7d6" style="direction:ltr">0.00 A</text></g>
-<g id="formula" transform="translate(320 205)"><rect x="-120" y="-58" width="240" height="112" rx="18" fill="#0d2740" stroke="#345975" stroke-width="2"/><text y="-16" text-anchor="middle" font-size="30" fill="#fff" font-weight="bold" style="direction:ltr">I = V ÷ R</text><text id="fsub" y="30" text-anchor="middle" font-size="24" fill="#64e7d6" style="direction:ltr">0.60 = 6 ÷ 10</text></g>
-<g id="spark" class="hide"><path d="M420 40l-10 22h14l-12 26" stroke="#fff27a" stroke-width="4" fill="none"/><circle cx="420" cy="70" r="26" fill="#fff27a" opacity=".35"/></g>
-<text x="80" y="388" text-anchor="middle" font-size="14" fill="#ffe28a">● אלקטרונים</text>
-</svg></div>
-<div class="meters" aria-live="polite"><div class="meter"><span>מתח</span><b id="mv">6.0 V</b></div><div class="meter"><span>התנגדות</span><b id="mr">10 Ω</b></div><div class="meter i"><span>זרם</span><b id="mi">0.00 A</b></div><div class="meter p"><span>הספק</span><b id="mp">0.0 W</b></div></div>
+<div class="card" id="lesson"><b>שיעור: חוק אוהם</b><div class="bar" aria-hidden="true"><i id="lessonBar"></i></div><span id="lessonN">0/5</span></div>
+<div class="card" id="board">
+<svg id="scene" viewBox="-380 -300 740 520" role="img" aria-label="מעגל על לוח עץ: סוללה, מפסק, נתיך, נגד עם פסי צבע, מד זרם ומד מתח. לחיצה על המפסק פותחת וסוגרת את המעגל">
+<defs><radialGradient id="heatG"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".85"/><stop offset=".5" stop-color="#ff9a3d" stop-opacity=".4"/><stop offset="1" stop-color="#ff9a3d" stop-opacity="0"/></radialGradient></defs>
+<g id="world"><g id="shadows"></g><g id="back"></g><g id="front"></g><g id="dots"></g><g id="labels"></g></g>
+</svg>
+<div id="formula" aria-live="polite"><b>I = V ÷ R</b><span id="fsub"></span></div>
+<div id="tools" role="toolbar" aria-label="תצוגה"><button id="zOut" type="button" aria-label="התרחקות">−</button><button id="zIn" type="button" aria-label="התקרבות">+</button><span class="sep"></span><button id="view" type="button" aria-label="סיבוב התצוגה">⟲</button><button id="zReset" type="button" aria-label="חזרה לתצוגה הרגילה">⌂</button><span class="sep"></span><button id="tags" class="on" type="button" aria-label="הצגת תוויות">🏷</button></div>
+</div>
+<div class="meters" aria-live="polite"><div class="m"><b id="mv">3.0 V</b><span>מתח</span></div><div class="m"><b id="mr">20 Ω</b><span>התנגדות</span></div><div class="m i"><b id="mi">0.00 A</b><span>זרם</span></div><div class="m p"><b id="mp">0.0 W</b><span>הספק</span></div></div>
+<div id="status" class="off" role="status" aria-live="polite"></div>
 </section>
 <aside>
 <div class="card">
-<label class="sl"><div><span>מתח הסוללה</span><b id="vv">6.0 V</b></div><input id="v" type="range" min="0" max="12" step="0.5" value="3" aria-label="מתח בוולט"></label>
-<label class="sl"><div><span>התנגדות הנגד</span><b id="rv">10 Ω</b></div><input id="r" type="range" min="1" max="100" step="1" value="20" aria-label="התנגדות באוהם"></label>
+<label class="sl"><div><span>מתח הסוללה</span><b id="vv">3.0 V</b></div><input id="v" type="range" min="0" max="12" step="0.5" value="3" aria-label="מתח בוולט"></label>
+<label class="sl"><div><span>התנגדות הנגד</span><b id="rv">20 Ω</b></div><input id="r" type="range" min="1" max="100" step="1" value="20" aria-label="התנגדות באוהם"></label>
 <div class="row"><button class="btn" id="sw" type="button">סגירת המפסק</button><button class="btn alt" id="rec" type="button">📍 רישום מדידה</button></div>
-<div class="row" style="margin-top:8px"><button class="btn warn hide" id="newfuse" type="button">נתיך חדש</button><button class="btn alt" id="reset" type="button">איפוס</button></div>
+<div class="row"><button class="btn warn hide" id="newfuse" type="button">נתיך חדש</button><button class="btn alt" id="reset" type="button">איפוס</button></div>
 <p id="msg" role="status"></p>
 </div>
-<div class="card"><svg id="graph" viewBox="0 0 340 220" role="img" aria-label="גרף זרם כפונקציה של מתח"></svg><table id="tbl" class="hide"><thead><tr><th>V</th><th>R (Ω)</th><th>I (A)</th></tr></thead><tbody></tbody></table></div>
+<div class="card"><h2>גרף: זרם לפי מתח</h2><svg id="graph" viewBox="0 0 340 220" role="img" aria-label="גרף זרם כפונקציה של מתח"></svg><table id="tbl" class="hide"><thead><tr><th>V</th><th>R (Ω)</th><th>I (A)</th></tr></thead><tbody></tbody></table></div>
 <div class="card" id="modes">
 <div class="tabs"><button type="button" class="on" data-m="tasks">משימות</button><button type="button" data-m="quiz">חידון</button><button type="button" data-m="info">הסבר</button></div>
 <div id="tasks"><ol>
@@ -67,7 +45,20 @@ details{color:#b4d1e6;line-height:1.6;font-size:14px}summary{cursor:pointer;colo
 <li>רשמו שלוש מדידות עם אותה התנגדות ובמתחים שונים. האם הנקודות על קו ישר בגרף?</li>
 </ol></div>
 <div id="quiz" class="hide"><div class="q" id="qq"></div><div class="opts" id="qo"></div><div class="fb" id="qf" aria-live="polite"></div><div class="row"><button class="btn alt" id="qnext" type="button">לשאלה הבאה</button></div></div>
-<div id="info" class="hide"><details open><summary>מה רואים כאן?</summary>זרם הוא כמות המטען שעוברת בחוט בכל שנייה. המתח "דוחף" את המטען, וההתנגדות מקשה עליו לעבור. חוק אוהם: הזרם שווה למתח חלקי ההתנגדות, I = V ÷ R. כשמכפילים את המתח הזרם מוכפל, וכשמכפילים את ההתנגדות הזרם קטן פי שניים.</details><details><summary>הנחות המודל</summary>זו הדמיה לימודית של מעגל אידאלי: לסוללה אין התנגדות פנימית, לחוטים אין התנגדות, ומכשירי המדידה לא משנים את המעגל. הנתיך נשרף כשהזרם עובר 2 אמפר, כמו במעגל אמיתי שמגן על עצמו. אין לנסות ניסויים בחשמל ביתי.</details><details><summary>הצבעים על הנגד</summary>הפסים על הנגד מסמנים את ההתנגדות שלו: שני הפסים הראשונים הם ספרות, והשלישי הוא מספר האפסים. הפס הזהב מסמן דיוק של 5%.</details></div>
+<div id="info" class="hide">
+<div class="lvl" role="group" aria-label="רמת ההסבר"><button data-lvl="kids" type="button">יסודי</button><button data-lvl="teen" type="button">חטיבה</button></div>
+<details open><summary>מה רואים כאן?</summary>זרם הוא כמות המטען שעוברת בחוט בכל שנייה. המתח "דוחף" את המטען, וההתנגדות מקשה עליו לעבור. חוק אוהם: הזרם שווה למתח חלקי ההתנגדות, I = V ÷ R. כשמכפילים את המתח הזרם מוכפל, וכשמכפילים את ההתנגדות הזרם קטן פי שניים.</details>
+<div class="kids-only">
+<details open><summary>כמו מים בצינור</summary>אפשר לדמיין מים שזורמים בצינור. המתח הוא כמו משאבה שדוחפת את המים. הנגד הוא כמו צינור צר שמאט אותם. משאבה חזקה יותר: יותר מים עוברים. צינור צר יותר: פחות מים עוברים. הזרם הוא כמה מים עוברים בכל שנייה.</details>
+</div>
+<div class="teen-only">
+<details open><summary>יחס ישר ויחידות</summary>כשההתנגדות קבועה, הזרם נמצא ביחס ישר למתח: הגרף הוא קו ישר שעובר דרך ראשית הצירים, והשיפוע שלו הוא 1 ÷ R. מתח נמדד בוולט (V), זרם באמפר (A) והתנגדות באוהם (Ω). אוהם אחד הוא התנגדות שבה מתח של וולט אחד יוצר זרם של אמפר אחד.</details>
+<details><summary>הספק: P = V × I</summary>ההספק הוא כמות האנרגיה שהנגד הופך לחום בכל שנייה, והוא נמדד בוואט (W). למשל, 6 וולט ו-0.6 אמפר נותנים 3.6 וואט. ככל שההספק גדול יותר, הנגד מתחמם יותר, ובהדמיה רואים אותו זוהר.</details>
+<details><summary>למה הנתיך מגן?</summary>זרם גדול מחמם את החוטים. בתוך הנתיך יש חוט דק שנמס כשהזרם עובר את הגבול (כאן 2 אמפר), וכך המעגל נפתח לפני שהחוטים מתחממים מדי ולפני שנגרמת שריפה.</details>
+</div>
+<details><summary>הנחות המודל</summary>זו הדמיה לימודית של מעגל אידאלי: לסוללה אין התנגדות פנימית, לחוטים אין התנגדות, ומכשירי המדידה לא משנים את המעגל. הנתיך נשרף כשהזרם עובר 2 אמפר, כמו במעגל אמיתי שמגן על עצמו. אין לנסות ניסויים בחשמל ביתי.</details>
+<details><summary>הצבעים על הנגד</summary>הפסים על הנגד מסמנים את ההתנגדות שלו: שני הפסים הראשונים הם ספרות, והשלישי הוא מספר האפסים. הפס הזהב מסמן דיוק של 5%.</details>
+</div>
 </div>
 </aside>
 </main>
@@ -76,66 +67,181 @@ details{color:#b4d1e6;line-height:1.6;font-size:14px}summary{cursor:pointer;colo
 'use strict'
 var $ = function (id) { return document.getElementById(id) }
 var COVER = /[?&]cover=1/.test(location.search)
+var KEY_AGE = 'robokeff-voice-age'
 var FUSE = 2
-var st = { v: 3, r: 20, closed: false, blown: false, phase: 0, points: [], task: 0, lastV: null, lastI: null }
-var BANDS = ['#111', '#7b4a1e', '#d9342b', '#f08a1c', '#f2d21b', '#2e9e4a', '#2f6fd6', '#8a4fd6', '#8a8a8a', '#fafafa']
-var PATH = [[80, 260], [80, 330], [370, 330], [430, 330], [560, 330], [560, 70], [80, 70], [80, 140]]
-var segs = [], total = 0
-for (var k = 0; k + 1 < PATH.length; k++) { var a = PATH[k], b = PATH[k + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ a: a, b: b, len: len, at: total }); total += len }
-var NE = 30, dots = []
-for (var n = 0; n < NE; n++) { var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', '5'); $('electrons').appendChild(c); dots.push(c) }
-function pointAt(d) {
-  d = ((d % total) + total) % total
-  for (var i = 0; i < segs.length; i++) { var s = segs[i]; if (d <= s.at + s.len) { var t = (d - s.at) / s.len; return [s.a[0] + (s.b[0] - s.a[0]) * t, s.a[1] + (s.b[1] - s.a[1]) * t] } }
-  return PATH[0]
-}
+var st = { v: 3, r: 20, closed: false, blown: false, spark: false, points: [], task: 0, lastV: null, lastI: null, lastR: null, labels: true }
+var BANDS = ['#111111', '#7b4a1e', '#d9342b', '#f08a1c', '#f2d21b', '#2e9e4a', '#2f6fd6', '#8a4fd6', '#8a8a8a', '#fafafa']
+var svg = $('scene'), iso = Iso.create(svg), INK = iso.INK, el = iso.el, P = iso.P
+var VIEW = Iso.view(svg, [-380, -300, 740, 520])
+var T = 14 // גובה פני לוח העץ
+
 function current() { return st.closed && !st.blown ? st.v / st.r : 0 }
 function fmt(x, d) { return (Math.round(x * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d) }
-function bands(r) {
-  var s = String(Math.round(r)), d1 = +s[0], d2 = s.length > 1 ? +s[1] : 0, mult = Math.max(0, s.length - 2)
-  if (s.length === 1) { d1 = 0; d2 = +s[0]; mult = 0 }
-  $('b1').setAttribute('fill', BANDS[d1]); $('b2').setAttribute('fill', BANDS[d2]); $('b3').setAttribute('fill', BANDS[mult])
+// קוד הצבעים של הנגד: שתי ספרות ומספר אפסים
+function bandCols(r) {
+  var s = String(Math.round(r)), d1, d2, mult
+  if (s.length === 1) { d1 = 0; d2 = +s[0]; mult = 0 } else { d1 = +s[0]; d2 = +s[1]; mult = s.length - 2 }
+  return [BANDS[d1], BANDS[d2], BANDS[mult]]
 }
 function say(t) { $('msg').textContent = t || '' }
+function grade() { try { return localStorage.getItem(KEY_AGE) === 'teen' ? 'teen' : 'kids' } catch (e) { return 'kids' } }
+function mix(a, b, t) { var p = function (h, i) { return parseInt(h.substr(1 + i * 2, 2), 16) }; return '#' + [0, 1, 2].map(function (i) { return ('0' + Math.round(p(a, i) + (p(b, i) - p(a, i)) * t).toString(16)).slice(-2) }).join('') }
+// כתובית על הפאה הקדמית של מכשיר: הטקסט נמתח לאורך ציר x של העולם ולא מתהפך כשמסובבים את התצוגה
+function faceText(g, wx, wy, wz, txt, size, col) {
+  var o = P(0, 0, 0), a = P(1, 0, 0), dx = a[0] - o[0], dy = a[1] - o[1], L = Math.hypot(dx, dy)
+  if (dx < 0) { dx = -dx; dy = -dy }
+  var c = P(wx, wy, wz)
+  el('text', { x: 0, y: size * 0.36, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 'bold', fill: col, 'font-family': 'monospace', direction: 'ltr', transform: 'matrix(' + (dx / L).toFixed(3) + ',' + (dy / L).toFixed(3) + ',0,1,' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + ')' }, g).textContent = txt
+}
+// אות גדולה שמודפסת על המכסה העליון
+function topText(g, wx, wy, wz, txt, size, col) {
+  var o = P(0, 0, 0), a = P(1, 0, 0), b = P(0, 1, 0), c = P(wx, wy, wz)
+  var ux = a[0] - o[0], uy = a[1] - o[1], vx = b[0] - o[0], vy = b[1] - o[1]
+  if (ux < 0) { var t1 = ux, t2 = uy; ux = vx; uy = vy; vx = t1; vy = t2 }
+  var lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy)
+  el('text', { x: 0, y: size * 0.36, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 900, fill: col, stroke: INK, 'stroke-width': 1.2, 'paint-order': 'stroke', 'font-family': 'Arial', direction: 'ltr', transform: 'matrix(' + (ux / lu).toFixed(3) + ',' + (uy / lu).toFixed(3) + ',' + (vx / lv).toFixed(3) + ',' + (vy / lv).toFixed(3) + ',' + c[0].toFixed(1) + ',' + c[1].toFixed(1) + ')' }, g).textContent = txt
+}
+function metalLine(g, a, b, w) {
+  var d = 'M' + P(a[0], a[1], a[2]).join(' ') + ' L' + P(b[0], b[1], b[2]).join(' ')
+  el('path', { d: d, stroke: INK, 'stroke-width': w + 4, 'stroke-linecap': 'round', fill: 'none' }, g)
+  el('path', { d: d, stroke: '#c9d1da', 'stroke-width': w, 'stroke-linecap': 'round', fill: 'none' }, g)
+}
+// מכשיר מדידה: גוף צבעוני, מסך דיגיטלי על הפאה הקדמית, אות גדולה למעלה, הדק אדום והדק שחור
+function meter(g, x0, y0, w, d, h, body, letter, read) {
+  var o = el('g', {}, g), z1 = T + h, fy = y0 + d
+  iso.box(o, x0, y0, T, w, d, h, body)
+  iso.poly(o, [[x0 + 5, fy, T + 6], [x0 + w - 5, fy, T + 6], [x0 + w - 5, fy, z1 - 6], [x0 + 5, fy, z1 - 6]], '#20352e', { 'stroke-width': 2 })
+  faceText(o, x0 + w / 2, fy, (T + z1) / 2, read, 15, '#8ff5c9')
+  topText(o, x0 + w / 2, y0 + d * 0.68, z1, letter, 22, '#fff')
+  var t1 = [x0 + w * 0.2, y0 + d * 0.3], t2 = [x0 + w * 0.8, y0 + d * 0.3]
+  iso.cyl(o, [t1[0], t1[1], z1], [t1[0], t1[1], z1 + 8], 4.5, 'z', ['#8f2a22', '#e0574a', '#b63b31'], '#f08a7e')
+  iso.cyl(o, [t2[0], t2[1], z1], [t2[0], t2[1], z1 + 8], 4.5, 'z', ['#202227', '#5d636e', '#33363d'], '#7a808a')
+  return { red: [t1[0], t1[1], z1 + 8], black: [t2[0], t2[1], z1 + 8] }
+}
+
+var dotsPath = '', flow = null
+function draw() {
+  iso.reset()
+  ;['shadows', 'back', 'front', 'labels'].forEach(function (id) { $(id).innerHTML = '' })
+  var B = $('back'), F = $('front'), I = current(), Pw = I * st.v, heat = Math.min(1, Pw / 12)
+  // לוח העץ
+  iso.shadow($('shadows'), -10, 0, 480, 300)
+  iso.box(B, -250, -150, 0, 480, 300, T, ['#e6b072', '#c08245', '#9a6533'])
+  for (var k = 0; k < 6; k++) { var gx = -232 + k * 80; el('path', { d: 'M' + P(gx, -148, T).join(' ') + ' L' + P(gx + 12, 148, T).join(' '), stroke: '#c99456', 'stroke-width': 1.4, opacity: '.6', fill: 'none' }, B) }
+  // נקודות החיבור
+  var batP = [-190, 100, T + 24], batM = [-32, 100, T + 24]
+  var sw1 = [-205, -95, T + 22], sw2 = [-170, -95, T + 22]
+  var fu1 = [-112, -95, T + 18], fu2 = [-28, -95, T + 18]
+  var rs1 = [10, -95, T + 18], rs2 = [140, -95, T + 18]
+  // חוטים אחוריים: סוללה, מפסק, נתיך, נגד
+  var w1 = iso.wire(B, [batP, [-228, 60, T + 4], [-234, -30, T + 4], [-218, -82, T + 6], sw1], '#e0453a', '#8f1f18')
+  var w2 = iso.wire(B, [sw2, [-145, -100, T + 4], fu1], '#e0453a', '#8f1f18')
+  var w3 = iso.wire(B, [fu2, [-8, -100, T + 4], rs1], '#e0453a', '#8f1f18')
+  // מפסק: בסיס, שני עמודים וידית מתכת
+  var swG = el('g', { id: 'switch', class: 'tap', role: 'button', tabindex: '0', 'aria-label': st.closed ? 'מפסק סגור. לחיצה תפתח אותו' : 'מפסק פתוח. לחיצה תסגור אותו' }, B)
+  iso.box(swG, -220, -112, T, 66, 34, 10, ['#3c4256', '#2a2f40', '#1d2130'])
+  iso.cyl(swG, [sw1[0], sw1[1], T + 10], [sw1[0], sw1[1], T + 22], 5, 'z', ['#8a5a1a', '#f2b632', '#b07800'], '#ffd56a')
+  iso.cyl(swG, [sw2[0], sw2[1], T + 10], [sw2[0], sw2[1], T + 22], 5, 'z', ['#8a5a1a', '#f2b632', '#b07800'], '#ffd56a')
+  var tip = st.closed ? [sw2[0], sw2[1], T + 24] : [sw1[0] + 14, sw1[1], T + 62]
+  metalLine(swG, [sw1[0], sw1[1], T + 24], tip, 6)
+  var kn = P(tip[0], tip[1], tip[2]); el('circle', { cx: kn[0], cy: kn[1], r: 8, fill: '#d9553f', stroke: INK, 'stroke-width': 2.4 }, swG)
+  var hit = P(-187, -95, T + 30); el('circle', { cx: hit[0], cy: hit[1], r: 46, fill: 'transparent' }, swG)
+  // נתיך: מחזיקים, צינור זכוכית וחוט דק שנקרע כשהוא נשרף
+  var fuG = el('g', { id: 'fuse', class: st.blown ? 'tap pulse' : '', role: st.blown ? 'button' : 'img', tabindex: st.blown ? '0' : '-1', 'aria-label': st.blown ? 'נתיך שרוף. לחיצה מחליפה אותו' : 'נתיך' }, B)
+  iso.box(fuG, -118, -106, T, 96, 22, 4, ['#3c4256', '#2a2f40', '#1d2130'])
+  iso.cyl(fuG, [-112, -95, T + 18], [-100, -95, T + 18], 11, 'x', ['#6f7984', '#dfe5eb', '#ffffff', '#9aa4ae'])
+  iso.cyl(fuG, [-100, -95, T + 18], [-40, -95, T + 18], 9.5, 'x', st.blown ? ['#8a8d90', '#cfd3d6', '#9ea2a5'] : ['#9fd3dc', '#e7fbff', '#ffffff', '#b5e3ea'], st.blown ? '#b8bcbf' : '#d8f4f8')
+  var fa = P(-100, -95, T + 18), fb = P(-40, -95, T + 18)
+  if (!st.blown) el('path', { d: 'M' + fa.join(' ') + ' L' + fb.join(' '), stroke: '#b07800', 'stroke-width': 2.2, fill: 'none' }, fuG)
+  else {
+    var m1 = [fa[0] + (fb[0] - fa[0]) * 0.42, fa[1] + (fb[1] - fa[1]) * 0.42], m2 = [fa[0] + (fb[0] - fa[0]) * 0.58, fa[1] + (fb[1] - fa[1]) * 0.58]
+    el('path', { d: 'M' + fa.join(' ') + ' L' + m1[0].toFixed(1) + ' ' + (m1[1] + 4).toFixed(1) + ' M' + m2[0].toFixed(1) + ' ' + (m2[1] - 4).toFixed(1) + ' L' + fb.join(' '), stroke: '#55524a', 'stroke-width': 2.2, fill: 'none' }, fuG)
+  }
+  iso.cyl(fuG, [-40, -95, T + 18], [-28, -95, T + 18], 11, 'x', ['#6f7984', '#dfe5eb', '#ffffff', '#9aa4ae'])
+  if (st.spark) { var sc = P(-70, -95, T + 22), s = ''; for (var i = 0; i < 16; i++) { var an = i / 16 * Math.PI * 2, rr = i % 2 ? 12 : 30; s += (sc[0] + Math.cos(an) * rr).toFixed(1) + ',' + (sc[1] + Math.sin(an) * rr).toFixed(1) + ' ' } el('polygon', { id: 'spark', points: s, fill: '#fff27a', stroke: '#f2a33a', 'stroke-width': 2.5 }, fuG) }
+  // נגד: גליל בצבע בז' עם פסי צבע, רגלי מתכת, וזוהר חום לפי ההספק
+  var rG = el('g', { id: 'resistorG', 'data-lab-icon': '' }, B)
+  var rc = P(75, -95, T + 18)
+  el('ellipse', { id: 'glow', cx: rc[0], cy: rc[1], rx: (95 * (0.6 + heat * 0.5)).toFixed(1), ry: (60 * (0.6 + heat * 0.5)).toFixed(1), fill: 'url(#heatG)', opacity: heat.toFixed(2) }, rG)
+  metalLine(rG, rs1, [28, -95, T + 18], 3); metalLine(rG, [122, -95, T + 18], rs2, 3)
+  iso.box(rG, 2, -104, T, 10, 18, 6, ['#6f7984', '#4f5964', '#3c444d']); iso.box(rG, 138, -104, T, 10, 18, 6, ['#6f7984', '#4f5964', '#3c444d'])
+  var bc = mix('#e6c79c', '#ff7a3d', heat), bd = mix('#b8935f', '#c0461f', heat)
+  iso.cyl(rG, [28, -95, T + 18], [122, -95, T + 18], 12, 'x', [bd, bc, mix(bc, '#ffffff', 0.45), bd])
+  var bcs = bandCols(st.r)
+  ;[[42, bcs[0]], [56, bcs[1]], [70, bcs[2]], [100, '#d4a537']].forEach(function (b, j) { iso.cyl(rG, [b[0], -95, T + 18], [b[0] + 7, -95, T + 18], 12.6, 'x', [mix(b[1], '#000000', 0.35), b[1], mix(b[1], '#ffffff', 0.3)], b[1]).setAttribute('class', 'band b' + (j + 1)) })
+  // מד מתח: מחובר במקביל לנגד בשני חוטים סגולים מקווקווים
+  var vm = meter(rG, 40, -42, 76, 40, 30, ['#a27be6', '#7a52c4', '#5d3aa3'], 'V', fmt(st.closed && !st.blown ? st.v : 0, 1) + ' V')
+  ;[[vm.red, [30, -60, T + 30], [rs1[0] + 4, -95, T + 20]], [vm.black, [128, -60, T + 30], [rs2[0] - 4, -95, T + 20]]].forEach(function (Ld) {
+    var d = iso.curve(Ld)
+    el('path', { d: d, fill: 'none', stroke: INK, 'stroke-width': 7, 'stroke-linecap': 'round' }, rG)
+    el('path', { d: d, fill: 'none', stroke: '#c9a6ff', 'stroke-width': 3.5, 'stroke-dasharray': '7 5', 'stroke-linecap': 'round' }, rG)
+  })
+  // מד זרם בטור, והחוטים הקדמיים
+  var am = meter(F, 172, 4, 60, 48, 32, ['#4fd3c2', '#1fa596', '#11695f'], 'A', fmt(I, 2) + ' A')
+  var w4 = iso.wire(F, [rs2, [172, -88, T + 4], [176, -30, T + 8], [am.red[0], am.red[1] - 22, T + 40], am.red], '#e0453a', '#8f1f18')
+  var w5 = iso.wire(F, [am.black, [am.black[0] + 10, am.black[1] + 60, T + 6], [140, 130, T + 4], [20, 120, T + 4], batM], '#2f343f', '#000000')
+  // הסוללה (iso.battery מצייר תמיד על z=0, ולכן מרימים אותה לגובה הלוח בהזזה)
+  var bg = el('g', { transform: 'translate(0 ' + (-T) + ')' }, F)
+  iso.battery(bg, -180, -40, 100, 24, fmt(st.v, 1) + 'V')
+  // מסלול האלקטרונים לאורך כל המעגל (הם זורמים בכיוון ההפוך, מהקוטב השלילי)
+  var L = function (p) { var q = P(p[0], p[1], p[2]); return ' L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) }
+  var tail = function (d) { return d.replace(/^M/, ' L') }
+  var d = w1 + L(sw2) + tail(w2) + tail(w3) + L(rs2) + tail(w4) + tail(w5)
+  if (d !== dotsPath) { dotsPath = d; $('dots').innerHTML = ''; flow = iso.electrons($('dots'), d, 34) }
+  // תוויות צפות
+  var G = $('labels'), lb = function (w, t, dx, dy, kind) { var q = P(w[0], w[1], w[2]); iso.label(G, q[0] + (dx || 0), q[1] + (dy || 0), t, kind) }
+  if (st.labels) {
+    lb([-110, 100, T + 48], 'סוללה', 0, -26)
+    lb([-187, -95, T + 62], st.closed ? 'מפסק סגור' : 'מפסק פתוח', 0, -24, st.closed ? '' : 'hint')
+    lb([-70, -95, T + 30], st.blown ? 'נתיך שרוף!' : 'נתיך', 0, -36, st.blown ? 'hint' : '')
+    lb([75, -95, T + 30], 'הנגד: ' + st.r + ' Ω', 0, -40)
+    lb([78, -22, T + 30], 'מד מתח', -78, 4)
+    lb([202, 28, T + 40], 'מד זרם', 78, 0)
+  }
+  var mq = P(202, 28, T + 46)
+  iso.label(G, mq[0], mq[1] - 40, (grade() === 'teen' ? 'I = ' : 'זרם: ') + fmt(I, 2) + ' A' + (I > 0 && I < 1 ? ' (' + Math.round(I * 1000) + ' mA)' : ''), I > 0 ? 'dark' : '')
+}
 
 function update() {
-  var I = current(), P = I * st.v
-  if (st.closed && !st.blown && st.v / st.r > FUSE) { st.blown = true; I = 0; P = 0; say('💥 הנתיך נשרף: הזרם עבר 2 אמפר. הקטינו את המתח או הגדילו את ההתנגדות, ואז לחצו "נתיך חדש".'); flash() }
+  var I = current(), Pw
+  if (st.closed && !st.blown && st.v / st.r > FUSE) { st.blown = true; say('💥 הנתיך נשרף: הזרם עבר 2 אמפר. הקטינו את המתח או הגדילו את ההתנגדות, ואז לחצו "נתיך חדש".'); flash() }
+  I = current(); Pw = I * st.v
   $('vv').textContent = fmt(st.v, 1) + ' V'; $('rv').textContent = st.r + ' Ω'
   $('mv').textContent = fmt(st.v, 1) + ' V'; $('mr').textContent = st.r + ' Ω'
-  $('mi').textContent = fmt(I, 2) + ' A'; $('mp').textContent = fmt(P, 1) + ' W'
-  $('batv').textContent = fmt(st.v, 1) + ' V'; $('rlabel').textContent = st.r + ' Ω'
-  $('amread').textContent = fmt(I, 2) + ' A' + (I > 0 && I < 1 ? '  (' + Math.round(I * 1000) + ' mA)' : '')
-  $('vmread').textContent = fmt(st.closed && !st.blown ? st.v : 0, 1) + ' V'
-  $('fsub').textContent = st.closed && !st.blown ? fmt(I, 2) + ' = ' + fmt(st.v, 1) + ' ÷ ' + st.r : 'המעגל פתוח: I = 0'
-  $('fsub').style.direction = st.closed && !st.blown ? 'ltr' : 'rtl'
-  $('lever').setAttribute('x2', st.closed ? 300 : 286); $('lever').setAttribute('y2', st.closed ? 70 : 28)
-  $('swlabel').textContent = st.closed ? 'מפסק סגור' : 'מפסק פתוח'
+  $('mi').textContent = fmt(I, 2) + ' A'; $('mp').textContent = fmt(Pw, 1) + ' W'
+  var on = st.closed && !st.blown
+  $('fsub').textContent = on ? fmt(I, 2) + ' = ' + fmt(st.v, 1) + ' ÷ ' + st.r : 'המעגל פתוח: I = 0'
+  $('fsub').style.direction = on ? 'ltr' : 'rtl'
   $('sw').textContent = st.closed ? 'פתיחת המפסק' : 'סגירת המפסק'
-  $('fwire').classList.toggle('hide', st.blown); $('fbroken').classList.toggle('hide', !st.blown); $('newfuse').classList.toggle('hide', !st.blown)
-  $('glow').setAttribute('opacity', Math.min(1, P / 12).toFixed(2))
-  bands(st.r); drawGraph(); checkTasks()
+  $('newfuse').classList.toggle('hide', !st.blown)
+  var s = $('status')
+  if (st.blown) { s.className = 'bad'; s.textContent = '💥 הנתיך נשרף והמעגל נפתח' }
+  else if (!st.closed) { s.className = 'off'; s.textContent = 'המפסק פתוח: אין זרם במעגל' }
+  else if (I > 0) { s.className = 'on'; s.textContent = '⚡ זורם זרם של ' + fmt(I, 2) + ' אמפר' + (I > 1.5 ? '. זהירות, קרוב לגבול של הנתיך!' : '') }
+  else { s.className = 'off'; s.textContent = 'המפסק סגור, אבל המתח הוא 0: אין זרם' }
+  draw(); drawGraph(); checkTasks()
 }
-function flash() { $('spark').classList.remove('hide'); setTimeout(function () { $('spark').classList.add('hide') }, 700) }
+var sparkT = 0
+function flash() { st.spark = true; clearTimeout(sparkT); sparkT = setTimeout(function () { st.spark = false; draw() }, 700) }
 
 function drawGraph() {
-  var g = $('graph'), W = 340, H = 220, L = 44, B = 186, T = 14, Rr = 326
-  var x = function (v) { return L + v / 12 * (Rr - L) }, y = function (i) { return B - Math.min(i, FUSE) / FUSE * (B - T) }
-  var h = '<rect x="0" y="0" width="340" height="220" fill="#0d2740" rx="12"/>'
-  for (var v = 0; v <= 12; v += 2) h += '<line x1="' + x(v) + '" y1="' + T + '" x2="' + x(v) + '" y2="' + B + '" stroke="#21415f"/><text x="' + x(v) + '" y="' + (B + 16) + '" fill="#b4d1e6" font-size="11" text-anchor="middle">' + v + '</text>'
-  for (var i = 0; i <= FUSE + 1e-9; i += 0.5) h += '<line x1="' + L + '" y1="' + y(i) + '" x2="' + Rr + '" y2="' + y(i) + '" stroke="#21415f"/><text x="' + (L - 6) + '" y="' + (y(i) + 4) + '" fill="#b4d1e6" font-size="11" text-anchor="end">' + i.toFixed(1) + '</text>'
-  h += '<text x="' + ((L + Rr) / 2) + '" y="216" fill="#f4f9ff" font-size="12" text-anchor="middle">מתח (V)</text><text x="12" y="' + ((T + B) / 2) + '" fill="#f4f9ff" font-size="12" text-anchor="middle" transform="rotate(-90 12 ' + ((T + B) / 2) + ')">זרם (A)</text>'
-  h += '<line x1="' + L + '" y1="' + y(FUSE) + '" x2="' + Rr + '" y2="' + y(FUSE) + '" stroke="#ff8c8c" stroke-dasharray="5 4"/><text x="' + (Rr - 4) + '" y="' + (y(FUSE) + 14) + '" fill="#ff8c8c" font-size="11" text-anchor="end">הנתיך: 2A</text>'
+  var g = $('graph'), L = 44, B = 186, T0 = 14, Rr = 326
+  var x = function (v) { return L + v / 12 * (Rr - L) }, y = function (i) { return B - Math.min(i, FUSE) / FUSE * (B - T0) }
+  var h = '<rect x="1" y="1" width="338" height="218" fill="#fff" stroke="#26283a" stroke-width="2" rx="12"/>'
+  for (var v = 0; v <= 12; v += 2) h += '<line x1="' + x(v) + '" y1="' + T0 + '" x2="' + x(v) + '" y2="' + B + '" stroke="#e6dcc8"/><text x="' + x(v) + '" y="' + (B + 16) + '" fill="#6d6a7c" font-size="11" text-anchor="middle">' + v + '</text>'
+  for (var i = 0; i <= FUSE + 1e-9; i += 0.5) h += '<line x1="' + L + '" y1="' + y(i) + '" x2="' + Rr + '" y2="' + y(i) + '" stroke="#e6dcc8"/><text x="' + (L - 6) + '" y="' + (y(i) + 4) + '" fill="#6d6a7c" font-size="11" text-anchor="end">' + i.toFixed(1) + '</text>'
+  h += '<text x="' + ((L + Rr) / 2) + '" y="216" fill="#26283a" font-size="12" font-weight="bold" text-anchor="middle">מתח (V)</text><text x="12" y="' + ((T0 + B) / 2) + '" fill="#26283a" font-size="12" font-weight="bold" text-anchor="middle" transform="rotate(-90 12 ' + ((T0 + B) / 2) + ')">זרם (A)</text>'
+  h += '<line x1="' + L + '" y1="' + y(FUSE) + '" x2="' + Rr + '" y2="' + y(FUSE) + '" stroke="#d9553f" stroke-width="1.5" stroke-dasharray="5 4"/><text x="' + (Rr - 4) + '" y="' + (y(FUSE) + 14) + '" fill="#d9553f" font-size="11" text-anchor="end">הנתיך: 2A</text>'
   var vEnd = Math.min(12, FUSE * st.r)
-  h += '<line x1="' + x(0) + '" y1="' + y(0) + '" x2="' + x(vEnd) + '" y2="' + y(vEnd / st.r) + '" stroke="#64e7d6" stroke-width="3" opacity=".55"/>'
-  st.points.forEach(function (p) { h += '<circle cx="' + x(p.v) + '" cy="' + y(p.i) + '" r="5" fill="' + (p.r === st.r ? '#f8bd64' : '#8aa6bd') + '" stroke="#092039"/>' })
-  if (st.closed && !st.blown) h += '<circle cx="' + x(st.v) + '" cy="' + y(current()) + '" r="7" fill="none" stroke="#fff" stroke-width="3"/>'
+  h += '<line x1="' + x(0) + '" y1="' + y(0) + '" x2="' + x(vEnd) + '" y2="' + y(vEnd / st.r) + '" stroke="#1fa596" stroke-width="3" opacity=".6"/>'
+  st.points.forEach(function (p) { h += '<circle cx="' + x(p.v) + '" cy="' + y(p.i) + '" r="5.5" fill="' + (p.r === st.r ? '#f2a33a' : '#b9b3a3') + '" stroke="#26283a" stroke-width="1.5"/>' })
+  if (st.closed && !st.blown) h += '<circle cx="' + x(st.v) + '" cy="' + y(current()) + '" r="7" fill="none" stroke="#26283a" stroke-width="3"/>'
   g.innerHTML = h
   var tb = $('tbl'); tb.classList.toggle('hide', !st.points.length)
   tb.tBodies[0].innerHTML = st.points.slice(-5).reverse().map(function (p) { return '<tr><td>' + fmt(p.v, 1) + '</td><td>' + p.r + '</td><td>' + fmt(p.i, 2) + '</td></tr>' }).join('')
 }
 
-// משימות: נבדקות לבד לפי מה שהילד עושה במעגל
+// משימות: נבדקות לבד לפי מה שעושים במעגל
 var TASKS = [
   function () { return st.closed && !st.blown && current() > 0 },
   function () { return st.r === 10 && Math.abs(current() - 0.6) < 0.005 },
@@ -147,42 +253,45 @@ var DONE_MSG = ['', 'מצוין! 6 ÷ 10 = 0.6 אמפר.', 'נכון: כשהמת
 var items = document.querySelectorAll('#tasks li')
 function checkTasks() {
   if (st.task < TASKS.length && TASKS[st.task]()) {
-    items[st.task].classList.add('done'); if (DONE_MSG[st.task] && !st.blown) say('✓ ' + DONE_MSG[st.task])
+    items[st.task].classList.add('done')
+    if (DONE_MSG[st.task]) say('✓ ' + DONE_MSG[st.task])
     st.task++
-    if (st.task === 2) { st.lastV = null }
+    if (st.task === 2) st.lastV = null
     if (st.task === TASKS.length) say('🏆 סיימתם את כל המשימות! נסו את החידון.')
   }
   for (var i = 0; i < items.length; i++) items[i].classList.toggle('now', i === st.task)
-  // משימה 3: זוכרים את המצב שממנו מכפילים
+  // משימה 3: זוכרים את המדידה שממנה מכפילים את המתח
   if (st.task === 2 && current() > 0 && (st.lastV === null || st.r !== st.lastR || st.v < st.lastV)) { st.lastV = st.v; st.lastI = current(); st.lastR = st.r }
+  $('lessonN').textContent = st.task + '/5'; $('lessonBar').style.width = (st.task * 20) + '%'
 }
 
 // חידון
 var QUIZ = [
   ['מתח של 9 וולט ונגד של 3 אוהם. מה הזרם?', ['3 אמפר', '27 אמפר', '0.33 אמפר', '12 אמפר'], 0, 'I = V ÷ R = 9 ÷ 3 = 3 אמפר.'],
-  ['מה קורה לזרם אם מכפילים את ההתנגדות ומשאירים את אותו המתח?', ['הזרם קטן פי שניים', 'הזרם גדל פי שניים', 'הזרם לא משתנה', 'הזרם מתאפס'], 0, 'ההתנגדות נמצאת במכנה: כפול התנגדות נותן חצי זרם.'],
+  ['מה קורה לזרם אם מכפילים את ההתנגדות ומשאירים את אותו המתח?', ['הזרם קטן פי שניים', 'הזרם גדל פי שניים', 'הזרם לא משתנה', 'הזרם מתאפס'], 0, 'ההתנגדות נמצאת במכנה: התנגדות כפולה נותנת חצי זרם.'],
   ['במעגל עובר זרם של 0.5 אמפר דרך נגד של 20 אוהם. מה המתח על הנגד?', ['10 וולט', '40 וולט', '0.025 וולט', '20.5 וולט'], 0, 'V = I × R = 0.5 × 20 = 10 וולט.'],
-  ['בגרף זרם כפונקציה של מתח, קו תלול יותר מתאים ל...', ['התנגדות קטנה יותר', 'התנגדות גדולה יותר', 'מתח גבוה יותר', 'סוללה חלשה'], 0, 'השיפוע הוא 1 ÷ R. ככל שההתנגדות קטנה, הזרם עולה מהר יותר והקו תלול יותר.'],
-  ['למה יש נתיך במעגל?', ['כדי לנתק את המעגל כשהזרם גדול מדי', 'כדי להגדיל את המתח', 'כדי למדוד את הזרם', 'כדי שהנורה תאיר חזק יותר'], 0, 'נתיך נשרף ומנתק את המעגל לפני שזרם גדול מדי יחמם את החוטים.']
+  ['בגרף של זרם לפי מתח, קו תלול יותר מתאים ל...', ['התנגדות קטנה יותר', 'התנגדות גדולה יותר', 'מתח גבוה יותר', 'סוללה חלשה'], 0, 'השיפוע הוא 1 ÷ R. ככל שההתנגדות קטנה, הזרם עולה מהר יותר והקו תלול יותר.'],
+  ['למה יש נתיך במעגל?', ['כדי לנתק את המעגל כשהזרם גדול מדי', 'כדי להגדיל את המתח', 'כדי למדוד את הזרם', 'כדי שהנורה תאיר חזק יותר'], 0, 'הנתיך נשרף ומנתק את המעגל לפני שזרם גדול מדי מחמם את החוטים.']
 ]
-var qi = 0, score = 0, answered = false
+var qi = 0, score = 0, answered = false, finished = false
 function showQ() {
   var q = QUIZ[qi], order = q[1].map(function (t, i) { return i }).sort(function () { return Math.random() - 0.5 })
   $('qq').textContent = 'שאלה ' + (qi + 1) + ' מתוך ' + QUIZ.length + ': ' + q[0]; $('qf').textContent = ''; answered = false
   $('qo').innerHTML = ''
   order.forEach(function (i) {
-    var b = document.createElement('button'); b.type = 'button'; b.textContent = q[1][i]
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = q[1][i]; b.dataset.i = i
     b.onclick = function () {
-      if (answered) return; answered = true
+      if (answered) return
+      answered = true
       var ok = i === q[2]; if (ok) score++
-      b.classList.add(ok ? 'ok' : 'no'); if (!ok) [].forEach.call($('qo').children, function (x) { if (x.textContent === q[1][q[2]]) x.classList.add('ok') })
+      b.classList.add(ok ? 'ok' : 'no')
+      if (!ok) [].forEach.call($('qo').children, function (x) { if (x.dataset.i === String(q[2])) x.classList.add('ok') })
       $('qf').textContent = (ok ? '✓ נכון! ' : 'לא בדיוק. ') + q[3]
     }
     $('qo').appendChild(b)
   })
   $('qnext').textContent = qi + 1 < QUIZ.length ? 'לשאלה הבאה' : 'סיום'
 }
-var finished = false
 $('qnext').onclick = function () {
   if (finished) { finished = false; qi = 0; score = 0; showQ(); return }
   if (!answered) { $('qf').textContent = 'בחרו תשובה קודם.'; return }
@@ -193,43 +302,58 @@ $('qnext').onclick = function () {
 document.querySelectorAll('.tabs button').forEach(function (b) {
   b.onclick = function () { document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b) }); ['tasks', 'quiz', 'info'].forEach(function (m) { $(m).classList.toggle('hide', m !== b.dataset.m) }) }
 })
+// רמת ההסבר: לפי הכיתה שנבחרה לקריינות, ואפשר להחליף
+function setLvl(l) { document.body.classList.toggle('teen', l === 'teen'); document.querySelectorAll('.lvl button').forEach(function (b) { b.classList.toggle('on', b.dataset.lvl === l) }) }
+document.querySelectorAll('.lvl button').forEach(function (b) { b.onclick = function () { setLvl(b.dataset.lvl) } })
+window.addEventListener('rk-listener-age', function () { setLvl(grade()); draw() })
+window.addEventListener('storage', function (e) { if (e.key === KEY_AGE) { setLvl(grade()); draw() } })
 
 // שליטה
 function toggleSwitch() { st.closed = !st.closed; if (!st.closed) say(''); update() }
-$('sw').onclick = toggleSwitch; $('switch').onclick = toggleSwitch
-$('switch').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSwitch() } }
+function newFuse() { st.blown = false; st.closed = false; say('הוחלף נתיך. המפסק פתוח; בדקו את המתח וההתנגדות לפני שסוגרים.'); update() }
+$('sw').onclick = toggleSwitch
+svg.addEventListener('click', function (e) { if (e.target.closest('#switch')) toggleSwitch(); else if (st.blown && e.target.closest('#fuse')) newFuse() })
+svg.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return
+  if (e.target.closest('#switch')) { e.preventDefault(); toggleSwitch() } else if (st.blown && e.target.closest('#fuse')) { e.preventDefault(); newFuse() }
+})
 $('v').oninput = function () { st.v = +this.value; update() }
 $('r').oninput = function () { st.r = +this.value; update() }
-$('newfuse').onclick = function () { st.blown = false; st.closed = false; say('הוחלף נתיך. המפסק פתוח; בדקו את המתח וההתנגדות לפני שסוגרים.'); update() }
+$('newfuse').onclick = newFuse
 $('rec').onclick = function () {
   if (!st.closed || st.blown) { say('סגרו קודם את המפסק כדי למדוד זרם.'); return }
-  st.points.push({ v: st.v, r: st.r, i: current() }); if (st.points.length > 40) st.points.shift(); say('נרשמה מדידה: ' + fmt(st.v, 1) + 'V, ' + st.r + 'Ω, ' + fmt(current(), 2) + 'A'); update()
+  st.points.push({ v: st.v, r: st.r, i: current() }); if (st.points.length > 40) st.points.shift()
+  say('נרשמה מדידה: ' + fmt(st.v, 1) + 'V, ' + st.r + 'Ω, ' + fmt(current(), 2) + 'A'); update()
 }
-$('reset').onclick = function () { st.v = 3; st.r = 20; st.closed = false; st.blown = false; st.points = []; st.task = 0; st.lastV = null; [].forEach.call(items, function (li) { li.classList.remove('done') }); $('v').value = 3; $('r').value = 20; say(''); update() }
+$('reset').onclick = function () {
+  st.v = 3; st.r = 20; st.closed = false; st.blown = false; st.points = []; st.task = 0; st.lastV = null; st.lastI = null; st.lastR = null
+  ;[].forEach.call(items, function (li) { li.classList.remove('done') }); $('v').value = 3; $('r').value = 20; say(''); update()
+}
+$('zIn').onclick = VIEW.zoomIn; $('zOut').onclick = VIEW.zoomOut
+$('zReset').onclick = function () { VIEW.reset(); if (iso.mirrored()) { iso.setMirror(1); draw() } }
+$('view').onclick = function () { iso.flip(); draw() }
+$('tags').onclick = function () { st.labels = !st.labels; this.classList.toggle('on', st.labels); draw() }
 $('full').onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}) }
 if (!document.fullscreenEnabled) $('full').hidden = true
 document.addEventListener('fullscreenchange', function () { $('full').textContent = document.fullscreenElement ? 'יציאה ממסך מלא' : '⛶ מסך מלא' })
-LabVoice.attach($('speak'), function () { return 'חוק אוהם אומר שהזרם שווה למתח חלקי ההתנגדות. הגדילו את המתח, והזרם יגדל. הגדילו את ההתנגדות, והזרם יקטן. הנתיך שומר על המעגל כשהזרם גדול מדי.' })
+if (window.LabVoice) LabVoice.attach($('speak'), function () { return 'חוק אוהם אומר שהזרם שווה למתח חלקי ההתנגדות. הגדילו את המתח, והזרם יגדל. הגדילו את ההתנגדות, והזרם יקטן. הנתיך שומר על המעגל כשהזרם גדול מדי.' })
 
 // אנימציה: מהירות האלקטרונים לפי הזרם
 var last = 0
 function tick(t) {
   var dt = last ? Math.min(t - last, 60) / 1000 : 0; last = t
-  if (COVER) { var w = (Math.sin(t / 900) + 1) / 2; st.v = Math.round((3 + w * 7) * 2) / 2; $('v').value = st.v; if (st.v !== st.cv) { st.cv = st.v; update() } }
-  var I = current(); st.phase += dt * I * 140
-  for (var i = 0; i < NE; i++) {
-    var p = pointAt(st.phase + i * total / NE)
-    var hidden = p[0] === 80 && p[1] > 135 && p[1] < 265
-    dots[i].setAttribute('cx', p[0].toFixed(1)); dots[i].setAttribute('cy', p[1].toFixed(1)); dots[i].setAttribute('opacity', hidden ? 0 : (I > 0 ? 1 : 0.35))
-  }
+  if (COVER) { var w = (Math.sin(t / 900) + 1) / 2, nv = Math.round((3 + w * 7) * 2) / 2; if (nv !== st.v) { st.v = nv; $('v').value = nv; update() } }
+  var I = current()
+  if (flow) flow.step(dt, I > 0 ? -(12 + I * 140) : 1e-6, I > 0 ? 1 : 0.35)
   requestAnimationFrame(tick)
 }
 
-showQ(); update(); requestAnimationFrame(tick)
+setLvl(grade()); showQ()
 if (COVER) {
   document.body.classList.add('cover'); st.closed = true; st.r = 10; $('r').value = 10
   ;[2, 4, 6, 8, 10].forEach(function (v) { st.points.push({ v: v, r: 10, i: v / 10 }) })
-  update(); setTimeout(function () { window.labCoverReady = true }, 900)
 }
+update(); requestAnimationFrame(tick)
+if (COVER) setTimeout(function () { window.labCoverReady = true }, 900)
 })()
 </script></body></html>
