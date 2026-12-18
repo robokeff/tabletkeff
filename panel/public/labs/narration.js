@@ -4,15 +4,23 @@
 // המעבדה מגדירה בתג <html data-grades="ד+"> אם היא רק לגדולים: אז לא שואלים ומשמיעים תמיד את הקול הבוגר.
 (function () {
   'use strict'
-  var STORE = 'robokeff-lab-voice'
+  // מפתח משותף לכל אתרי רובוכיף באותה כתובת (מעבדות הטאבלט ו-VRKeff): הילד בוחר פעם אחת במכשיר.
+  var STORE = 'robokeff-voice-age', OLD = 'robokeff-lab-voice'
   var onlyTeen = document.documentElement.dataset.grades === 'teen'
   var map = {}, audio = null, playing = null, onEnd = null
   var ready = fetch('narration.json', { cache: 'no-cache' })
     .then(function (r) { return r.ok ? r.json() : {} }).catch(function () { return {} })
     .then(function (j) { map = j || {} })
 
-  function group () { if (onlyTeen) return 'teen'; try { return localStorage.getItem(STORE) } catch (e) { return null } }
-  function setGroup (g) { try { localStorage.setItem(STORE, g) } catch (e) { /* מצב פרטי */ } badges() }
+  function group () {
+    if (onlyTeen) return 'teen'
+    try {
+      var g = localStorage.getItem(STORE)
+      if (g !== 'kids' && g !== 'teen') { g = localStorage.getItem(OLD); if (g === 'kids' || g === 'teen') localStorage.setItem(STORE, g); else g = null }
+      return g
+    } catch (e) { return null }
+  }
+  function setGroup (g) { try { localStorage.setItem(STORE, g); localStorage.setItem(OLD, g) } catch (e) { /* מצב פרטי */ } badges() }
 
   function stop () {
     if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio = null }
@@ -44,15 +52,16 @@
   var css = document.createElement('style')
   css.textContent = '#lvPick{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:999}' +
     '#lvPick>div{background:#12304c;border:1px solid #578397;border-radius:20px;padding:18px;max-width:340px;width:90%;text-align:center;color:#fff;font:17px Arial,sans-serif}' +
-    '#lvPick b{display:block;font-size:20px;margin-bottom:12px}' +
+    '#lvPick b{display:block;font-size:20px;margin-bottom:4px}' +
+    '#lvPick small{display:block;font-size:14px;color:#b4d1e6;margin-bottom:10px}' +
     '#lvPick button{display:block;width:100%;margin:8px 0;font:bold 18px Arial,sans-serif;padding:14px;border-radius:14px;border:0;background:#64e7d6;color:#092039;cursor:pointer}' +
     '#lvPick button.alt{background:transparent;color:#b4d1e6;border:1px solid #578397;font-size:15px;padding:10px}' +
     '.lvSwap{font:13px Arial,sans-serif;background:transparent;color:inherit;opacity:.8;border:1px solid currentColor;border-radius:10px;padding:3px 8px;margin-inline-start:6px;cursor:pointer}'
   document.head.appendChild(css)
   function pick (then) {
     var d = document.createElement('div'); d.id = 'lvPick'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'בחירת קול')
-    d.innerHTML = '<div><b>מי מקשיב להסבר?</b><button type="button" data-g="kids">🧒 גן עד כיתה ג</button>' +
-      '<button type="button" data-g="teen">🧑 כיתה ד ומעלה</button><button type="button" class="alt">ביטול</button></div>'
+    d.innerHTML = '<div><b>באיזו כיתה אתם?</b><small>כדי שהקול יתאים לכם</small><button type="button" data-g="kids">🧒 גן עד כיתה ג׳</button>' +
+      '<button type="button" data-g="teen">🧑 כיתה ד׳ ומעלה</button><button type="button" class="alt">אחר כך</button></div>'
     d.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('button') : null
       if (!b && e.target !== d) return
