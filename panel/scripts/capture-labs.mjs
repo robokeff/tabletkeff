@@ -92,7 +92,9 @@ for (const l of todo) {
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1, hasTouch: true, locale: 'he-IL', timezoneId: 'Asia/Jerusalem' })
   const page = await ctx.newPage()
   page.on('pageerror', e => errors.push('שגיאת JavaScript: ' + String(e.message).split('\n')[0]))
-  page.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_INTERNET_DISCONNECTED/i.test(m.text())) errors.push('שגיאה בקונסול: ' + m.text().split('\n')[0]) })
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED/i.test(m.text())) errors.push('שגיאה בקונסול: ' + m.text().split('\n')[0]) })
+  // קובץ חסר בתוך המעבדה (חוץ מ-favicon.ico שהדפדפן מבקש לבד)
+  page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(BASE.replace(/labs\/$/, '')) && !/\/favicon\.ico$/.test(r.url())) errors.push(`קובץ חסר (${r.status()}): ${r.url().replace(/^.*\/tabletkeff\//, '')}`) })
   page.on('dialog', d => d.dismiss().catch(() => {}))
   try {
     await page.goto(BASE + l.file + '?cover=1', { waitUntil: 'load', timeout: 30000 })
