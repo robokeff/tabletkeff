@@ -180,3 +180,12 @@ a.lp-scr:hover { border-color: var(--pink); }
 @keyframes sisIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.sis-bg{animation:none}}
 @media (max-width: 900px) { .lp .sis-btn { margin-inline-start: auto; } .lp .lp-top-wa { margin-inline-start: 6px; } }
+/* WhatsApp share button in the top bar (same look as VR כיף) */
+.lp .l-share{display:inline-flex;align-items:center;gap:7px;background:#25D366;color:#063b1c;text-decoration:none;font-weight:700;font-size:15px;border-radius:999px;padding:7px 14px;white-space:nowrap;margin-inline-start:8px;box-shadow:0 0 0 3px rgba(37,211,102,.25)}
+.lp .l-share:hover{background:#1fbe5a}
+.lp .l-share:focus-visible{outline:3px solid #063b1c;outline-offset:2px}
+.lp .l-share svg{width:20px;height:20px;flex:none}
+.lp .l-share .short{display:none}
+@media(max-width:1100px){.lp .l-share .full{display:none}.lp .l-share .short{display:inline}}
+@media(max-width:520px){.lp .l-share{padding:7px 10px;gap:5px;font-size:14px;margin-inline-start:6px}.lp .l-share svg{width:18px;height:18px}}
+@media(max-width:400px){.lp .l-share .short{display:none}.lp .l-share{padding:7px 8px}}
