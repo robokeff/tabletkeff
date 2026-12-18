@@ -19,6 +19,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;direction:ltr;margin-to
 <svg id="scene" viewBox="-380 -300 740 520" role="img" aria-label="מעגל על לוח עץ: סוללה, מפסק, נתיך, נגד עם פסי צבע, מד זרם ומד מתח. לחיצה על המפסק פותחת וסוגרת את המעגל">
 <defs><radialGradient id="heatG"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".85"/><stop offset=".5" stop-color="#ff9a3d" stop-opacity=".4"/><stop offset="1" stop-color="#ff9a3d" stop-opacity="0"/></radialGradient></defs>
 <g id="world"><g id="shadows"></g><g id="back"></g><g id="front"></g><g id="dots"></g><g id="labels"></g></g>
+<rect id="iconBox" data-lab-icon="" x="-90" y="-120" width="180" height="180" fill="transparent" pointer-events="none"/>
 </svg>
 <div id="formula" aria-live="polite"><b>I = V ÷ R</b><span id="fsub"></span></div>
 <div id="tools" role="toolbar" aria-label="תצוגה"><button id="zOut" type="button" aria-label="התרחקות">−</button><button id="zIn" type="button" aria-label="התקרבות">+</button><span class="sep"></span><button id="view" type="button" aria-label="סיבוב התצוגה">⟲</button><button id="zReset" type="button" aria-label="חזרה לתצוגה הרגילה">⌂</button><span class="sep"></span><button id="tags" class="on" type="button" aria-label="הצגת תוויות">🏷</button></div>
@@ -120,6 +121,9 @@ function meter(g, x0, y0, w, d, h, body, letter, read) {
 }
 
 var dotsPath = '', flow = null
+var ICON = null
+// אזור האייקון בגלריה: מלבן קבוע שלא נמחק בציור מחדש, כדי שהצילום לא יאבד אותו
+function fitIcon (g) { var r = document.getElementById('iconBox'); if (!r || !g) return; try { var b = g.getBBox(), s = Math.max(b.width, b.height) + 40; r.setAttribute('x', (b.x + b.width / 2 - s / 2).toFixed(1)); r.setAttribute('y', (b.y + b.height / 2 - s / 2).toFixed(1)); r.setAttribute('width', s.toFixed(1)); r.setAttribute('height', s.toFixed(1)) } catch (e) {} }
 function draw() {
   iso.reset()
   ;['shadows', 'back', 'front', 'labels'].forEach(function (id) { $(id).innerHTML = '' })
@@ -160,7 +164,7 @@ function draw() {
   iso.cyl(fuG, [-40, -95, T + 18], [-28, -95, T + 18], 11, 'x', ['#6f7984', '#dfe5eb', '#ffffff', '#9aa4ae'])
   if (st.spark) { var sc = P(-70, -95, T + 22), s = ''; for (var i = 0; i < 16; i++) { var an = i / 16 * Math.PI * 2, rr = i % 2 ? 12 : 30; s += (sc[0] + Math.cos(an) * rr).toFixed(1) + ',' + (sc[1] + Math.sin(an) * rr).toFixed(1) + ' ' } el('polygon', { id: 'spark', points: s, fill: '#fff27a', stroke: '#f2a33a', 'stroke-width': 2.5 }, fuG) }
   // נגד: גליל בצבע בז' עם פסי צבע, רגלי מתכת, וזוהר חום לפי ההספק
-  var rG = el('g', { id: 'resistorG', 'data-lab-icon': '' }, B)
+  var rG = el('g', { id: 'resistorG' }, B); ICON = rG
   var rc = P(75, -95, T + 18)
   el('ellipse', { id: 'glow', cx: rc[0], cy: rc[1], rx: (95 * (0.6 + heat * 0.5)).toFixed(1), ry: (60 * (0.6 + heat * 0.5)).toFixed(1), fill: 'url(#heatG)', opacity: heat.toFixed(2) }, rG)
   metalLine(rG, rs1, [28, -95, T + 18], 3); metalLine(rG, [122, -95, T + 18], rs2, 3)
@@ -200,6 +204,7 @@ function draw() {
   }
   var mq = P(202, 28, T + 46)
   iso.label(G, mq[0], mq[1] - 40, (grade() === 'teen' ? 'I = ' : 'זרם: ') + fmt(I, 2) + ' A' + (I > 0 && I < 1 ? ' (' + Math.round(I * 1000) + ' mA)' : ''), I > 0 ? 'dark' : '')
+  fitIcon(ICON)
 }
 
 function update() {

@@ -13,6 +13,7 @@
 <svg id="scene" viewBox="-330 -275 660 470" role="img" aria-label="לוח עץ עם סוללות, מפסק ונורות שמחוברות בטור או במקביל. לוחצים על נורה כדי להוציא אותה או להבריג אותה, ועל המפסק כדי לפתוח ולסגור">
 <defs></defs>
 <g id="world"><g id="shadows"></g><g id="base"></g><g id="sockets"></g><g id="wires"></g><g id="dots"></g><g id="bulbs"></g><g id="front"></g><g id="labels"></g></g>
+<rect id="iconBox" data-lab-icon="" x="-90" y="-120" width="180" height="180" fill="transparent" pointer-events="none"/>
 </svg>
 <div id="modeTag"></div>
 <div id="tools" role="toolbar" aria-label="תצוגה"><button id="zOut" type="button" aria-label="התרחקות">−</button><button id="zIn" type="button" aria-label="התקרבות">+</button><span class="sep"></span><button id="view" type="button" aria-label="סיבוב התצוגה">⟲</button><button id="zReset" type="button" aria-label="חזרה לתצוגה הרגילה">⌂</button><span class="sep"></span><button id="tags" class="on" type="button" aria-label="הצגת תוויות">🏷</button></div>
@@ -93,6 +94,9 @@ var LEAD = [MINUS, [6, 96, 18], [36, 98, 16], SWA] // מהקוטב השלילי 
 
 // ---------- ציור הסצנה
 var flows = []
+var ICON = null
+// אזור האייקון בגלריה: מלבן קבוע שלא נמחק בציור מחדש, כדי שהצילום לא יאבד אותו
+function fitIcon (g) { var r = document.getElementById('iconBox'); if (!r || !g) return; try { var b = g.getBBox(), s = Math.max(b.width, b.height) + 40; r.setAttribute('x', (b.x + b.width / 2 - s / 2).toFixed(1)); r.setAttribute('y', (b.y + b.height / 2 - s / 2).toFixed(1)); r.setAttribute('width', s.toFixed(1)); r.setAttribute('height', s.toFixed(1)) } catch (e) {} }
 function draw () {
   iso.reset(); flows = []
   ;['shadows', 'base', 'sockets', 'wires', 'dots', 'bulbs', 'front', 'labels'].forEach(function (id) { $(id).innerHTML = '' })
@@ -147,7 +151,7 @@ function draw () {
       iso.el('ellipse', { cx: c[0], cy: c[1], rx: 15, ry: 8, fill: '#3a2a1a', stroke: '#f2a33a', 'stroke-width': 2.5, 'stroke-dasharray': '5 4', class: 'pulse' }, g)
     }
     var bg = iso.bulb(g, [x, BY, SOCK + (out ? 46 : 0)], out ? 0 : vis(r.b[i]), { r: 22 })
-    if (i === 0) bg.setAttribute('data-lab-icon', '')
+    if (i === 0) ICON = bg
     var cx = +bg.dataset.cx, cy = +bg.dataset.cy
     iso.el('circle', { cx: cx, cy: cy + 10, r: 40, fill: 'transparent' }, g)
     if (out) iso.el('text', { x: cx + 38, y: cy + 8, 'font-size': 24, 'font-weight': 'bold', fill: '#c26a00', 'text-anchor': 'middle' }, g).textContent = '↻'
@@ -181,6 +185,7 @@ function draw () {
   if (grade() === 'teen') txt = fmt(r.V) + 'V · ' + (r.I ? r.I.toFixed(2) : '0') + 'A'
   else txt = r.I ? '⚡ חשמל זורם' : '✋ אין זרם'
   var m = iso.label($('labels'), mp[0], mp[1], txt, r.I ? 'dark' : ''); m.setAttribute('id', 'meter')
+  fitIcon(ICON)
 }
 
 // ---------- עדכון תצוגה
