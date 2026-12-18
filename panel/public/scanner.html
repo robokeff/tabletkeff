@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>סורק קודים</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="scanner-icon.png" />
+<style>
+  :root { --navy: #1e2b3e; --blue: #5ab9e9; --pink: #d85984; --green: #8eb946; --gold: #f2b945; --red: #e0524f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1520; color: #fff;
+    font-family: 'Heebo', 'Rubik', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0d1520; }
+  video.mirror { transform: scaleX(-1); }
+  .top { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 14px 4vw;
+    background: linear-gradient(#000a, #0000); z-index: 3; }
+  .top h1 { margin: 0; font-size: 26px; flex: 1; text-shadow: 0 2px 6px #0008; }
+  .ibtn { border: 0; width: 60px; height: 60px; border-radius: 50%; background: #ffffffdd; color: var(--navy); font-size: 28px; cursor: pointer; flex: none; }
+  .ibtn[hidden] { display: none; }
+  .ibtn.on { background: var(--gold); }
+  .frame { position: fixed; left: 50%; top: 50%; width: min(72vw, 62vh); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 2; pointer-events: none;
+    box-shadow: 0 0 0 200vmax #00000066; border-radius: 28px; }
+  .frame i { position: absolute; width: 22%; height: 22%; border: 9px solid #fff; }
+  .frame i:nth-child(1) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 28px; }
+  .frame i:nth-child(2) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 28px; }
+  .frame i:nth-child(3) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 28px; }
+  .frame i:nth-child(4) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 28px; }
+  .frame .line { position: absolute; left: 8%; right: 8%; height: 6px; border-radius: 4px; background: var(--gold); box-shadow: 0 0 16px var(--gold); top: 10%; animation: sweep 2.2s ease-in-out infinite alternate; }
+  .frame.paused .line { display: none; }
+  @keyframes sweep { to { top: 88%; } }
+  .hint { position: fixed; bottom: 0; left: 0; right: 0; text-align: center; padding: 22px 5vw 30px; font-size: 22px; z-index: 3;
+    background: linear-gradient(#0000, #000b); text-shadow: 0 2px 6px #000a; }
+  .sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #0d1520e6; padding: 20px; }
+  .sheet[hidden] { display: none; }
+  .card { background: #fff; color: var(--navy); width: min(560px, 94vw); border-radius: 30px; padding: 30px 26px 26px; text-align: center; box-shadow: 0 18px 50px #0008; }
+  .card .big { font-size: 64px; line-height: 1; }
+  .card h2 { margin: 14px 0 8px; font-size: 28px; line-height: 1.25; }
+  .card p { margin: 6px 0; font-size: 20px; line-height: 1.45; color: #44546a; }
+  .card .code { direction: ltr; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; background: #f1f5f9; border-radius: 12px; padding: 8px 12px; margin: 12px 0 4px; word-break: break-all; color: var(--navy); max-height: 5.5em; overflow: hidden; }
+  .card .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  .card button { font: inherit; font-size: 22px; padding: 16px 30px; border: 0; border-radius: 40px; cursor: pointer; min-width: 170px; }
+  .go { background: var(--green); color: #fff; }
+  .again { background: var(--navy); color: #fff; }
+  .card.ok { border-top: 12px solid var(--green); }
+  .card.no { border-top: 12px solid var(--red); }
+  .card.info { border-top: 12px solid var(--blue); }
+  .bar { height: 8px; background: #e7edf3; border-radius: 6px; margin-top: 16px; overflow: hidden; }
+  .bar b { display: block; height: 100%; width: 0; background: var(--green); }
+  .bar.run b { animation: fill 1.8s linear forwards; }
+  @keyframes fill { to { width: 100%; } }
+  .startbtn { font: inherit; font-size: 26px; padding: 20px 40px; border: 0; border-radius: 50px; background: var(--pink); color: #fff; cursor: pointer; margin-top: 18px; }
+  @media (max-height: 520px) { .top h1 { font-size: 20px; } .ibtn { width: 48px; height: 48px; font-size: 22px; } .hint { font-size: 18px; padding-bottom: 16px; } }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<div class="top">
+  <h1>📷 סורק קודים</h1>
+  <button class="ibtn" id="torch" hidden aria-label="פנס">🔦</button>
+  <button class="ibtn" id="flip" hidden aria-label="החלפת מצלמה">🔄</button>
+</div>
+<div class="frame paused" id="frame"><i></i><i></i><i></i><i></i><div class="line"></div></div>
+<div class="hint" id="hint">מכוונים את המצלמה אל הקוד, והוא נפתח לבד</div>
+<div class="sheet" id="sheet" hidden><div class="card" id="card"></div></div>
+<canvas id="cv" hidden></canvas>
+<script src="errlog-page.js"></script>
+<script src="vendor/zxing-0.21.3.min.js"></script>
+<script>
+'use strict'
+// RoboKeff code scanner (QR + barcodes) for the school tablets.
+// The camera picture never leaves the tablet: codes are read here, in the page.
+// Safety for kids: a scanned link opens only when the tablet is already allowed to open that site
+// (the same rule as TabletKeff's locked browser). Anything else shows a clear message and stays closed.
+const RPC = 'https://ewsmzimfccmnxpfjyoor.supabase.co/rest/v1/rpc/search_view'
+const KEY = 'sb_publishable_KrFYK1NL3ZSzmRNrY9waNw_8xBSC67G'
+const P = new URLSearchParams(location.search)
+const UUID = /^[0-9a-f-]{36}$/i
+const prof = UUID.test(P.get('p') || '') ? P.get('p') : ''
+const grp = UUID.test(P.get('g') || '') ? P.get('g') : ''
+const CACHE = 'tk_scan_' + prof + '_' + grp
+// without a profile in the address, only RoboKeff's own sites open
+const OWN_HOSTS = ['robokeff.github.io', 'robokeff.co.il', 'robokeff-immersive.robokeff.workers.dev', 'robokeff26.lovable.app']
+const IN_APP = /; wv\)/.test(navigator.userAgent) || /TabletKeff/i.test(navigator.userAgent)
+const $ = id => document.getElementById(id)
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const video = $('video'), cv = $('cv'), ctx = cv.getContext('2d', { willReadFrequently: true })
+
+let hosts = null            // Set of allowed hosts, null = not loaded yet
+let titles = new Map()      // url key -> link title, to say what is opening
+let listError = ''
+let stream = null, track = null, facing = 'environment', running = false, busy = false, timer = 0, lastText = '', lastAt = 0
+let detector = null, zx = null, openTimer = 0, listReady = Promise.resolve()
+
+const hostOf = u => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, '') } catch { return '' } }
+const keyOf = u => String(u || '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/+$/, '')
+const hostOk = h => !!h && hosts && [...hosts].some(a => h === a || h.endsWith('.' + a))
+
+// ---------- the tablet's list of allowed sites ----------
+async function loadList() {
+  if (!prof) { hosts = new Set(OWN_HOSTS); return }
+  let data = null
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000)
+    const r = await fetch(RPC, { method: 'POST', signal: ctl.signal, headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_profile: prof, p_group: grp || null }) })
+    clearTimeout(t)
+    if (r.ok) data = await r.json()
+    if (data) try { localStorage.setItem(CACHE, JSON.stringify(data)) } catch {}
+  } catch {}
+  if (!data) try { data = JSON.parse(localStorage.getItem(CACHE) || 'null') } catch {}
+  if (!data || !Array.isArray(data.items)) { listError = navigator.onLine ? 'server' : 'offline'; return }
+  const s = new Set(['robokeff.github.io'])
+  for (const it of data.items) {
+    const h = hostOf(it.url); if (h) s.add(h)
+    if (it.title) titles.set(keyOf(it.url), it.title)
+  }
+  hosts = s
+}
+
+// ---------- reading codes ----------
+function setupReaders() {
+  if ('BarcodeDetector' in window) {
+    try { detector = new BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'data_matrix'] }) } catch { detector = null }
+  }
+  if (window.ZXing) {
+    try {
+      const Z = window.ZXing, hints = new Map()
+      hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.CODE_128,
+        Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E, Z.BarcodeFormat.ITF, Z.BarcodeFormat.DATA_MATRIX])
+      hints.set(Z.DecodeHintType.TRY_HARDER, true)
+      zx = new Z.MultiFormatReader(); zx.setHints(hints)
+    } catch { zx = null }
+  }
+}
+
+async function readFrame() {
+  const vw = video.videoWidth, vh = video.videoHeight
+  if (!vw || !vh) return null
+  if (detector) {
+    try { const found = await detector.detect(video); if (found && found.length) return found[0].rawValue } catch { detector = null }
+  }
+  if (!zx) return null
+  // the middle of the picture (where the frame is), made smaller so old tablets keep up
+  const side = Math.min(vw, vh) * 0.85, sx = (vw - side) / 2, sy = (vh - side) / 2
+  const out = Math.min(720, Math.round(side))
+  cv.width = out; cv.height = out
+  ctx.drawImage(video, sx, sy, side, side, 0, 0, out, out)
+  try {
+    const Z = window.ZXing
+    const bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))
+    return zx.decodeWithState(bmp).getText()
+  } catch { return null } finally { try { zx.reset() } catch {} }
+}
+
+async function loop() {
+  if (!running) return
+  if (!busy) {
+    busy = true
+    const text = await readFrame().catch(() => null)
+    busy = false
+    if (text && running) {
+      const now = Date.now()
+      if (!(text === lastText && now - lastAt < 2500)) { lastText = text; lastAt = now; found(text); return }
+    }
+  }
+  timer = setTimeout(loop, 160)
+}
+
+// ---------- what to do with a code ----------
+function toUrl(text) {
+  let t = String(text || '').trim()
+  if (/^www\./i.test(t)) t = 'https://' + t
+  if (!/^https?:\/\//i.test(t)) return null
+  try { const u = new URL(t); return (u.protocol === 'http:' || u.protocol === 'https:') ? u : null } catch { return null }
+}
+
+async function found(text) {
+  pause()
+  try { navigator.vibrate && navigator.vibrate(80) } catch {}
+  const u = toUrl(text)
+  if (!u) return show('info', '🔢', 'בקוד הזה אין קישור', 'זה כנראה ברקוד של מוצר או מספר. אפשר לסרוק קוד אחר.', text)
+  if (hosts === null && !listError) { await listReady; }
+  if (hosts === null) return show('no', '📡', 'לא הצלחנו לבדוק את הקישור', listError === 'offline' ? 'אין חיבור לאינטרנט. בודקים את ה-Wi-Fi ומנסים שוב.' : 'השרת לא ענה. מנסים שוב בעוד רגע.', '', true)
+  const h = u.hostname.toLowerCase().replace(/^www\./, '')
+  if (!hostOk(h)) return show('no', '🚫', 'הקישור הזה לא פתוח בטאבלט', 'הוא לא ברשימת האתרים המאושרים, ולכן הוא לא נפתח. אפשר לבקש מהמורה להוסיף אותו.', u.href)
+  const title = titles.get(keyOf(u.href))
+  openLink(u.href, title)
+}
+
+function openLink(href, title) {
+  const card = $('card'); card.className = 'card ok'
+  card.innerHTML = `<div class="big">✅</div><h2>${title ? 'פותחים: ' + esc(title) : 'נמצא קישור! פותחים…'}</h2>
+    <div class="bar run"><b></b></div>
+    <div class="row"><button class="go" id="goNow">פתיחה עכשיו</button><button class="again" id="again">סריקה נוספת</button></div>`
+  $('sheet').hidden = false
+  const go = () => { clearTimeout(openTimer); stop(); location.href = href }
+  $('goNow').onclick = go
+  $('again').onclick = () => { clearTimeout(openTimer); resume() }
+  openTimer = setTimeout(go, 1800)
+}
+
+function show(kind, icon, title, text, code, retryList) {
+  const card = $('card'); card.className = 'card ' + kind
+  card.innerHTML = `<div class="big">${icon}</div><h2>${esc(title)}</h2><p>${esc(text)}</p>
+    ${code ? `<div class="code">${esc(String(code).slice(0, 300))}</div>` : ''}
+    <div class="row"><button class="again" id="again">סריקה נוספת</button></div>`
+  $('sheet').hidden = false
+  $('again').onclick = async () => { if (retryList) { listError = ''; listReady = loadList(); await listReady } resume() }
+}
+
+function problem(icon, title, text, action) {
+  const card = $('card'); card.className = 'card no'
+  card.innerHTML = `<div class="big">${icon}</div><h2>${esc(title)}</h2><p>${esc(text)}</p>
+    ${action ? `<button class="startbtn" id="retry">${esc(action)}</button>` : ''}`
+  $('sheet').hidden = false
+  if (action) $('retry').onclick = () => { $('sheet').hidden = true; start() }
+}
+
+// ---------- camera ----------
+async function start() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (!window.isSecureContext) return problem('🔒', 'המצלמה לא זמינה בכתובת הזאת', 'הסורק עובד רק בכתובת מאובטחת (https).')
+    return problem('📷', 'הדפדפן הזה לא פותח מצלמה', IN_APP ? 'בגרסה הנוכחית של אפליקציית טאבלט כיף הדפדפן עוד לא פותח מצלמה. זה ייפתח בעדכון הבא של האפליקציה.' : 'אפשר לפתוח את הסורק בדפדפן Chrome.')
+  }
+  stop()
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } })
+  } catch (e) {
+    const n = e && e.name
+    if (n === 'OverconstrainedError') { try { stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }) } catch (e2) { return cameraError(e2) } }
+    else return cameraError(e)
+  }
+  track = stream.getVideoTracks()[0]
+  video.srcObject = stream
+  video.classList.toggle('mirror', (track.getSettings && track.getSettings().facingMode) === 'user')
+  try { await video.play() } catch {}
+  // better focus on close codes, where the camera allows it
+  try { const c = track.getCapabilities ? track.getCapabilities() : {}; if (c.focusMode && c.focusMode.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }) } catch {}
+  try { const c = track.getCapabilities ? track.getCapabilities() : {}; $('torch').hidden = !c.torch; $('torch').classList.remove('on') } catch { $('torch').hidden = true }
+  try { const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); $('flip').hidden = cams.length < 2 } catch {}
+  resume()
+}
+
+function cameraError(e) {
+  const n = e && e.name
+  if (n === 'NotAllowedError' || n === 'SecurityError') {
+    if (IN_APP) return problem('🔒', 'המצלמה עוד לא פתוחה לסורק בטאבלט', 'בגרסה הנוכחית של אפליקציית טאבלט כיף הדפדפן לא נותן לדפים להשתמש במצלמה. זה ייפתח בעדכון הבא של האפליקציה.')
+    return problem('🔒', 'צריך לאשר את המצלמה', 'כדי לסרוק, מאשרים לדף להשתמש במצלמה ולוחצים שוב.', 'לנסות שוב')
+  }
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return problem('📷', 'לא נמצאה מצלמה', 'בטאבלט הזה לא נמצאה מצלמה, או שהיא חסומה בהגדרות.', 'לנסות שוב')
+  if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') return problem('📷', 'המצלמה תפוסה', 'אולי היא פתוחה באפליקציה אחרת. סוגרים אותה ומנסים שוב.', 'לנסות שוב')
+  return problem('⚠️', 'המצלמה לא נפתחה', 'משהו השתבש בפתיחת המצלמה. מנסים שוב.', 'לנסות שוב')
+}
+
+function resume() {
+  $('sheet').hidden = true
+  if (!stream) return start()
+  running = true; $('frame').classList.remove('paused')
+  clearTimeout(timer); loop()
+}
+function pause() { running = false; clearTimeout(timer); $('frame').classList.add('paused') }
+function stop() {
+  pause()
+  if (stream) stream.getTracks().forEach(t => t.stop())
+  stream = null; track = null; video.srcObject = null
+}
+
+$('torch').onclick = async () => {
+  if (!track) return
+  const on = !$('torch').classList.contains('on')
+  try { await track.applyConstraints({ advanced: [{ torch: on }] }); $('torch').classList.toggle('on', on) } catch {}
+}
+$('flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; start() }
+
+// camera off when the page is hidden (screen off, home button), back on when it returns
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { clearTimeout(openTimer); stop() }
+  else if ($('sheet').hidden) start()
+})
+window.addEventListener('pagehide', stop)
+
+;(async () => {
+  setupReaders()
+  if (!detector && !zx) return problem('⚠️', 'הסורק לא נטען', 'רכיב קריאת הקודים לא נטען. בודקים את החיבור לאינטרנט ופותחים שוב.')
+  listReady = loadList()
+  start()
+})()
+</script>
+</body>
+</html>
