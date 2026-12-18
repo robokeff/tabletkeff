@@ -1,0 +1,91 @@
+// קריינות מוקלטת למעבדות רובוכיף, מהספרייה המשותפת של הקולות (אותו שירות קול של VRKeff ו-ImmersiveKeff).
+// קול ילדי (Kore) לגן–ג, קול בוגר (Charon) מכיתה ד ומעלה. אף פעם לא מתנגן לבד: רק בלחיצה על כפתור ההסבר.
+// ההקלטות נוצרות מראש ונרשמות ב-narration.json (טקסט ← כתובת הקובץ). משפט שאין לו הקלטה מוקרא בקול המובנה של הדפדפן.
+// המעבדה מגדירה בתג <html data-grades="ד+"> אם היא רק לגדולים: אז לא שואלים ומשמיעים תמיד את הקול הבוגר.
+(function () {
+  'use strict'
+  var STORE = 'robokeff-lab-voice'
+  var onlyTeen = document.documentElement.dataset.grades === 'teen'
+  var map = {}, audio = null, playing = null, onEnd = null
+  var ready = fetch('narration.json', { cache: 'no-cache' })
+    .then(function (r) { return r.ok ? r.json() : {} }).catch(function () { return {} })
+    .then(function (j) { map = j || {} })
+
+  function group () { if (onlyTeen) return 'teen'; try { return localStorage.getItem(STORE) } catch (e) { return null } }
+  function setGroup (g) { try { localStorage.setItem(STORE, g) } catch (e) { /* מצב פרטי */ } badges() }
+
+  function stop () {
+    if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio = null }
+    if ('speechSynthesis' in window) speechSynthesis.cancel()
+    var cb = onEnd; playing = null; onEnd = null; if (cb) cb()
+  }
+  function browserSpeak (text) {
+    if (!('speechSynthesis' in window)) { stop(); return }
+    var u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL'; u.rate = 0.95
+    var hv = speechSynthesis.getVoices().filter(function (v) { return /^(he|iw)/i.test(v.lang) })[0]; if (hv) u.voice = hv
+    u.onend = u.onerror = function () { if (playing === text) stop() }
+    speechSynthesis.cancel(); speechSynthesis.speak(u)
+  }
+  function play (text, g) {
+    playing = text
+    ready.then(function () {
+      if (playing !== text) return
+      var url = map[g] && map[g][text]
+      if (!url) { browserSpeak(text); return }
+      var a = audio = new Audio(url)
+      var fail = function () { if (audio === a && playing === text) { audio = null; browserSpeak(text) } }
+      a.onended = function () { if (audio === a && playing === text) stop() }
+      a.onerror = fail
+      var p = a.play(); if (p && p.catch) p.catch(fail)
+    })
+  }
+
+  // ---------- בחירת קול: פעם אחת, נשמרת לכל המעבדות
+  var css = document.createElement('style')
+  css.textContent = '#lvPick{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:999}' +
+    '#lvPick>div{background:#12304c;border:1px solid #578397;border-radius:20px;padding:18px;max-width:340px;width:90%;text-align:center;color:#fff;font:17px Arial,sans-serif}' +
+    '#lvPick b{display:block;font-size:20px;margin-bottom:12px}' +
+    '#lvPick button{display:block;width:100%;margin:8px 0;font:bold 18px Arial,sans-serif;padding:14px;border-radius:14px;border:0;background:#64e7d6;color:#092039;cursor:pointer}' +
+    '#lvPick button.alt{background:transparent;color:#b4d1e6;border:1px solid #578397;font-size:15px;padding:10px}' +
+    '.lvSwap{font:13px Arial,sans-serif;background:transparent;color:inherit;opacity:.8;border:1px solid currentColor;border-radius:10px;padding:3px 8px;margin-inline-start:6px;cursor:pointer}'
+  document.head.appendChild(css)
+  function pick (then) {
+    var d = document.createElement('div'); d.id = 'lvPick'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'בחירת קול')
+    d.innerHTML = '<div><b>מי מקשיב להסבר?</b><button type="button" data-g="kids">🧒 גן עד כיתה ג</button>' +
+      '<button type="button" data-g="teen">🧑 כיתה ד ומעלה</button><button type="button" class="alt">ביטול</button></div>'
+    d.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button') : null
+      if (!b && e.target !== d) return
+      d.remove(); if (b && b.dataset.g) { setGroup(b.dataset.g); if (then) then(b.dataset.g) }
+    })
+    document.body.appendChild(d); d.querySelector('button').focus()
+  }
+  var swaps = []
+  function badges () {
+    var g = group()
+    swaps.forEach(function (s) { s.hidden = onlyTeen || !g; s.textContent = g === 'kids' ? 'קול: גן–ג' : 'קול: ד+' })
+  }
+
+  window.LabVoice = {
+    // משמיע משפט (או עוצר אם אותו משפט כבר מתנגן). onState(true/false) מסמן את הכפתור.
+    speak: function (text, onState) {
+      if (playing) { var same = playing === text; stop(); if (same) return }
+      var go = function (g) { onEnd = function () { if (onState) onState(false) }; if (onState) onState(true); play(text, g) }
+      var g = group(); if (g) go(g); else pick(go)
+    },
+    stop: stop,
+    isPlaying: function () { return !!playing },
+    // כפתור קטן ליד כפתור ההסבר להחלפת הקול (לא במעבדה של ד ומעלה בלבד)
+    addSwap: function (btn) {
+      if (onlyTeen) return
+      var s = document.createElement('button'); s.type = 'button'; s.className = 'lvSwap'; s.title = 'החלפת קול ההסבר'
+      s.addEventListener('click', function () { stop(); pick() })
+      btn.insertAdjacentElement('afterend', s); swaps.push(s); badges()
+    },
+    // מחבר כפתור הסבר: getText מחזיר את המשפט
+    attach: function (btn, getText) {
+      btn.onclick = function () { LabVoice.speak(getText(), function (on) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false') }) }
+      LabVoice.addSwap(btn)
+    }
+  }
+})()

@@ -1,0 +1,22 @@
+{
+ "kids": {
+  "מנוף הוא מוט שמסתובב סביב נקודת משען. משקל רחוק מנקודת המשען מסובב חזק יותר ממשקל קרוב. הזיזו את המשקולות ואת נקודת המשען, ונסו לאזן את המנוף.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/4f56f063a49e6ee517e329629f6676dd.wav",
+  "גלגלי שיניים מעבירים תנועה. גלגל מונע גדול יותר מסתובב לאט יותר ומגדיל את המומנט. נסו לשנות את מספר השיניים.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/65cbc675fe78073aab780198a788b946.wav",
+  "חוק אוהם אומר שהזרם שווה למתח חלקי ההתנגדות. הגדילו את המתח, והזרם יגדל. הגדילו את ההתנגדות, והזרם יקטן. הנתיך שומר על המעגל כשהזרם גדול מדי.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/ed18ef90ba54ff6b832fa5bcdbad7b7b.wav",
+  "ברוכים הבאים למעבדת הרחפן. במבט מלמעלה לוחצים על חלקי הרחפן ומגלים מה כל חלק עושה. בטיסה מפעילים את ארבעת המנועים, מגבירים כוח וממריאים. כשהדחף שווה למשקל, הרחפן מרחף במקום. בכפתורי הכיוון רואים איך הרחפן נוטה וזז לצדדים.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/9d164c437add51b4ea75f754678f3dd3.wav",
+  "גוף ושלדה. השלד מחזיק את כל החלקים יחד. הוא קל מאוד וגם חזק.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/73da7e582fd96ed8eb110ef4bcbc7659.wav",
+  "זרועות. ארבע זרועות מחזיקות את המנועים רחוק מהמרכז, וכך הרחפן יציב.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/c95c475d2d3448f5c50249ef77c4e1e6.wav",
+  "מנועים. לרחפן יש ארבעה מנועים. כל מנוע מסובב מדחף אחד מהר מאוד.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/a0586b4ccfaa626c95a88db24fc192fc.wav",
+  "מדחפים. המדחף דוחף אוויר למטה, והאוויר דוחף את הרחפן למעלה. שניים מסתובבים עם כיוון השעון ושניים נגד כיוון השעון.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/1a766c80a0145191a50ef33e58ba11c1.wav",
+  "בקר טיסה. המוח של הרחפן. הוא מקבל מידע מהחיישנים ומחליט כמה מהר כל מנוע יסתובב.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/998a132baf9017ce29edb7a7052c9366.wav",
+  "חיישן הטיה (ג׳ירוסקופ). חיישן קטן על הבקר. הוא מרגיש אם הרחפן נוטה לצד, והבקר מתקן מיד.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/93782c08cb6d3524204fabf9c4787efc.wav",
+  "סוללה. נותנת חשמל למנועים ולבקר. כשהיא כמעט ריקה, צריך לנחות.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/62593337d98e5a1bec0fcc28f5cfe1e9.wav",
+  "מצלמה. מצלמת את מה שלפני הרחפן. היא גם מראה איפה החזית.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/46bf7107e083a5a6a2d260e11b5db17c.wav",
+  "GPS. מקבל אותות מלוויינים בחלל ויודע איפה הרחפן נמצא.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/c4f184f9d3c14eec4585c5f29f0c801b.wav",
+  "נורות. נורות ירוקות מקדימה ואדומות מאחור, כדי לדעת לאן הרחפן פונה.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/c529951f916ba6933c0c1fcf667bbf03.wav",
+  "חיישן גובה. מתחת לרחפן. הוא שולח אות לקרקע ובודק כמה רחוק היא. הוא נראה רק במבט מהצד.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/78bce7829b0f2e452365d5d096d00a02.wav",
+  "ברוכים הבאים למעבדת המעגל החשמלי. חשמל זורם רק בדרך סגורה, מהסוללה, דרך החוטים והנורה, וחזרה לסוללה. חברו את החוטים השבורים, סגרו את המפסק, ותראו את הנורה נדלקת.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/c70839d449ca99dbbc76e24ccc946902.wav",
+  "במעבדה הזאת משווים שני חיבורים. בחיבור בטור הנורות עומדות בשורה אחת, ואם אחת יוצאת כולן כבות. בחיבור במקביל לכל נורה יש דרך משלה, ואם אחת יוצאת האחרות ממשיכות לדלוק. נסו בעצמכם, ובדקו כמה זמן תחזיק הסוללה.": "https://jgyoclrqkcblnjosxihu.supabase.co/storage/v1/object/public/vr-tts/Kore/de6d10db1ef65d72f6c7fec73281c17e.wav"
+ },
+ "teen": {}
+}

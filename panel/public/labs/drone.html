@@ -1,4 +1,4 @@
-<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | הכירו את הרחפן</title><meta name="lab:title" content="הכירו את הרחפן"><meta name="lab:description" content="מגלים את חלקי הרחפן, ממריאים, מרחפים וטסים לצדדים: רואים איך הרחפן נוטה (Roll, Pitch, Yaw)."><meta name="lab:added" content="2026-12-18"><meta name="lab:cover-selector" content="#fly"><link rel="icon" href="drone.svg"><style>
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><script src="narration.js"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | הכירו את הרחפן</title><meta name="lab:title" content="הכירו את הרחפן"><meta name="lab:description" content="מגלים את חלקי הרחפן, ממריאים, מרחפים וטסים לצדדים: רואים איך הרחפן נוטה (Roll, Pitch, Yaw)."><meta name="lab:added" content="2026-12-18"><meta name="lab:cover-selector" content="#fly"><link rel="icon" href="drone.svg"><style>
 *{box-sizing:border-box}html,body{margin:0;height:100%}body{background:#092039;color:#f4f9ff;font:16px Arial,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
 nav{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#112e49;flex-wrap:wrap}nav h1{font-size:20px;margin:0 0 0 auto;white-space:nowrap}nav a,nav button{font:bold 15px Arial;color:#fff;border:1px solid #578397;border-radius:22px;background:transparent;padding:9px 14px;text-decoration:none;cursor:pointer}nav button.on{background:#64e7d6;color:#092039;border-color:#64e7d6}
 #lab{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:12px;padding:12px;min-height:0;overflow:auto}
@@ -372,19 +372,9 @@ function loop (t) {
 }
 
 // ---------- קריינות, לא אוטומטית
-var speaking = false
-function speak (text) {
-  if (!('speechSynthesis' in window)) { say('הדפדפן הזה לא תומך בהקראה.'); return }
-  speechSynthesis.cancel()
-  var u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL'
-  var hv = speechSynthesis.getVoices().filter(function (v) { return /^he|^iw/i.test(v.lang) })[0]; if (hv) u.voice = hv
-  u.onend = function () { speaking = false; $('speak').classList.remove('on') }
-  speaking = true; $('speak').classList.add('on'); speechSynthesis.speak(u)
-}
-$('speak').onclick = function () {
-  if (speaking) { speechSynthesis.cancel(); speaking = false; this.classList.remove('on'); return }
-  speak('ברוכים הבאים למעבדת הרחפן. במבט מלמעלה לוחצים על חלקי הרחפן ומגלים מה כל חלק עושה. בטיסה מפעילים את ארבעת המנועים, מגבירים כוח וממריאים. כשהדחף שווה למשקל, הרחפן מרחף במקום.')
-}
+function speak (text) { LabVoice.speak(text, function (on) { $('speak').classList.toggle('on', on) }) }
+$('speak').onclick = function () { speak('ברוכים הבאים למעבדת הרחפן. במבט מלמעלה לוחצים על חלקי הרחפן ומגלים מה כל חלק עושה. בטיסה מפעילים את ארבעת המנועים, מגבירים כוח וממריאים. כשהדחף שווה למשקל, הרחפן מרחף במקום. בכפתורי הכיוון רואים איך הרחפן נוטה וזז לצדדים.') }
+LabVoice.addSwap($('speak'))
 $('full').onclick = function () {
   var d = document.documentElement
   if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { say('מסך מלא לא זמין במכשיר הזה.') })
