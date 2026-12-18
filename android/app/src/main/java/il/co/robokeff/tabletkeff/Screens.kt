@@ -127,6 +127,14 @@ class WebActivity : Activity() {
             override fun onHideCustomView() {
                 full?.let { (window.decorView as android.widget.FrameLayout).removeView(it) }; full = null
             }
+            // camera only for RoboKeff's code scanner page; every other site is refused
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
+                val page = web.url ?: ""
+                val wantsOnlyCamera = request.resources.all { it == android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE }
+                if (!wantsOnlyCamera || !Scanner.isScanner(page) || request.origin.host != Scanner.HOST) { request.deny(); return }
+                if (Scanner.ensureCamera(this@WebActivity)) request.grant(arrayOf(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+                else request.deny()
+            }
             override fun onReceivedTitle(view: WebView, title: String?) {
                 val t = title?.takeIf { it.isNotBlank() && !it.startsWith("http") && !it.contains("://") }
                 titleView?.text = if (hideBar) (t ?: "") else (view.url ?: "")
@@ -300,5 +308,23 @@ class WifiActivity : Activity() {
             else refresh()
         }
         mainHandler.postDelayed({ check(6) }, 3000)
+    }
+}
+
+/** RoboKeff's code scanner page (scanner.html): the only web page that may use the camera. */
+object Scanner {
+    const val HOST = "robokeff.github.io"
+    fun isScanner(url: String?): Boolean {
+        val u = runCatching { Uri.parse(url ?: return false) }.getOrNull() ?: return false
+        return u.scheme == "https" && u.host == HOST && u.path == "/tabletkeff/scanner.html"
+    }
+    /** As device owner the app gives itself the camera permission, with no question to the student. */
+    fun ensureCamera(ctx: android.content.Context): Boolean {
+        val cam = android.Manifest.permission.CAMERA
+        if (ctx.checkSelfPermission(cam) == android.content.pm.PackageManager.PERMISSION_GRANTED) return true
+        if (Policy.isOwner(ctx)) runCatching {
+            Policy.dpm(ctx).setPermissionGrantState(Policy.admin(ctx), ctx.packageName, cam, android.app.admin.DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
+        }
+        return ctx.checkSelfPermission(cam) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 }

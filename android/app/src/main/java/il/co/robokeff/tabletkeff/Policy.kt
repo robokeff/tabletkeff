@@ -110,7 +110,9 @@ object Policy {
         val d = dpm(ctx); val a = admin(ctx)
         // camera blocked, except for apps the profile allows ("camera_ok"): then the camera stays on and only those apps get it
         val camApps = Prefs.lastSync?.optJSONObject("profile")?.optJSONArray("apps")?.let { l -> (0 until l.length()).any { l.optJSONObject(it)?.optBoolean("camera_ok") == true } } == true
-        runCatching { d.setCameraDisabled(a, s.optBoolean("block_camera", false) && !camApps) }
+        // the code scanner page needs the camera too, when it is one of the profile's links
+        val scanner = Prefs.lastSync?.optJSONObject("profile")?.optJSONArray("links")?.let { l -> (0 until l.length()).any { Scanner.isScanner(l.optJSONObject(it)?.optString("url")) } } == true
+        runCatching { d.setCameraDisabled(a, s.optBoolean("block_camera", false) && !camApps && !scanner) }
         runCatching { d.setScreenCaptureDisabled(a, s.optBoolean("block_screenshots", false) && !Remote.sessionActive) }
         fun restrict(key: String, on: Boolean) = runCatching { if (on) d.addUserRestriction(a, key) else d.clearUserRestriction(a, key) }
         restrict(UserManager.DISALLOW_BLUETOOTH, s.optBoolean("block_bluetooth", false))
