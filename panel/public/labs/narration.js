@@ -89,18 +89,20 @@
 
   // ---------- בחירת קול: פעם אחת, נשמרת לכל המעבדות
   var css = document.createElement('style')
-  css.textContent = '#lvPick{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:999}' +
-    '#lvPick>div{background:#12304c;border:1px solid #578397;border-radius:20px;padding:18px;max-width:340px;width:90%;text-align:center;color:#fff;font:17px Arial,sans-serif}' +
-    '#lvPick b{display:block;font-size:20px;margin-bottom:4px}' +
-    '#lvPick small{display:block;font-size:14px;color:#b4d1e6;margin-bottom:10px}' +
-    '#lvPick button{display:block;width:100%;margin:8px 0;font:bold 18px Arial,sans-serif;padding:14px;border-radius:14px;border:0;background:#64e7d6;color:#092039;cursor:pointer}' +
-    '#lvPick button.alt{background:transparent;color:#b4d1e6;border:1px solid #578397;font-size:15px;padding:10px}' +
+  css.textContent = '#lvPick{position:fixed;inset:0;background:rgba(38,40,58,.45);display:grid;place-items:center;z-index:999;padding:16px}' +
+    '#lvPick>div{background:#fffaf0;border:2px solid #26283a;border-radius:20px;box-shadow:0 5px 0 #26283a;padding:20px;max-width:340px;width:100%;box-sizing:border-box;text-align:center;color:#26283a;font:17px Arial,sans-serif}' +
+    '#lvPick b{display:block;font-size:22px;margin-bottom:4px}' +
+    '#lvPick small{display:block;font-size:14px;color:#6b6a7a;margin-bottom:12px}' +
+    '#lvPick button{display:block;width:100%;margin:8px 0;font:bold 18px Arial,sans-serif;padding:13px;border-radius:14px;border:2px solid #26283a;background:#1fa596;color:#fff;box-shadow:0 3px 0 #26283a;cursor:pointer}' +
+    '#lvPick button+button{background:#f2a33a;color:#26283a}' +
+    '#lvPick button.alt{background:transparent;color:#6b6a7a;border:1px solid #c9c2b2;box-shadow:none;font-size:15px;padding:10px}' +
     '.lvSwap{font:13px Arial,sans-serif;background:transparent;color:inherit;opacity:.8;border:1px solid currentColor;border-radius:10px;padding:3px 8px;margin-inline-start:6px;cursor:pointer}'
   document.head.appendChild(css)
   function pick (then) {
-    var d = document.createElement('div'); d.id = 'lvPick'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'בחירת קול')
-    d.innerHTML = '<div><b>באיזו כיתה אתם?</b><small>כדי שהקול יתאים לכם</small><button type="button" data-g="kids">🧒 גן עד כיתה ג׳</button>' +
-      '<button type="button" data-g="teen">🧑 כיתה ד׳ ומעלה</button><button type="button" class="alt">אחר כך</button></div>'
+    var d = document.createElement('div'); d.id = 'lvPick'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'בחירת כיתה'); d.setAttribute('data-no-nikud', '')
+    // מנוקד מראש: עוד לא יודעים מה הכיתה, וגם ילד בכיתה א׳ צריך לקרוא את זה
+    d.innerHTML = '<div><b>בְּאֵיזוֹ כִּתָּה אַתֶּם?</b><small>כְּדֵי שֶׁהַהֶסְבֵּר וְהַקּוֹל יַתְאִימוּ לָכֶם</small><button type="button" data-g="kids">🧒 גַּן עַד כִּתָּה ג׳</button>' +
+      '<button type="button" data-g="teen">🧑 כִּתָּה ד׳ וּמַעְלָה</button><button type="button" class="alt">אַחַר כָּךְ</button></div>'
     d.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('button') : null
       if (!b && e.target !== d) return
@@ -137,5 +139,10 @@
       btn.onclick = function () { LabVoice.speak(getText(), function (on) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false') }) }
       LabVoice.addSwap(btn)
     }
+  }
+  // ---------- כל מעבדה נפתחת בשאלת הכיתה (בקשת ברוך), אם עוד לא בחרו במכשיר הזה. לא בתמונת השער.
+  if (!onlyTeen && !/[?&]cover=1/.test(location.search)) {
+    var ask = function () { if (!group() && !document.getElementById('lvPick')) pick() }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ask); else ask()
   }
 })()

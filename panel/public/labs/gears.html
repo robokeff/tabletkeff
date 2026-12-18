@@ -1,8 +1,368 @@
-<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><script src="narration.js"></script><script src="nikud.js" data-dict="nikud.json"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | גלגלי שיניים</title><meta name="lab:title" content="גלגלי שיניים"><meta name="lab:description" content="יחס העברה, מהירות סיבוב וכיוון תנועה."><meta name="lab:added" content="2026-12-17"><meta name="lab:order" content="2"><meta name="lab:cover-selector" content="svg"><style>*{box-sizing:border-box}body{margin:0;background:#092039;color:#fff;font:18px Arial}main{max-width:1100px;margin:auto;padding:12px}header{display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:clamp(22px,4vw,36px);margin:8px 0}svg{width:100%;height:min(44vh,390px);background:#12304c;border-radius:18px;display:block}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0}label,article{background:#173854;padding:12px;border-radius:12px}input{width:100%;accent-color:#64e7d6;direction:ltr}button{background:#64e7d6;color:#092039;border:0;border-radius:20px;padding:10px 16px;font:bold 16px Arial;cursor:pointer}output{color:#ffda85;font-weight:bold}p{line-height:1.5;margin:8px 0}summary{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid white}</style><main><header><h1>⚙ מעבדת גלגלי שיניים</h1><button id="full">מסך מלא</button></header><svg viewBox="0 0 700 300" role="img" aria-label="שני גלגלי שיניים משתלבים ומסתובבים בכיוונים מנוגדים"><g id="a"></g><g id="b"></g><text x="350" y="285" text-anchor="middle" fill="white" font-size="15">גלגל מניע ← העברת תנועה ← גלגל מונע</text></svg><section><label>שיניים במניע: <b id="av"></b><input id="na" type="range" min="12" max="36" step="4" value="16"></label><label>שיניים במונע: <b id="bv"></b><input id="nb" type="range" min="12" max="48" step="4" value="32"></label><label>מהירות מניע: <b id="sv"></b><input id="speed" type="range" min="5" max="60" step="5" value="30"></label></section><article><output id="result" aria-live="polite"></output><p>בגלגלים חיצוניים הכיוונים הפוכים. גלגל מונע גדול מסתובב לאט יותר ומגדיל את המומנט במודל אידאלי ללא הפסדים.</p><button id="toggle">עצירה</button> <button id="reset">איפוס</button> <button id="speak">🔊 הסבר</button></article><article><details><summary>משימות וניסויים למורה ולתלמיד</summary><p>1. בחרו 16 שיניים במניע ו־32 במונע. מה תהיה מהירות המונע אם המניע מסתובב ב־30 סל״ד?</p><p>2. צרו יחס העברה 1:1. מה קורה לכיוון הסיבוב?</p><p>3. בחרו גלגל מונע קטן יותר מהמניע. מה יקרה למהירות ולמומנט?</p><details><summary>תשובות</summary>15 סל״ד; כיוון הפוך; המהירות גדלה והמומנט האידאלי קטן.</details></details></article></main><script>
-const $=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';let phase=0,last=0,running=true,A=16,B=32,S=30,xa,xb;
-function gear(el,n,color){let r=n*2.25,pts=[];for(let i=0;i<n;i++)for(let j=0;j<4;j++){let t=(i+j/4)*Math.PI*2/n,rr=r+(j===1||j===2?3:-3);pts.push((Math.cos(t)*rr).toFixed(2)+','+(Math.sin(t)*rr).toFixed(2))}el.replaceChildren();let p=document.createElementNS(ns,'polygon');p.setAttribute('points',pts.join(' '));p.setAttribute('fill',color);p.setAttribute('stroke','#e7f5ff');p.setAttribute('stroke-width','1');el.append(p);let c=document.createElementNS(ns,'circle');c.setAttribute('r',r*.28);c.setAttribute('fill','#092039');el.append(c);let l=document.createElementNS(ns,'path');l.setAttribute('d','M0 0 L'+(r*.8)+' 0');l.setAttribute('stroke','#092039');l.setAttribute('stroke-width','4');el.append(l)}
-function change(){A=+$('na').value;B=+$('nb').value;S=+$('speed').value;xa=350-B*2.25;xb=350+A*2.25;$('av').textContent=A;$('bv').textContent=B;$('sv').textContent=S+' סל״ד';$('result').textContent='מהירות המונע: '+(S*A/B).toFixed(1)+' סל״ד | יחס הפחתה: '+(B/A).toFixed(2)+':1';gear($('a'),A,'#64e7d6');gear($('b'),B,'#f8bd64');draw()}
-function draw(){$('a').setAttribute('transform','translate('+xa+' 140) rotate('+phase+')');$('b').setAttribute('transform','translate('+xb+' 140) rotate('+(-phase*A/B+180/B)+')')}
-function tick(t){if(last&&running)phase+=(Math.min(t-last,50)/1000)*S*6;last=t;draw();requestAnimationFrame(tick)}
-for(const id of ['na','nb','speed'])$(id).addEventListener('input',change);$('toggle').onclick=()=>{running=!running;$('toggle').textContent=running?'עצירה':'הפעלה'};$('reset').onclick=()=>{$('na').value=16;$('nb').value=32;$('speed').value=30;phase=0;change()};$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})};LabVoice.attach($('speak'),()=>'גלגלי שיניים מעבירים תנועה. גלגל מונע גדול יותר מסתובב לאט יותר ומגדיל את המומנט. נסו לשנות את מספר השיניים.');change();requestAnimationFrame(tick);
-</script></html>
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><script src="narration.js"></script><script src="nikud.js" data-dict="nikud.json"></script><script src="iso.js"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | גלגלי שיניים</title><meta name="lab:title" content="גלגלי שיניים"><meta name="lab:description" content="יחס העברה, מהירות סיבוב וכיוון תנועה."><meta name="lab:added" content="2026-12-17"><meta name="lab:order" content="2"><meta name="lab:cover-selector" content="#scene">
+<link rel="stylesheet" href="lab-theme.css">
+<style>
+.meters .m.b b{color:#b4621a}.meters .m.a b{color:#0b7d6f}
+#tasks li.now{border-inline-start-color:var(--amber);background:#fff7e3}
+#scene .gear.tap{cursor:grab}
+#scene .rot,#scene .rot *{vector-effect:non-scaling-stroke}
+@media (max-width:860px),(orientation:portrait){.meters{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<nav><h1>⚙ מעבדת גלגלי שיניים</h1><button id="speak" type="button" aria-label="הסבר קולי">🔊 הסבר</button><button id="full" type="button">⛶ מסך מלא</button><a href="index.html">חזרה למעבדות</a></nav>
+<main id="lab">
+<section id="stage">
+<div class="card" id="lesson"><b>שיעור: גלגלי שיניים</b><div class="bar" aria-hidden="true"><i id="lessonBar"></i></div><span id="lessonN">0/5</span></div>
+<div class="card" id="board">
+<svg id="scene" viewBox="-380 -270 760 490" role="img" aria-label="גלגלי שיניים משתלבים על לוח עץ ומסתובבים לכיוונים הפוכים. אפשר לגרור את הידית האדומה ולסובב את הגלגל המניע">
+<g id="world"><g id="shadows"></g><g id="back"></g><g id="front"></g><g id="labels"></g></g>
+<rect id="iconBox" data-lab-icon="" x="-120" y="-120" width="240" height="240" fill="transparent" pointer-events="none"/>
+</svg>
+<div id="tools" role="toolbar" aria-label="תצוגה"><button id="zOut" type="button" aria-label="התרחקות">−</button><button id="zIn" type="button" aria-label="התקרבות">+</button><span class="sep"></span><button id="view" type="button" aria-label="סיבוב התצוגה">⟲</button><button id="zReset" type="button" aria-label="חזרה לתצוגה הרגילה">⌂</button><span class="sep"></span><button id="tags" class="on" type="button" aria-label="הצגת תוויות">🏷</button></div>
+</div>
+<div class="meters"><div class="m"><b id="mRatio">2.00 : 1</b><span class="teen-only" data-no-nikud>יחס העברה</span><span class="kids-only">שיניים: מונע מול מניע</span></div><div class="m b"><b id="mRpm">15.0</b><span class="teen-only" data-no-nikud>סל״ד המונע</span><span class="kids-only">סיבובים בדקה של המונע</span></div><div class="m a"><b id="mTa">0.0</b><span>סיבובי המניע</span></div><div class="m b"><b id="mTb">0.0</b><span>סיבובי המונע</span></div></div>
+<div id="status" class="on" role="status" aria-live="polite"><output id="result"></output></div>
+</section>
+<aside>
+<div class="card">
+<label class="sl"><div><span>שיניים בגלגל המניע</span><b id="av">16</b></div><input id="na" type="range" min="12" max="36" step="4" value="16" aria-label="מספר השיניים בגלגל המניע"></label>
+<label class="sl"><div><span>שיניים בגלגל המונע</span><b id="bv">32</b></div><input id="nb" type="range" min="12" max="48" step="4" value="32" aria-label="מספר השיניים בגלגל המונע"></label>
+<label class="sl"><div><span>מהירות הגלגל המניע</span><b id="sv">30</b></div><input id="speed" type="range" min="5" max="60" step="5" value="30" aria-label="מהירות הגלגל המניע בסיבובים לדקה"></label>
+<div class="row"><button class="btn" id="toggle" type="button">עצירה</button><button class="btn alt" id="idler" type="button">הוספת גלגל ביניים</button></div>
+<div class="row"><button class="btn alt" id="count0" type="button">איפוס הספירה</button><button class="btn alt" id="reset" type="button">איפוס</button></div>
+<p id="msg" role="status"></p>
+</div>
+<div class="card" id="modes">
+<div class="tabs"><button type="button" class="on" data-m="tasks">משימות</button><button type="button" data-m="quiz">חידון</button><button type="button" data-m="info">הסבר</button></div>
+<div id="tasks"><ol>
+<li>עקבו אחרי הנקודה האדומה: חכו שהגלגל המניע ישלים 2 סיבובים. כמה סיבובים השלים הגלגל המונע?</li>
+<li>צרו יחס העברה של 1 ל-1, כלומר אותה כמות שיניים במניע ובמונע. מה קורה למהירות ולכיוון?</li>
+<li>בחרו גלגל מונע קטן מהגלגל המניע. מה קורה למהירות ולכוח?</li>
+<li>גרמו לגלגל המונע להסתובב 45 סיבובים בדקה בדיוק.</li>
+<li>הוסיפו גלגל ביניים. האם הכיוון של הגלגל המונע השתנה? ומה עם המהירות שלו?</li>
+</ol></div>
+<div id="quiz" class="hide"><div class="q" id="qq"></div><div class="opts" id="qo"></div><div class="fb" id="qf" aria-live="polite"></div><div class="row"><button class="btn alt" id="qnext" type="button">לשאלה הבאה</button></div></div>
+<div id="info" class="hide">
+<div class="lvl" role="group" aria-label="רמת ההסבר"><button data-lvl="kids" type="button">יסודי</button><button data-lvl="teen" type="button">חטיבה</button></div>
+<details open><summary>מה רואים כאן?</summary>גלגלי שיניים מעבירים תנועה בין גלגלים. הגלגל שאנחנו מסובבים נקרא הגלגל המניע, והגלגל שהוא מסובב נקרא הגלגל המונע. השיניים של הגלגלים נכנסות אלה בין אלה, ולכן השיניים של הגלגל המניע דוחפות את השיניים של הגלגל המונע.</details>
+<div class="kids-only">
+<details open><summary>גדול לאט, קטן מהר</summary>גלגל גדול הוא גלגל עם הרבה שיניים. כשגלגל קטן מסובב אותו, הוא מסתובב לאט, אבל בכוח גדול. גלגל קטן שגלגל גדול מסובב מסתובב מהר. כך עובדים ההילוכים באופניים: הילוך קל עוזר לעלות בעלייה.</details>
+<details><summary>למה הכיוון מתהפך?</summary>השיניים נפגשות ודוחפות אלה את אלה. לכן כשגלגל אחד מסתובב עם כיוון השעון, הגלגל שלידו מסתובב הפוך. גלגל ביניים הופך את הכיוון פעם נוספת.</details>
+</div>
+<div class="teen-only" data-no-nikud>
+<details open><summary>יחס העברה</summary>יחס ההעברה הוא מספר השיניים בגלגל המונע חלקי מספר השיניים בגלגל המניע: i = Z2 ÷ Z1. מהירות המונע שווה למהירות המניע חלקי יחס ההעברה: n2 = n1 × Z1 ÷ Z2. למשל, מניע עם 16 שיניים ב-30 סל״ד ומונע עם 32 שיניים: i = 2, והמונע מסתובב ב-15 סל״ד. סל״ד הם סיבובים לדקה.</details>
+<details><summary>מומנט: מה שמפסידים במהירות מרוויחים בכוח</summary>המומנט הוא כוח הסיבוב. במודל אידאלי בלי חיכוך ההספק נשמר, ולכן המומנט במונע גדל פי יחס ההעברה: T2 = T1 × i. הפחתה (i גדול מ-1) נותנת מהירות נמוכה ומומנט גבוה, כמו במנוע של מנוף. הגברה (i קטן מ-1) נותנת מהירות גבוהה ומומנט נמוך, כמו במקדחה.</details>
+<details><summary>גלגל ביניים</summary>גלגל ביניים יושב בין המניע למונע. הוא לא משנה את יחס ההעברה: i = Z2 ÷ Z1, בלי קשר לגודל של גלגל הביניים. הוא כן הופך את כיוון הסיבוב של המונע, ולכן המניע והמונע מסתובבים לאותו כיוון.</details>
+</div>
+<details><summary>איפה פוגשים גלגלי שיניים?</summary>בשעון, באופניים, במקדחה, במיקסר, במכונית וברובוטים. במנועים הקטנים של רובוטים יש תיבת הילוכים שמאטה את המנוע ומחזקת אותו.</details>
+<details><summary>הנחות המודל ובטיחות</summary>זו הדמיה לימודית: השיניים פשוטות, אין חיכוך ואין החלקה. במכונה אמיתית, אנרגיה הופכת גם לחום. בטיחות: אסור להכניס אצבעות, שיער או בגדים רחבים ליד גלגלי שיניים שמסתובבים, ועוצרים מכונה לפני שנוגעים בה.</details>
+</div>
+</div>
+</aside>
+</main>
+<script>
+(function () {
+'use strict'
+var $ = function (id) { return document.getElementById(id) }
+var COVER = /[?&]cover=1/.test(location.search)
+var KEY_AGE = 'robokeff-voice-age'
+var IDLER_N = 20, M = 3, T = 14, GZ = T + 20, H = 9
+var st = { a: 16, b: 32, s: 30, running: true, idler: false, phase: 0, turnsA: 0, task: 0, labels: true, drag: null }
+var svg = $('scene'), iso = Iso.create(svg), INK = iso.INK, el = iso.el, P = iso.P
+var BASE = [-380, -270, 760, 490], VIEW = Iso.view(svg, BASE)
+var GEARS = [], knob = null, last = 0, ICON = null
+
+function grade() { try { return localStorage.getItem(KEY_AGE) === 'teen' ? 'teen' : 'kids' } catch (e) { return 'kids' } }
+function teen() { return grade() === 'teen' }
+function say(t) { $('msg').textContent = t || '' }
+function fmt(x, d) { return (Math.round(x * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d) }
+function nice(x) { return Math.abs(x - Math.round(x)) < 0.01 ? String(Math.round(x)) : fmt(x, 1) }
+function setText(id, t) { var e = $(id); if (window.RKNikud && RKNikud.source(e.textContent) === t) return; if (e.textContent !== t) e.textContent = t }
+function mix(a, b, t) { var p = function (h, i) { return parseInt(h.substr(1 + i * 2, 2), 16) }; return '#' + [0, 1, 2].map(function (i) { return ('0' + Math.round(p(a, i) + (p(b, i) - p(a, i)) * t).toString(16)).slice(-2) }).join('') }
+function rpmB() { return st.s * st.a / st.b }
+function ratio() { return st.b / st.a }
+// שרשרת הגלגלים לאורך ציר x: מניע, (ביניים), מונע. המרחק בין מרכזים = סכום הרדיוסים, כדי שהשיניים ישתלבו
+function chain() {
+  var ns = st.idler ? [st.a, IDLER_N, st.b] : [st.a, st.b], rs = ns.map(function (n) { return n * M }), xs = [0]
+  for (var i = 1; i < ns.length; i++) xs.push(xs[i - 1] + rs[i - 1] + rs[i])
+  var mid = (xs[0] - rs[0] + xs[xs.length - 1] + rs[rs.length - 1]) / 2
+  // המניע בצד הקרוב (ימין, כמו בכיוון הקריאה), והמונע מאחוריו
+  return ns.map(function (n, i) { return { n: n, r: rs[i], x: mid - xs[i], y: 0, role: i === 0 ? 'a' : i === ns.length - 1 ? 'b' : 'i' } })
+}
+// זווית כל גלגל לפי זווית המניע: הגלגל הבא מסתובב הפוך, לפי יחס השיניים, בהיסט של חצי שן כדי שהשיניים ישתלבו
+function angles(ph) {
+  var out = [ph]
+  for (var i = 1; i < GEARS.length; i++) out.push(-out[i - 1] * GEARS[i - 1].n / GEARS[i].n + 180 / GEARS[i].n)
+  return out
+}
+// צורת הגלגל במישור העולם (לפני ההטלה): שיניים, חורי הקלה וחור הציר
+function gearPath(n, r) {
+  var p = Math.PI * 2 / n, rt = r + 3.6, rr = r - 3.6, d = '', pt = function (a, rad) { return (Math.cos(a) * rad).toFixed(2) + ' ' + (Math.sin(a) * rad).toFixed(2) }
+  for (var k = 0; k < n; k++) {
+    var c = k * p
+    d += (k ? ' L' : 'M') + pt(c - 0.28 * p, rr) + ' L' + pt(c - 0.15 * p, rt) + ' L' + pt(c + 0.15 * p, rt) + ' L' + pt(c + 0.28 * p, rr) + ' L' + pt(c + 0.5 * p, rr - 0.4)
+  }
+  d += ' Z'
+  var hole = function (cx, cy, R) { return ' M' + (cx + R).toFixed(2) + ' ' + cy.toFixed(2) + ' A' + R.toFixed(2) + ' ' + R.toFixed(2) + ' 0 1 0 ' + (cx - R).toFixed(2) + ' ' + cy.toFixed(2) + ' A' + R.toFixed(2) + ' ' + R.toFixed(2) + ' 0 1 0 ' + (cx + R).toFixed(2) + ' ' + cy.toFixed(2) + ' Z' }
+  if (n >= 24) { var hn = n >= 40 ? 6 : n >= 32 ? 5 : 4; for (var j = 0; j < hn; j++) { var an = (j + 0.5) / hn * Math.PI * 2; d += hole(Math.cos(an) * r * 0.58, Math.sin(an) * r * 0.58, r * (n >= 32 ? 0.2 : 0.17)) } }
+  d += hole(0, 0, 5)
+  return d
+}
+// מטריצת ההטלה של סיבוב בזווית deg סביב מרכז הגלגל בגובה z (הגלגל שוכב על הלוח)
+function mat(c, z, deg) {
+  var o = P(0, 0, 0), ax = P(1, 0, 0), by = P(0, 1, 0), t = deg * Math.PI / 180, cs = Math.cos(t), sn = Math.sin(t), q = P(c.x, c.y, z)
+  var a0 = ax[0] - o[0], a1 = ax[1] - o[1], b0 = by[0] - o[0], b1 = by[1] - o[1]
+  return 'matrix(' + [a0 * cs + b0 * sn, a1 * cs + b1 * sn, -a0 * sn + b0 * cs, -a1 * sn + b1 * cs, q[0], q[1]].map(function (v) { return v.toFixed(3) }).join(',') + ')'
+}
+// האם סיבוב חיובי בעולם נראה במסך עם כיוון השעון (מתהפך כשמסובבים את התצוגה)
+function cwOnScreen() { var o = P(0, 0, 0), ax = P(1, 0, 0), by = P(0, 1, 0); return (ax[0] - o[0]) * (by[1] - o[1]) - (ax[1] - o[1]) * (by[0] - o[0]) > 0 }
+var COLS = { a: ['#1fa596', '#11695f'], b: ['#f2a33a', '#b8651a'], i: ['#9b8bd6', '#5f4fa0'] }
+// אזור האייקון בגלריה: מלבן קבוע שלא נמחק בציור מחדש, כדי שהצילום לא יאבד אותו
+function fitIcon (g) { var r = $('iconBox'); if (!r || !g) return; try { var b = g.getBBox(), s = Math.max(b.width, b.height) + 30; r.setAttribute('x', (b.x + b.width / 2 - s / 2).toFixed(1)); r.setAttribute('y', (b.y + b.height / 2 - s / 2).toFixed(1)); r.setAttribute('width', s.toFixed(1)); r.setAttribute('height', s.toFixed(1)) } catch (e) {} }
+
+function draw() {
+  iso.reset()
+  ;['shadows', 'back', 'front', 'labels'].forEach(function (id) { $(id).innerHTML = '' })
+  var list = chain(), B = $('back'), F = $('front')
+  var x0 = Math.min.apply(null, list.map(function (g) { return g.x - g.r })) - 34, x1 = Math.max.apply(null, list.map(function (g) { return g.x + g.r })) + 34
+  var maxR = Math.max.apply(null, list.map(function (g) { return g.r })), y0 = -maxR - 30, y1 = maxR + 30
+  // לוח העץ עם קווי סיבים וברגים בפינות
+  iso.shadow($('shadows'), (x0 + x1) / 2, 0, x1 - x0, y1 - y0)
+  iso.box(B, x0, y0, 0, x1 - x0, y1 - y0, T, ['#e6b072', '#c08245', '#9a6533'])
+  for (var k = 1; k < 6; k++) { var gy = y0 + (y1 - y0) * k / 6; el('path', { d: 'M' + P(x0 + 4, gy, T).join(' ') + ' L' + P(x1 - 4, gy + 9, T).join(' '), stroke: '#c99456', 'stroke-width': 1.4, opacity: '.55', fill: 'none' }, B) }
+  ;[[x0 + 14, y0 + 14], [x1 - 14, y0 + 14], [x0 + 14, y1 - 14], [x1 - 14, y1 - 14]].forEach(function (s) { var q = P(s[0], s[1], T); el('ellipse', { cx: q[0], cy: q[1], rx: 6, ry: 3.5, fill: '#b9c1ca', stroke: INK, 'stroke-width': 1.6 }, B); el('path', { d: 'M' + (q[0] - 4) + ' ' + q[1] + ' l8 0', stroke: INK, 'stroke-width': 1.4 }, B) })
+  GEARS = list
+  // מהאחור לקדימה, כדי שגלגל קרוב יסתיר גלגל רחוק
+  var order = list.map(function (g, i) { return i }).sort(function (i, j) { return P(list[i].x, list[i].y, 0)[1] - P(list[j].x, list[j].y, 0)[1] })
+  order.forEach(function (i) {
+    var g = list[i], col = COLS[g.role], d = gearPath(g.n, g.r), side = col[1], top = col[0]
+    var sh = P(g.x, g.y, T); el('ellipse', { cx: sh[0] + 4, cy: sh[1] + 8, rx: g.r * 1.05, ry: g.r * 0.55, fill: '#5b4a2c', opacity: '.2', style: 'filter:blur(5px)' }, $('shadows'))
+    // עמוד הציר מתחת לגלגל
+    iso.cyl(F, [g.x, g.y, T], [g.x, g.y, GZ - H], 7, 'z', ['#6f7984', '#dfe5eb', '#8c96a2'], '#c4ccd5')
+    var G = el('g', { class: 'gear' + (g.role === 'a' ? ' tap' : ''), 'data-role': g.role }, F), rots = []
+    if (g.role === 'a') G.setAttribute('data-tap', '')
+    // עובי הגלגל: קו מתאר כהה לכל השכבות, ואז מילוי השכבות מלמטה למעלה, ומעליהן הפאה העליונה
+    var layer = function (k, attrs) { var w = el('g', { transform: 'translate(0 ' + k + ')' }, G), p = el('path', attrs, w); p.setAttribute('class', 'rot'); rots.push(p); return p }
+    for (var k1 = H; k1 >= 0; k1 -= 1.5) layer(k1, { d: d, 'fill-rule': 'evenodd', fill: INK, stroke: INK, 'stroke-width': 4.6, 'stroke-linejoin': 'round' })
+    for (var k2 = H; k2 > 0; k2 -= 1.5) layer(k2, { d: d, 'fill-rule': 'evenodd', fill: k2 > H / 2 ? mix(side, '#000000', 0.18) : side })
+    layer(0, { d: d, 'fill-rule': 'evenodd', fill: top, stroke: INK, 'stroke-width': 2.2, 'stroke-linejoin': 'round' })
+    // פרטים על הפאה העליונה: עיגול השיניים, רכזת, נקודה אדומה לספירת סיבובים
+    var face = el('g', { class: 'rot' }, G); rots.push(face)
+    el('circle', { r: (g.r - 8).toFixed(1), fill: 'none', stroke: mix(top, '#ffffff', 0.45), 'stroke-width': 1.6, 'stroke-dasharray': '4 5' }, face)
+    el('circle', { r: Math.max(11, g.r * 0.26).toFixed(1), fill: mix(top, '#000000', 0.12), stroke: INK, 'stroke-width': 1.8 }, face)
+    el('circle', { cx: (g.r - 9).toFixed(1), cy: 0, r: 4.6, fill: '#d9553f', stroke: INK, 'stroke-width': 1.6, class: 'mark' }, face)
+    var L = g.r * 0.72
+    if (g.role === 'a') el('path', { d: 'M0 -5.5 L' + L.toFixed(1) + ' -5.5 A5.5 5.5 0 0 1 ' + L.toFixed(1) + ' 5.5 L0 5.5 Z', fill: '#d9553f', stroke: INK, 'stroke-width': 2 }, face)
+    // כובע הציר מעל הגלגל
+    iso.cyl(G, [g.x, g.y, GZ], [g.x, g.y, GZ + 7], 6.5, 'z', ['#6f7984', '#ffffff', '#8c96a2'], '#dfe5eb')
+    g.rots = rots
+    if (g.role === 'a') {
+      // ידית אנכית שמסתובבת עם הגלגל
+      knob = el('g', { class: 'tap', 'data-tap': '' }, G)
+      iso.cyl(knob, [0, 0, 0], [0, 0, 24], 6.5, 'z', ['#8f2a22', '#e0574a', '#b63b31'], '#f08a7e')
+      g.knobL = L
+    }
+  })
+  ICON = F
+  drawLabels()
+  pose()
+  fit()
+  fitIcon(ICON)
+}
+// חיצי כיוון ותוויות צפות (נבנים מחדש רק כשמשהו משתנה, לא בכל פריים)
+function drawLabels() {
+  var G = $('labels'); G.innerHTML = ''
+  if (!st.labels || !GEARS.length) return
+  var cw = cwOnScreen(), kids = !teen(), boxes = []
+  // מזיז תווית שנוגעת בתווית אחרת עד שיש מקום
+  function place(x, y, t, step) { var w = String(t).length * 9.5 + 22; for (var n = 0; n < 8; n++) { var hit = boxes.some(function (b) { return Math.abs(b[0] - x) < (b[2] + w) / 2 + 4 && Math.abs(b[1] - y) < 33 }); if (!hit) break; y += step } boxes.push([x, y, w]); return [x, y] }
+  GEARS.forEach(function (g, i) {
+    var dirPos = i % 2 === 0, rotCW = dirPos === cw
+    // קשת חץ לפני הגלגל, שמצביעה לכיוון הסיבוב
+    var R = g.r + 15, pts = []
+    for (var a = 60; a <= 120; a += 6) { var t = a * Math.PI / 180; pts.push(P(g.x + Math.cos(t) * R, g.y + Math.sin(t) * R, GZ)) }
+    if (!dirPos) pts.reverse()
+    var dd = 'M' + pts.map(function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1) }).join(' L')
+    el('path', { d: dd, fill: 'none', stroke: INK, 'stroke-width': 7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, G)
+    el('path', { d: dd, fill: 'none', stroke: COLS[g.role][0], 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, G)
+    var e = pts[pts.length - 1], p2 = pts[pts.length - 3], ang = Math.atan2(e[1] - p2[1], e[0] - p2[0])
+    var hd = function (s) { return (e[0] - Math.cos(ang + s) * 13).toFixed(1) + ' ' + (e[1] - Math.sin(ang + s) * 13).toFixed(1) }
+    el('path', { d: 'M' + hd(0.55) + ' L' + e[0].toFixed(1) + ' ' + e[1].toFixed(1) + ' L' + hd(-0.55), fill: 'none', stroke: INK, 'stroke-width': 4.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'arrowHead' }, G)
+    // תוויות הגלגל: שם ומספר שיניים, כיוון הסיבוב, ובמונע גם המהירות. המניע והמונע מקבלים אותן בצד החיצוני, וגלגל הביניים מתחתיו
+    var c = P(g.x, g.y, GZ), mid = P(0, 0, GZ)[0], side = g.role === 'i' ? 0 : c[0] >= mid ? 1 : -1
+    var name = g.role === 'i' ? 'גלגל ביניים' : (g.role === 'a' ? 'מניע' : 'מונע') + ': ' + g.n + ' שיניים'
+    var lines = [[name, g.role === 'i' ? 'hint' : '', ''], [rotCW ? '↻ עם כיוון השעון' : '↺ נגד כיוון השעון', '', 'dir']]
+    if (g.role === 'b') lines.push([!kids ? fmt(rpmB(), 1) + ' סל״ד' : Math.abs(ratio() - 1) < 0.01 ? 'אותה מהירות' : ratio() > 1 ? '🐢 לאט פי ' + nice(ratio()) : '🐇 מהר פי ' + nice(1 / ratio()), 'dark', 'speedTag'])
+    if (g.role === 'a' && st.task === 0) lines.push(['גררו את הידית האדומה', 'hint', 'pulse'])
+    lines.forEach(function (ln, j) {
+      var w = String(ln[0]).length * 9.5 + 22, x, y
+      if (side) { x = c[0] + side * (g.r * 1.22 + 16 + w / 2); y = c[1] - (lines.length - 1) * 18 + j * 36 } else { x = c[0]; y = c[1] + g.r * 0.71 + 40 + j * 36 }
+      var o = place(x, y, ln[0], 36)
+      iso.label(G, o[0], o[1], ln[0], ln[1]).setAttribute('class', ('lab ' + ln[1] + ' ' + ln[2]).trim())
+    })
+  })
+}
+// מתאים את מסגרת התצוגה לגודל הלוח והתוויות, כדי שגלגלים קטנים לא ייראו רחוקים
+function fit() {
+  try {
+    var bs = ['back', 'front', 'labels'].map(function (id) { return $(id).getBBox() }).filter(function (b) { return b && b.width })
+    if (!bs.length) return
+    var x0 = Math.min.apply(null, bs.map(function (b) { return b.x })), y0 = Math.min.apply(null, bs.map(function (b) { return b.y }))
+    var x1 = Math.max.apply(null, bs.map(function (b) { return b.x + b.width })), y1 = Math.max.apply(null, bs.map(function (b) { return b.y + b.height }))
+    var w = Math.max(560, x1 - x0 + 30), h = y1 - y0 + 30, k = 760 / 490
+    if (w / h < k) w = h * k; else h = w / k
+    BASE[0] = (x0 + x1) / 2 - w / 2; BASE[1] = (y0 + y1) / 2 - h / 2; BASE[2] = w; BASE[3] = h; VIEW.reset()
+  } catch (e) {}
+}
+// מעדכן את זוויות הגלגלים במסך
+function pose() {
+  var an = angles(st.phase)
+  GEARS.forEach(function (g, i) {
+    var m = mat(g, GZ, an[i])
+    g.rots.forEach(function (r) { r.setAttribute('transform', m) })
+    if (g.role === 'a' && knob) { var t = an[0] * Math.PI / 180, q = P(g.x + Math.cos(t) * g.knobL, g.y + Math.sin(t) * g.knobL, GZ); knob.setAttribute('transform', 'translate(' + q[0].toFixed(1) + ' ' + q[1].toFixed(1) + ')') }
+  })
+}
+function counters() { setText('mTa', fmt(st.turnsA, 1)); setText('mTb', fmt(st.turnsA * st.a / st.b, 1)) }
+function update(redraw) {
+  st.a = +$('na').value; st.b = +$('nb').value; st.s = +$('speed').value
+  setText('av', String(st.a)); setText('bv', String(st.b)); setText('sv', teen() ? st.s + ' סל״ד' : String(st.s))
+  var r = ratio(), v = rpmB()
+  setText('mRatio', teen() ? fmt(r, 2) + ' : 1' : st.b + ' : ' + st.a)
+  setText('mRpm', teen() ? fmt(v, 1) : nice(v))
+  var dirTxt = st.idler ? 'עם גלגל הביניים, המניע והמונע מסתובבים לאותו כיוון.' : 'המניע והמונע מסתובבים לכיוונים הפוכים.'
+  var res
+  if (teen()) res = 'מהירות המונע: ' + fmt(v, 1) + ' סל״ד | ' + (r > 1 ? 'יחס הפחתה: ' : r < 1 ? 'יחס הגברה: ' : 'יחס: ') + fmt(r, 2) + ':1 | מומנט במונע: פי ' + fmt(r, 2)
+  else res = (r > 1 ? 'הגלגל המונע גדול יותר, ולכן הוא מסתובב לאט יותר וחזק יותר.' : r < 1 ? 'הגלגל המונע קטן יותר, ולכן הוא מסתובב מהר יותר.' : 'הגלגלים באותו גודל, ולכן הם מסתובבים באותה מהירות.') + ' ' + dirTxt
+  setText('result', res)
+  $('status').className = st.running ? 'on' : 'off'
+  setText('toggle', st.running ? 'עצירה' : 'הפעלה')
+  setText('idler', st.idler ? 'הסרת גלגל הביניים' : 'הוספת גלגל ביניים')
+  if (redraw !== false) draw(); else drawLabels()
+  counters(); checkTasks()
+}
+
+var TASKS = [
+  function () { return st.turnsA >= 2 },
+  function () { return st.a === st.b },
+  function () { return st.b < st.a },
+  function () { return Math.abs(rpmB() - 45) < 0.01 },
+  function () { return st.idler }
+]
+var DONE_MSG = [
+  function () { return 'המניע השלים 2 סיבובים, והמונע השלים ' + nice(2 * st.a / st.b) + '. ' + (st.b > st.a ? 'לגלגל המונע יש יותר שיניים, ולכן הוא איטי יותר.' : st.b < st.a ? 'לגלגל המונע יש פחות שיניים, ולכן הוא מהיר יותר.' : 'לגלגלים יש אותה כמות שיניים.') },
+  function () { return 'יחס של 1 ל-1: הגלגלים מסתובבים באותה מהירות, אבל לכיוונים הפוכים.' },
+  function () { return 'גלגל מונע קטן מסתובב מהר יותר, אבל הכוח שלו קטן יותר.' },
+  function () { return 'מצאתם! המניע מסתובב ' + st.s + ' סיבובים בדקה, עם ' + st.a + ' שיניים, והמונע עם ' + st.b + ' שיניים.' },
+  function () { return 'גלגל הביניים הפך את הכיוון: עכשיו המניע והמונע מסתובבים לאותו כיוון, והמהירות של המונע לא השתנתה.' }
+]
+var items = document.querySelectorAll('#tasks li')
+function checkTasks() {
+  var moved = false
+  while (st.task < TASKS.length && TASKS[st.task]()) {
+    items[st.task].classList.add('done')
+    say('✓ ' + DONE_MSG[st.task]())
+    st.task++; moved = true
+    if (st.task === TASKS.length) say('🏆 סיימתם את כל המשימות! נסו את החידון.')
+  }
+  if (moved) drawLabels()
+  for (var i = 0; i < items.length; i++) items[i].classList.toggle('now', i === st.task)
+  setText('lessonN', st.task + '/5'); $('lessonBar').style.width = (st.task * 20) + '%'
+}
+
+// חידון: שאלה, תשובות, מספר התשובה הנכונה, הסבר
+var QUIZ = [
+  ['לגלגל המניע יש 12 שיניים, ולגלגל המונע יש 36 שיניים. המניע מסתובב 3 סיבובים. כמה סיבובים מסתובב המונע?', ['סיבוב אחד', '3 סיבובים', '9 סיבובים', '12 סיבובים'], 0, 'לגלגל המונע יש פי 3 שיניים, ולכן הוא מסתובב פי 3 לאט: 3 סיבובים חלקי 3 הם סיבוב אחד.'],
+  ['הגלגל המניע מסתובב עם כיוון השעון. לאיזה כיוון מסתובב הגלגל המונע שמשתלב בו?', ['נגד כיוון השעון', 'עם כיוון השעון', 'הוא לא זז'], 0, 'השיניים נפגשות ודוחפות אלה את אלה, ולכן גלגלים שמשתלבים מסתובבים לכיוונים הפוכים.'],
+  ['איך נגרום לגלגל המונע להסתובב מהר יותר מהגלגל המניע?', ['נבחר גלגל מונע קטן מהמניע', 'נבחר גלגל מונע גדול מהמניע', 'נבחר גלגלים באותו גודל'], 0, 'גלגל קטן הוא גלגל עם פחות שיניים, ולכן הוא משלים סיבוב מהר יותר.'],
+  ['מוסיפים גלגל ביניים בין המניע למונע. מה משתנה בגלגל המונע?', ['רק הכיוון שלו', 'רק המהירות שלו', 'גם הכיוון וגם המהירות'], 0, 'גלגל הביניים הופך את הכיוון, אבל המהירות של המונע תלויה רק בשיניים של המניע ושל המונע.'],
+  ['לגלגל המונע יש פי 2 שיניים מהגלגל המניע. מה קורה לכוח שלו?', ['הוא גדל פי 2', 'הוא קטן פי 2', 'הוא לא משתנה'], 0, 'מה שמפסידים במהירות מרוויחים בכוח: המונע מסתובב פי 2 לאט, ולכן כוח הסיבוב שלו גדל פי 2 (במודל בלי חיכוך).']
+]
+var qi = 0, score = 0, answered = false, finished = false
+function showQ() {
+  var q = QUIZ[qi], order = q[1].map(function (t, i) { return i }).sort(function () { return Math.random() - 0.5 })
+  $('qq').textContent = 'שאלה ' + (qi + 1) + ' מתוך ' + QUIZ.length + ': ' + q[0]; $('qf').textContent = ''; answered = false
+  $('qo').innerHTML = ''
+  order.forEach(function (i) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = q[1][i]; b.dataset.i = i
+    b.onclick = function () {
+      if (answered) return; answered = true
+      var ok = i === q[2]; if (ok) score++
+      b.classList.add(ok ? 'ok' : 'no')
+      if (!ok) [].forEach.call($('qo').children, function (x) { if (x.dataset.i === String(q[2])) x.classList.add('ok') })
+      $('qf').textContent = (ok ? '✓ נכון! ' : '✗ לא בדיוק. ') + q[3]
+    }
+    $('qo').appendChild(b)
+  })
+  $('qnext').textContent = qi + 1 < QUIZ.length ? 'לשאלה הבאה' : 'סיום'
+}
+$('qnext').onclick = function () {
+  if (finished) { qi = 0; score = 0; finished = false; showQ(); return }
+  if (!answered) { $('qf').textContent = 'בחרו תשובה קודם.'; return }
+  if (qi + 1 < QUIZ.length) { qi++; showQ(); return }
+  $('qq').textContent = 'סיימתם! ' + score + ' מתוך ' + QUIZ.length + ' תשובות נכונות.'; $('qo').innerHTML = ''
+  $('qf').textContent = score === QUIZ.length ? '🏆 מושלם!' : 'אפשר לנסות שוב ולשפר.'; finished = true; $('qnext').textContent = 'שוב מההתחלה'
+}
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.onclick = function () { document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b) }); ['tasks', 'quiz', 'info'].forEach(function (m) { $(m).classList.toggle('hide', m !== b.dataset.m) }) }
+})
+function setLvl(l) { document.body.classList.toggle('teen', l === 'teen'); document.querySelectorAll('.lvl button').forEach(function (b) { b.classList.toggle('on', b.dataset.lvl === l) }) }
+document.querySelectorAll('.lvl button').forEach(function (b) { b.onclick = function () { setLvl(b.dataset.lvl) } })
+window.addEventListener('rk-listener-age', function () { setLvl(grade()); update() })
+window.addEventListener('storage', function (e) { if (e.key === KEY_AGE) { setLvl(grade()); update() } })
+
+// גרירת הידית: הזווית של האצבע סביב מרכז הגלגל המניע מסובבת אותו
+function worldAngle(e) {
+  var g = GEARS[0], ctm = svg.getScreenCTM && svg.getScreenCTM()
+  if (!ctm || !svg.createSVGPoint) return null
+  var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; var s = pt.matrixTransform(ctm.inverse())
+  var o = P(0, 0, 0), ax = P(1, 0, 0), by = P(0, 1, 0), c = P(g.x, g.y, GZ)
+  var a0 = ax[0] - o[0], a1 = ax[1] - o[1], b0 = by[0] - o[0], b1 = by[1] - o[1], dx = s.x - c[0], dy = s.y - c[1], det = a0 * b1 - a1 * b0
+  var u = (dx * b1 - dy * b0) / det, v = (a0 * dy - a1 * dx) / det
+  return Math.atan2(v, u) * 180 / Math.PI
+}
+function turn(delta) { st.phase += delta; st.turnsA += Math.abs(delta) / 360 }
+svg.addEventListener('pointerdown', function (e) {
+  if (!e.target.closest || !e.target.closest('[data-role=a]')) return
+  var a = worldAngle(e); if (a == null) return
+  st.drag = { a: a }; e.preventDefault()
+  try { svg.setPointerCapture(e.pointerId) } catch (er) {}
+})
+svg.addEventListener('pointermove', function (e) {
+  if (!st.drag) return
+  var a = worldAngle(e); if (a == null) return
+  var d = a - st.drag.a; d = ((d + 540) % 360) - 180; st.drag.a = a
+  turn(d); pose(); counters(); if (st.task === 0) checkTasks()
+})
+window.addEventListener('pointerup', function () { st.drag = null })
+window.addEventListener('pointercancel', function () { st.drag = null })
+
+$('na').oninput = $('nb').oninput = function () { st.turnsA = 0; update() }
+$('speed').oninput = function () { update(false) }
+$('toggle').onclick = function () { st.running = !st.running; update(false) }
+$('idler').onclick = function () { st.idler = !st.idler; update() }
+$('count0').onclick = function () { st.turnsA = 0; counters(); say('הספירה התאפסה. עקבו אחרי הנקודות האדומות.') }
+$('reset').onclick = function () {
+  $('na').value = 16; $('nb').value = 32; $('speed').value = 30
+  st.phase = 0; st.turnsA = 0; st.idler = false; st.running = true; st.task = 0
+  ;[].forEach.call(items, function (li) { li.classList.remove('done') }); say(''); update()
+}
+$('zIn').onclick = VIEW.zoomIn; $('zOut').onclick = VIEW.zoomOut
+$('zReset').onclick = function () { VIEW.reset(); if (iso.mirrored()) { iso.setMirror(1); draw() } }
+$('view').onclick = function () { iso.flip(); draw() }
+$('tags').onclick = function () { st.labels = !st.labels; this.classList.toggle('on', st.labels); drawLabels() }
+$('full').onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}) }
+if (!document.fullscreenEnabled) $('full').hidden = true
+document.addEventListener('fullscreenchange', function () { $('full').textContent = document.fullscreenElement ? 'יציאה ממסך מלא' : '⛶ מסך מלא' })
+if (window.LabVoice) LabVoice.attach($('speak'), function () { return 'גלגלי שיניים מעבירים תנועה. גלגל מונע גדול יותר מסתובב לאט יותר ומגדיל את המומנט. נסו לשנות את מספר השיניים.' })
+
+function tick(t) {
+  var dt = last ? Math.min(t - last, 50) / 1000 : 0; last = t
+  if (st.running && !st.drag && dt) { turn(dt * st.s * 6); pose(); counters(); if (st.task === 0) checkTasks() }
+  requestAnimationFrame(tick)
+}
+
+setLvl(grade()); showQ()
+if (COVER) document.body.classList.add('cover')
+update(); requestAnimationFrame(tick)
+if (COVER) setTimeout(function () { window.labCoverReady = true }, 900)
+})()
+</script></body></html>
