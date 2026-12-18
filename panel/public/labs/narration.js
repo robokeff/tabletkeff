@@ -20,7 +20,7 @@
       return g
     } catch (e) { return null }
   }
-  function setGroup (g) { try { localStorage.setItem(STORE, g); localStorage.setItem(OLD, g) } catch (e) { /* מצב פרטי */ } badges() }
+  function setGroup (g) { try { localStorage.setItem(STORE, g); localStorage.setItem(OLD, g) } catch (e) { /* מצב פרטי */ } badges(); try { window.dispatchEvent(new Event('rk-listener-age')) } catch (e) { /* */ } }
 
   function stop () {
     if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio = null }
@@ -117,6 +117,8 @@
   window.LabVoice = {
     // משמיע משפט (או עוצר אם אותו משפט כבר מתנגן). onState(true/false) מסמן את הכפתור.
     speak: function (text, onState) {
+      // טקסט שנלקח מהמסך עם הניקוד של א׳–ג׳ (nikud.js) חוזר למקור, כדי שההקלטה תימצא באותו שם
+      if (window.RKNikud) text = window.RKNikud.source(text)
       if (playing) { var same = playing === text; stop(); if (same) return }
       var go = function (g) { onEnd = function () { if (onState) onState(false) }; if (onState) onState(true); play(text, g) }
       var g = group(); if (g) go(g); else pick(go)
