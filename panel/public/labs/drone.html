@@ -321,7 +321,8 @@ var VBFLY = [-330, -470, 660, 670], vz = 1, vpx = 0, vpy = 0, VB = VBFLY.slice()
 function baseNow (dt) {
   if (st.view === 'fly' && !COVER) return VBFLY
   var w = COVER ? 430 : 300, h = COVER ? 350 : 250, c = P(st.x * M, -st.z * M, LEG + st.h * M + 6)
-  if (!FOL || !dt) FOL = c.slice(); else { var k = Math.min(1, dt * 5); FOL[0] += (c[0] - FOL[0]) * k; FOL[1] += (c[1] - FOL[1]) * k }
+  // בתמונת השער, אחרי שהיא מוכנה, המצלמה עומדת: הרחפן זז בתוך מסגרת קבועה והצילום יציב
+  if (COVER && iconFrozen && FOL) { /* עומדים */ } else if (!FOL || !dt) FOL = c.slice(); else { var k = Math.min(1, dt * 5); FOL[0] += (c[0] - FOL[0]) * k; FOL[1] += (c[1] - FOL[1]) * k }
   return [FOL[0] - w / 2, FOL[1] - h / 2 - (COVER ? 50 : 0), w, h]
 }
 function applyView (dt) {
