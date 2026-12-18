@@ -336,7 +336,7 @@ export default function Landing({ loginForm }) {
       {/* 2. What's new */}
       <section id="new" className="lp-sec reveal">
         <h2>✨ מה חדש בטאבלט כיף</h2>
-        <p className="lp-sub">עדכוני דצמבר 2026. כל אלה כבר זמינים בטאבלטים.</p>
+        <p className="lp-sub">עדכוני דצמבר 2026, שנכנסים עכשיו לכל הטאבלטים.</p>
         <div className="lp-news">{NEWS.map(([i, t, g, d, c]) => (
           <a key={t} className="lp-new" href="#content" style={{ '--c': c }} onClick={() => setStage(t === 'חטיבת ביניים' ? 'ms' : t === 'שעונים בכיף' ? 'el' : 'all')}>
             <span className="lp-new-ic" aria-hidden="true">{i}</span>
