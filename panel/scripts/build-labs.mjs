@@ -2,7 +2,7 @@
 // רץ לבד לפני כל `npm run build` (prebuild), כלומר בכל פריסה של main.
 //   node scripts/build-labs.mjs            בונה קטלוג; מעבדה שנכשלה בבדיקות לא נכנסת, הפריסה ממשיכה
 //   node scripts/build-labs.mjs --strict   כמו למעלה, אבל יוצא עם שגיאה אם מעבדה אחת נכשלה (לבדיקת ענפים)
-// ההוראות להוספת מעבדה: docs/LABS.md
+// התמונות מההדמיה מגיעות מ-capture-labs.mjs, שרץ לפני הסקריפט הזה בפריסה. ההוראות: docs/LABS.md
 import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -66,19 +66,27 @@ for (const file of readdirSync(DIR).filter(f => f.endsWith('.html') && !SKIP.has
   if (added && !/^\d{4}-\d{2}-\d{2}$/.test(added)) errors.push(`lab:added צריך להיות בפורמט 2026-12-31 (נמצא "${added}")`)
   if (!added) added = new Date().toISOString().slice(0, 10)
 
-  const icon = checkSvg(join(DIR, `${slug}.svg`), `אייקון ${slug}.svg`, errors)
-  const iconHash = icon ? createHash('sha1').update(icon).digest('hex') : null
+  // תמונות מתוך ההדמיה (capture-labs.mjs): שער, תצוגה מונפשת ואייקון. ה-SVG הם גיבוי בלבד
+  const cov = (ext) => existsSync(join(DIR, 'covers', `${slug}.${ext}`)) ? `covers/${slug}.${ext}` : null
+  const cover = cov('jpg'), anim = cov('webp'), iconPng = cov('png')
+  const hasSvg = existsSync(join(DIR, `${slug}.svg`))
+  let iconHash = null
+  if (hasSvg) {
+    const icon = checkSvg(join(DIR, `${slug}.svg`), `אייקון ${slug}.svg`, errors)
+    iconHash = icon ? createHash('sha1').update(icon).digest('hex') : null
+  } else if (!iconPng) errors.push(`אין אייקון: לא צולם אייקון מההדמיה (covers/${slug}.png) ואין ${slug}.svg לגיבוי`)
   const previewPath = join(DIR, `${slug}.preview.svg`)
   const hasPreview = existsSync(previewPath)
   if (hasPreview) checkSvg(previewPath, `תצוגה ${slug}.preview.svg`, errors, { animated: true })
-  else console.warn(`! ${file}: אין ${slug}.preview.svg; בגלריה יוצג האייקון עם תנועה כללית`)
+  if (!cover) console.warn(`! ${file}: אין תמונת שער מההדמיה (covers/${slug}.jpg); בגלריה יוצג ${hasPreview ? 'ה-SVG המונפש' : 'האייקון'}`)
 
   if (errors.length) { failed.push({ file, errors }); continue }
   labs.push({
     iconHash,
     slug, title, description, added,
     url: file,
-    icon: `${slug}.svg`,
+    icon: iconPng || `${slug}.svg`,
+    cover, anim,
     preview: hasPreview ? `${slug}.preview.svg` : null,
     order: Number(meta(html, 'lab:order')) || 0,
   })
@@ -86,6 +94,7 @@ for (const file of readdirSync(DIR).filter(f => f.endsWith('.html') && !SKIP.has
 
 // אייקון ייחודי: כשיש שתי מעבדות עם אותו אייקון, הוותיקה נשארת והחדשה נפסלת (כדי שמעבדה חדשה לא תפיל מעבדה קיימת)
 for (const l of [...labs].sort((a, b) => a.added.localeCompare(b.added) || a.slug.localeCompare(b.slug))) {
+  if (!l.iconHash) continue
   if (iconHashes.has(l.iconHash)) {
     failed.push({ file: l.url, errors: [`האייקון ${l.icon} זהה לאייקון של ${iconHashes.get(l.iconHash)}; לכל מעבדה אייקון משלה`] })
     labs.splice(labs.indexOf(l), 1)

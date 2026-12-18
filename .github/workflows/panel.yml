@@ -28,9 +28,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install
+        working-directory: panel
+        run: npm install
+      # מעבדות רובוכיף: שער, תצוגה מונפשת ואייקון מתוך כל הדמיה (docs/LABS.md). מעבדה שלא השתנתה נלקחת מהמטמון
+      - uses: actions/cache@v4
+        with:
+          path: panel/.labs-cache
+          key: labs-covers-${{ hashFiles('panel/public/labs/**', 'panel/scripts/capture-labs.mjs') }}
+          restore-keys: labs-covers-
+      - name: Lab covers from the simulations
+        working-directory: panel
+        continue-on-error: true
+        run: |
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          node scripts/capture-labs.mjs
       - name: Build
         working-directory: panel
-        run: npm install && npm run build
+        run: npm run build
       - name: Short APK link for the enrollment QR (t.apk)
         run: curl -fsSL --retry 3 -o panel/dist/t.apk https://github.com/robokeff/tabletkeff/releases/latest/download/tabletkeff.apk && ls -l panel/dist/t.apk
       - uses: actions/configure-pages@v5

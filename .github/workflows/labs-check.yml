@@ -4,9 +4,9 @@ name: Labs check
 on:
   push:
     branches-ignore: [main]
-    paths: ['panel/public/labs/**', 'panel/scripts/build-labs.mjs']
+    paths: ['panel/public/labs/**', 'panel/scripts/build-labs.mjs', 'panel/scripts/capture-labs.mjs', '.github/workflows/labs-check.yml']
   pull_request:
-    paths: ['panel/public/labs/**', 'panel/scripts/build-labs.mjs']
+    paths: ['panel/public/labs/**', 'panel/scripts/build-labs.mjs', 'panel/scripts/capture-labs.mjs', '.github/workflows/labs-check.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install
+        working-directory: panel
+        run: npm install
+      - name: Capture every lab in a real browser (no JS errors allowed)
+        working-directory: panel
+        run: |
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -y -q ffmpeg)
+          node scripts/capture-labs.mjs --strict
       - name: Check every lab
         working-directory: panel
         run: node scripts/build-labs.mjs --strict
+      - name: Covers for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-covers
+          path: panel/public/labs/covers/
+          if-no-files-found: ignore
