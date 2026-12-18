@@ -1,0 +1,483 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><script src="narration.js"></script><script src="nikud.js" data-dict="nikud.json"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | מוליכים ומבודדים</title><meta name="lab:title" content="מוליכים ומבודדים"><meta name="lab:description" content="מניחים חומרים על המגעים ובודקים: האם החשמל עובר והנורה נדלקת? מנחשים, בודקים וממיינים."><meta name="lab:added" content="2026-12-18"><meta name="lab:order" content="3"><meta name="lab:cover-selector" content="#scene">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{--ink:#26283a;--paper:#f5efe3;--card:#fffaf0;--line:#e2d8c4;--teal:#1fa596;--amber:#f2a33a;--muted:#6d6a7c;background:var(--paper);color:var(--ink);font:16px "Segoe UI",Arial,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
+nav{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-bottom:2px solid var(--line);flex-wrap:wrap}
+nav h1{font-size:20px;margin:0 0 0 auto;white-space:nowrap;letter-spacing:.3px}
+nav a,nav button{font:bold 15px Arial,sans-serif;color:var(--ink);border:2px solid var(--ink);border-radius:12px;background:#fff;padding:7px 12px;text-decoration:none;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+nav button.on{background:var(--teal);color:#fff}
+nav .lvSwap{box-shadow:none;border-width:1px;padding:4px 8px}
+#lab{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,1fr);gap:12px;padding:12px;min-height:0;overflow:auto}
+.card{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:12px;box-shadow:0 4px 0 var(--ink)}
+#stage{display:flex;flex-direction:column;gap:10px;min-height:0}
+#lesson{display:flex;align-items:center;gap:12px;padding:10px 14px}
+#lesson b{font-size:17px;white-space:nowrap}
+.bar{flex:1;height:12px;background:var(--line);border-radius:8px;overflow:hidden;border:1.5px solid var(--ink)}
+.bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .4s}
+#lessonN{font:bold 17px monospace;direction:ltr}
+#board{flex:1;position:relative;min-height:260px;padding:0;overflow:hidden;background:
+ repeating-linear-gradient(30deg,transparent 0 27px,#e6dcc8 27px 28px),repeating-linear-gradient(-30deg,transparent 0 27px,#e6dcc8 27px 28px),#f8f2e6}
+#scene{direction:ltr;display:block;width:100%;height:100%;min-height:260px;touch-action:none;user-select:none;cursor:grab}
+#scene.drag{cursor:grabbing}
+#tools{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:4px;box-shadow:0 3px 0 var(--ink)}
+#tools button{font:bold 18px Arial;width:42px;height:38px;border:0;border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}
+#tools button:hover,#tools button.on{background:#efe6d3}
+#tools .sep{width:1.5px;background:var(--line);margin:4px 2px}
+#status{font-size:clamp(17px,2.3vw,22px);font-weight:bold;text-align:center;padding:10px;border-radius:14px}
+#status.on{background:#fff3c8;color:#7a4b00}#status.off{background:#ece5d6;color:var(--muted)}
+aside{display:flex;flex-direction:column;gap:12px;min-height:0}
+h2{font-size:17px;margin:0 0 8px}
+#mats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#mats button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 8px;border:2px solid var(--ink);border-radius:14px;background:#fff;font:bold 13px Arial;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink);transition:transform .1s}
+#mats button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+#mats button svg{width:56px;height:36px}
+#mats button.on{background:#dff5f1;border-color:var(--teal)}
+#mats button .tag{font-size:11px;font-weight:normal;color:var(--muted);min-height:14px}
+#mats button.yes .tag{color:#0b7d6f}#mats button.no .tag{color:#b24a2e}
+#guess{margin-top:10px;padding:10px;border-radius:14px;background:#fff3c8;border:2px dashed var(--amber);display:none}
+#guess.show{display:block}#guess p{margin:0 0 8px;font-weight:bold}
+#guess .row button{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{font:bold 15px Arial;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--teal);color:#fff;flex:1;min-width:110px;box-shadow:0 3px 0 var(--ink)}
+.btn.alt{background:#fff;color:var(--ink)}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px;cursor:pointer}
+label.chk input{width:20px;height:20px;accent-color:var(--teal)}
+#msg{min-height:24px;line-height:1.5;color:#9a5a00;font-weight:bold;margin-top:8px}
+#bins{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#bins div{border:2px solid var(--ink);border-radius:14px;padding:8px;min-height:74px;background:#fff}
+#bins b{display:block;margin-bottom:6px}
+#bins span{display:inline-block;font-size:13px;padding:3px 8px;margin:2px;border-radius:10px;background:#e7f6f3;border:1px solid #9fd9cf}
+#binNo span{background:#fbe9e2;border-color:#efb7a3}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;font:bold 15px Arial;padding:9px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}.tabs button.on{background:var(--amber)}
+#tasks ol{list-style:none;padding:0;margin:0;counter-reset:t}#tasks li{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 0 8px;line-height:1.5;border-inline-start:6px solid #cfc3aa}
+#tasks li:before{counter-increment:t;content:"משימה " counter(t);display:block;font-weight:bold;color:var(--teal)}
+#tasks li.done{border-inline-start-color:var(--teal);background:#effaf7}#tasks li.done:before{content:"✓ משימה " counter(t)}
+#quiz .q{font-size:17px;line-height:1.5;margin:4px 0 10px;font-weight:bold}#quiz .opts{display:grid;gap:8px}
+#quiz .opts button{font:15px Arial;text-align:start;padding:11px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+#quiz .opts button.ok{background:#d6f3ed;border-color:var(--teal)}#quiz .opts button.no{background:#fbe0d6;border-color:#d06b4c}
+#quiz .fb{min-height:44px;line-height:1.5;margin-top:8px}
+.lvl{display:flex;gap:6px;margin-bottom:8px}.lvl button{flex:1;font:bold 14px Arial;padding:7px;border-radius:10px;border:2px solid var(--ink);background:#fff;cursor:pointer;color:var(--ink)}.lvl button.on{background:var(--ink);color:#fff}
+details{line-height:1.6;font-size:15px;margin-bottom:6px}summary{cursor:pointer;font-weight:bold}
+.teen-only{display:none}body.teen .teen-only{display:block}body.teen .kids-only{display:none}
+.hide{display:none!important}
+.tap{cursor:pointer}.pulse{animation:pl 1.3s ease-in-out infinite}@keyframes pl{50%{opacity:.3}}
+@media (max-width:860px),(orientation:portrait){body{overflow:auto;height:auto;min-height:100dvh}#lab{grid-template-columns:1fr;overflow:visible}#board{min-height:56vw;max-height:62vh}#scene{min-height:56vw}nav h1{font-size:17px}#mats{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:430px){#mats{grid-template-columns:repeat(2,1fr)}nav a,nav button{padding:6px 9px;font-size:14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cover nav,.cover aside,.cover #status,.cover #tools,.cover #lesson{display:none!important}.cover #lab{grid-template-columns:1fr;padding:0}.cover .card{border:0;box-shadow:none;border-radius:0}
+</style></head><body>
+<nav><h1>🔌 מוליכים ומבודדים</h1><button id="speak" type="button" aria-label="הסבר קולי">🔊 הסבר</button><button id="full" type="button">⛶ מסך מלא</button><a href="index.html">חזרה למעבדות</a></nav>
+<main id="lab">
+<section id="stage">
+<div class="card" id="lesson"><b>שיעור: מוליכים ומבודדים</b><div class="bar" aria-hidden="true"><i id="lessonBar"></i></div><span id="lessonN">0/5</span></div>
+<div class="card" id="board">
+<svg id="scene" viewBox="-300 -250 560 450" role="img" aria-label="סוללה, נורה על בסיס עץ ושני מגעים מנחושת עם רווח ביניהם. חומר שמניחים על המגעים סוגר את המעגל אם הוא מוליך חשמל">
+<defs>
+<radialGradient id="gGlow"><stop offset="0" stop-color="#fff6b8" stop-opacity="1"/><stop offset=".35" stop-color="#ffe27a" stop-opacity=".7"/><stop offset="1" stop-color="#ffd24a" stop-opacity="0"/></radialGradient>
+<radialGradient id="gGlass" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#e9f3f7"/><stop offset="1" stop-color="#b9cdd6"/></radialGradient>
+<radialGradient id="gGlassOn" cx=".42" cy=".38" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#fff1a6"/><stop offset="1" stop-color="#f7c948"/></radialGradient>
+<filter id="fBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter>
+<filter id="fSoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+</defs>
+<g id="world"><g id="shadows"></g><g id="back"></g><g id="matLayer"></g><g id="front"></g><g id="glowLayer"></g><g id="dots"></g><g id="labels"></g></g>
+</svg>
+<div id="tools" role="toolbar" aria-label="תצוגה"><button id="zOut" type="button" aria-label="התרחקות">−</button><button id="zIn" type="button" aria-label="התקרבות">+</button><span class="sep"></span><button id="view" type="button" aria-label="סיבוב התצוגה">⟲</button><button id="zReset" type="button" aria-label="חזרה לתצוגה הרגילה">⌂</button><span class="sep"></span><button id="tags" class="on" type="button" aria-label="הצגת תוויות">🏷</button></div>
+</div>
+<div id="status" class="off" role="status" aria-live="polite">בחרו חומר והניחו אותו על המגעים</div>
+</section>
+<aside>
+<div class="card">
+<h2>אילו חומרים מעבירים חשמל?</h2>
+<div id="mats"></div>
+<label class="chk"><input type="checkbox" id="predict" checked> לנחש לפני שבודקים</label>
+<div id="guess" aria-live="polite"><p id="guessQ"></p><div class="row"><button class="btn" data-g="1" type="button">💡 הנורה תידלק</button><button class="btn alt" data-g="0" type="button">✋ הנורה לא תידלק</button></div></div>
+<div id="msg" aria-live="polite"></div>
+</div>
+<div class="card"><h2>מיון החומרים</h2><div id="bins"><div id="binYes"><b>⚡ מוליכים</b></div><div id="binNo"><b>✋ מבודדים</b></div></div>
+<div class="row"><button class="btn alt" id="reset" type="button">איפוס</button></div></div>
+<div class="card" id="modes">
+<div class="tabs" role="tablist"><button class="on" data-tab="tasks" type="button">משימות</button><button data-tab="quiz" type="button">חידון</button><button data-tab="info" type="button">הסבר</button></div>
+<div id="tasks"><ol>
+<li>הניחו את מסמר הברזל על המגעים. האם הנורה נדלקת?</li>
+<li>נחשו לפני שבודקים: בדקו שלושה חומרים, ובכל פעם נחשו קודם.</li>
+<li>מצאו שלושה מבודדים: חומרים שהנורה לא נדלקת איתם.</li>
+<li>מצאו חומר שמדליק את הנורה רק חלש.</li>
+<li>בדקו את כל שמונת החומרים ומיינו אותם.</li>
+</ol></div>
+<div id="quiz" class="hide"><div class="q"></div><div class="opts"></div><div class="fb" aria-live="polite"></div></div>
+<div id="info" class="hide">
+<div class="lvl" role="group" aria-label="רמת ההסבר"><button data-lvl="kids" type="button">יסודי</button><button data-lvl="teen" type="button">חטיבה</button></div>
+<div class="kids-only">
+<details open><summary>מה זה מוליך?</summary>מוליך הוא חומר שהחשמל עובר דרכו. רוב המתכות הן מוליכים: ברזל, נחושת ואלומיניום. כשמניחים מוליך על המגעים, המעגל נסגר והנורה נדלקת.</details>
+<details><summary>מה זה מבודד?</summary>מבודד הוא חומר שהחשמל לא עובר דרכו: עץ, פלסטיק, גומי וזכוכית. בגלל זה עוטפים חוטי חשמל בפלסטיק.</details>
+</div>
+<div class="teen-only">
+<details open><summary>למה מתכות מוליכות?</summary>במתכות יש אלקטרונים חופשיים שיכולים לנוע בין האטומים. כשהסוללה יוצרת מתח, האלקטרונים זזים יחד וזה הזרם. במבודד האלקטרונים קשורים חזק לאטומים, ולכן כמעט אין זרם.</details>
+<details><summary>התנגדות וזרם</summary>לכל חומר יש התנגדות. לפי חוק אוהם, הזרם שווה למתח חלקי ההתנגדות (I = V / R). במודל שלנו הסוללה 3 וולט והנורה 10 אום, לכן עם מתכת עוברים 300 מיליאמפר. לגרפיט יש התנגדות גדולה יותר, אז הזרם קטן והנורה חלשה.</details>
+<details><summary>מוליך חלש</summary>גרפיט (החומר שבחוד העיפרון) הוא מוליך, אבל פחות טוב ממתכת. גם מים עם מלח מוליכים, ולכן אסור לגעת בחשמל בידיים רטובות.</details>
+</div>
+<details><summary>בטיחות</summary>מנסים רק עם סוללות קטנות ועם מבוגר. החשמל בשקע בבית מסוכן מאוד: לא נוגעים בשקע ולא מכניסים לתוכו חפצים. זו הדמיה, והערכים בה מפושטים.</details>
+</div>
+</div>
+</aside>
+</main>
+<script>
+'use strict'
+var $ = function (id) { return document.getElementById(id) }
+var NS = 'http://www.w3.org/2000/svg'
+var COVER = /[?&]cover=1/.test(location.search)
+var KEY_AGE = 'robokeff-voice-age'
+
+// ---------- היטל איזומטרי: עולם (x ימינה-אחורה, y שמאלה-קדימה, z למעלה) אל המסך
+var CS = Math.cos(Math.PI / 6), mirror = 1
+function P (x, y, z) { if (mirror < 0) { var t = x; x = y; y = t } return [(x - y) * CS, (x + y) * 0.5 - z] }
+function S (p) { var q = P(p[0], p[1], p[2]); return q[0].toFixed(1) + ',' + q[1].toFixed(1) }
+function el (tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e }
+var INK = '#26283a'
+function poly (g, pts, fill, extra) { var a = { points: pts.map(S).join(' '), fill: fill, stroke: INK, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }; for (var k in extra) a[k] = extra[k]; return el('polygon', a, g) }
+// קופסה: מציירים רק את שלוש הפאות שנראות (למעלה, הצד ב-x הגדול והצד ב-y הגדול)
+function box (g, x0, y0, z0, w, d, h, c) {
+  var x1 = x0 + w, y1 = y0 + d, z1 = z0 + h, top = [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]
+  var fy = [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], fx = [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]
+  if (mirror < 0) { poly(g, fy, c[2]); poly(g, fx, c[1]) } else { poly(g, fx, c[2]); poly(g, fy, c[1]) }
+  poly(g, top, c[0])
+}
+function hull (p) {
+  p = p.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] })
+  var cr = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]) }, lo = [], up = []
+  p.forEach(function (q) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q) })
+  p.slice().reverse().forEach(function (q) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q) })
+  return lo.slice(0, -1).concat(up.slice(0, -1))
+}
+function ring (c, r, axis) { var o = []; for (var i = 0; i < 36; i++) { var t = i / 36 * Math.PI * 2, a = r * Math.cos(t), b = r * Math.sin(t); o.push(axis === 'x' ? [c[0], c[1] + a, c[2] + b] : axis === 'y' ? [c[0] + a, c[1], c[2] + b] : [c[0] + a, c[1] + b, c[2]]) } return o }
+var gid = 0
+function grad (stops, x1, y1, x2, y2) {
+  var id = 'lg' + (++gid), g = el('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: x1, y1: y1, x2: x2, y2: y2 }, $('scene').querySelector('defs'))
+  stops.forEach(function (s, i) { el('stop', { offset: i / (stops.length - 1), 'stop-color': s }, g) })
+  return 'url(#' + id + ')'
+}
+// גליל לאורך ציר: גוף מוצל בהדרגה, ומכסה בצד שפונה אלינו
+function cyl (g, a, b, r, axis, cols, capCol) {
+  var A = ring(a, r, axis).map(function (p) { return P(p[0], p[1], p[2]) }), B = ring(b, r, axis).map(function (p) { return P(p[0], p[1], p[2]) })
+  var pa = P(a[0], a[1], a[2]), pb = P(b[0], b[1], b[2]), dx = pb[0] - pa[0], dy = pb[1] - pa[1], L = Math.hypot(dx, dy) || 1
+  var nx = -dy / L, ny = dx / L, cx = (pa[0] + pb[0]) / 2, cy = (pa[1] + pb[1]) / 2
+  if (axis === 'z') { nx = 1; ny = 0 }
+  var fill = cols.length > 1 ? grad(cols, cx - nx * r, cy - ny * r, cx + nx * r, cy + ny * r) : cols[0]
+  el('polygon', { points: hull(A.concat(B)).map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1) }).join(' '), fill: fill, stroke: INK, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }, g)
+  // המכסה הנראה: זה שקרוב יותר לצופה (x+y גדול יותר), ובגליל עומד: העליון
+  var near = axis === 'z' ? (a[2] > b[2] ? A : B) : ((a[0] + a[1]) > (b[0] + b[1]) ? A : B)
+  el('polygon', { points: near.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1) }).join(' '), fill: capCol || cols[Math.floor(cols.length / 2)], stroke: INK, 'stroke-width': 2.4 }, g)
+}
+// עקומה חלקה דרך נקודות בעולם (Catmull-Rom אל Bezier במסך)
+function curve (pts) {
+  var q = pts.map(function (p) { return P(p[0], p[1], p[2]) }), d = 'M' + q[0][0].toFixed(1) + ' ' + q[0][1].toFixed(1)
+  for (var i = 0; i < q.length - 1; i++) {
+    var p0 = q[i - 1] || q[i], p1 = q[i], p2 = q[i + 1], p3 = q[i + 2] || p2
+    d += ' C' + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + ' ' + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1) + ' ' + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + ' ' + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1)
+  }
+  return d
+}
+function wire (g, pts, col, dark) {
+  var d = curve(pts)
+  el('path', { d: d, fill: 'none', stroke: INK, 'stroke-width': 11, 'stroke-linecap': 'round' }, g)
+  el('path', { d: d, fill: 'none', stroke: col, 'stroke-width': 6.5, 'stroke-linecap': 'round' }, g)
+  el('path', { d: d, fill: 'none', stroke: dark, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-dasharray': '1 9', opacity: '.55' }, g)
+  el('path', { d: d, fill: 'none', stroke: '#fff', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: '.55', transform: 'translate(-1.2 -1.6)' }, g)
+  return d
+}
+function shadow (x, y, w, d) { var c = P(x, y, 0); el('ellipse', { cx: c[0], cy: c[1], rx: (w + d) * 0.55, ry: (w + d) * 0.25, fill: '#5b4a2c', opacity: '.16', filter: 'url(#fSoft)' }, $('shadows')) }
+
+// ---------- החומרים: מוליך (1), מוליך חלש (0.2), מבודד (0). הסוללה 3V, נורה 10Ω.
+var MATS = [
+  { id: 'nail', name: 'מסמר ברזל', c: 1, ohm: 0 },
+  { id: 'wood', name: 'מקל עץ', c: 0 },
+  { id: 'foil', name: 'נייר כסף', c: 1, ohm: 0 },
+  { id: 'ruler', name: 'סרגל פלסטיק', c: 0 },
+  { id: 'key', name: 'מפתח', c: 1, ohm: 0 },
+  { id: 'rubber', name: 'צינור גומי', c: 0 },
+  { id: 'graphite', name: 'מוט גרפיט', c: 0.2, ohm: 40 },
+  { id: 'glass', name: 'מוט זכוכית', c: 0 }
+]
+var byId = {}; MATS.forEach(function (m) { byId[m.id] = m })
+var X0 = 52, X1 = 188, ZT = 44 // החומר מונח על ראשי שני המגעים (x=70 ו-x=170)
+function drawMat (g, id, ox, oy, oz) {
+  ox = ox || 0; oy = oy || 0; oz = oz || 0
+  var Z = ZT + oz
+  if (id === 'nail') {
+    cyl(g, [X0 + 14 + ox, oy, Z + 4], [X1 - 22 + ox, oy, Z + 4], 4, 'x', ['#5f6873', '#c9d1da', '#eef2f6', '#8c96a2'])
+    poly(g, [[X1 - 22 + ox, oy - 4, Z + 4], [X1 - 22 + ox, oy + 4, Z + 4], [X1 - 4 + ox, oy, Z + 4]], '#9aa4ae')
+    cyl(g, [X0 + 8 + ox, oy, Z + 4], [X0 + 14 + ox, oy, Z + 4], 10, 'x', ['#5f6873', '#d5dce4', '#8c96a2'])
+  } else if (id === 'wood') {
+    box(g, X0 + ox, oy - 6, Z, X1 - X0, 12, 10, ['#e0a865', '#b77a3e', '#94602d'])
+    el('path', { d: 'M' + S([X0 + 20 + ox, oy - 3, Z + 10]) + ' L' + S([X1 - 30 + ox, oy - 2, Z + 10]), stroke: '#9b6432', 'stroke-width': 1.5, fill: 'none' }, g)
+  } else if (id === 'foil') {
+    var pts = [], n = 10
+    for (var i = 0; i <= n; i++) pts.push([X0 + ox + i * (X1 - X0) / n, oy - 13 + (i % 2) * 3, Z + 2 + (i % 2) * 2])
+    for (i = n; i >= 0; i--) pts.push([X0 + ox + i * (X1 - X0) / n, oy + 13 - (i % 2) * 2, Z + 2 + ((i + 1) % 2) * 2])
+    poly(g, pts, grad(['#9aa6b2', '#f4f7fa', '#c4ccd5', '#ffffff', '#a9b3be'], P(X0, 0, Z)[0], 0, P(X1, 0, Z)[0], 0))
+  } else if (id === 'ruler') {
+    box(g, X0 - 6 + ox, oy - 14, Z, X1 - X0 + 12, 28, 3, ['#8fd3f4cc', '#5fb7e2cc', '#4aa0cccc'])
+    for (i = 0; i < 14; i++) { var x = X0 + ox + 4 + i * 10; el('line', { x1: P(x, oy - 14, Z + 3)[0], y1: P(x, oy - 14, Z + 3)[1], x2: P(x, oy - 14 + (i % 5 ? 5 : 10), Z + 3)[0], y2: P(x, oy - 14 + (i % 5 ? 5 : 10), Z + 3)[1], stroke: INK, 'stroke-width': 1.2 }, g) }
+  } else if (id === 'key') {
+    box(g, X0 + 28 + ox, oy - 5, Z, X1 - X0 - 36, 10, 4, ['#f6d36b', '#d4a537', '#b8892a'])
+    box(g, X1 - 30 + ox, oy + 5, Z, 8, 7, 4, ['#f6d36b', '#d4a537', '#b8892a']); box(g, X1 - 18 + ox, oy + 5, Z, 8, 5, 4, ['#f6d36b', '#d4a537', '#b8892a'])
+    cyl(g, [X0 + 14 + ox, oy, Z], [X0 + 14 + ox, oy, Z + 4], 17, 'z', ['#d4a537', '#f6d36b'], '#f6d36b')
+    var hc = P(X0 + 10 + ox, oy, Z + 4); el('ellipse', { cx: hc[0], cy: hc[1], rx: 8, ry: 4.5, fill: '#f8f2e6', stroke: INK, 'stroke-width': 2 }, g)
+  } else if (id === 'rubber') {
+    cyl(g, [X0 + ox, oy, Z + 8], [X1 + ox, oy, Z + 8], 8, 'x', ['#8f2a22', '#e0574a', '#f08a7e', '#b63b31'], '#4a1712')
+  } else if (id === 'graphite') {
+    cyl(g, [X0 + 6 + ox, oy, Z + 5], [X1 - 6 + ox, oy, Z + 5], 5, 'x', ['#202227', '#5d636e', '#9aa0aa', '#33363d'])
+  } else if (id === 'glass') {
+    cyl(g, [X0 + ox, oy, Z + 6], [X1 + ox, oy, Z + 6], 6, 'x', ['#9fd3dcaa', '#e7fbffdd', '#ffffffee', '#b5e3eaaa'], '#d8f4f8')
+  }
+}
+// סמל קטן לכרטיס החומר
+function matIcon (id) {
+  var s = '<svg viewBox="0 0 56 36" aria-hidden="true">'
+  var ink = ' stroke="#26283a" stroke-width="2"'
+  s += ({
+    nail: '<rect x="12" y="16" width="34" height="5" rx="1" fill="#c9d1da"' + ink + '/><rect x="7" y="11" width="6" height="15" rx="1.5" fill="#d5dce4"' + ink + '/><path d="M46 16 L53 18.5 L46 21Z" fill="#9aa4ae"' + ink + '/>',
+    wood: '<rect x="5" y="13" width="46" height="10" rx="2" fill="#d79c5a"' + ink + '/><path d="M12 17h18M26 20h16" stroke="#94602d" stroke-width="1.5"/>',
+    foil: '<path d="M5 12 L12 10 L19 13 L26 10 L33 13 L40 10 L51 12 L51 25 L42 27 L34 24 L26 27 L18 24 L5 26Z" fill="#dfe5eb"' + ink + '/><path d="M12 15 L20 19 M30 14 L38 20" stroke="#fff" stroke-width="2"/>',
+    ruler: '<rect x="4" y="11" width="48" height="14" rx="2" fill="#8fd3f4"' + ink + '/><path d="M10 11v5M16 11v4M22 11v7M28 11v4M34 11v5M40 11v4M46 11v7" stroke="#26283a" stroke-width="1.2"/>',
+    key: '<circle cx="14" cy="18" r="9" fill="#f6d36b"' + ink + '/><circle cx="12" cy="18" r="3" fill="#fffaf0"' + ink + '/><path d="M23 16h26v4h-4v4h-4v-4h-4v3h-4v-3h-10Z" fill="#e2b445"' + ink + '/>',
+    rubber: '<rect x="5" y="12" width="46" height="12" rx="6" fill="#e0574a"' + ink + '/><ellipse cx="45" cy="18" rx="4" ry="5" fill="#4a1712"/>',
+    graphite: '<rect x="6" y="15" width="44" height="7" rx="3.5" fill="#4b5059"' + ink + '/><path d="M10 17h30" stroke="#a9afb8" stroke-width="1.5"/>',
+    glass: '<rect x="5" y="13" width="46" height="10" rx="5" fill="#d9f5f9"' + ink + '/><path d="M10 16h28" stroke="#fff" stroke-width="2"/>'
+  })[id]
+  return s + '</svg>'
+}
+
+// ---------- מצב
+var st = { mat: null, tested: {}, guessFor: null, guesses: 0, guessOk: 0, tasks: [0, 0, 0, 0, 0], drop: 0, zoom: 1, panX: 0, panY: 0, labels: true, lvl: null }
+var wirePath = '', dropT0 = 0
+
+function current () { var m = st.mat && byId[st.mat]; if (!m || !m.c) return 0; return 3 / (10 + (m.ohm || 0)) } // אמפר
+function bright () { var I = current(); return Math.min(1, Math.sqrt(I / 0.3)) }
+function grade () { try { return localStorage.getItem(KEY_AGE) === 'teen' ? 'teen' : 'kids' } catch (e) { return 'kids' } }
+
+// ---------- ציור הסצנה כולה
+function draw () {
+  gid = 0
+  var defs = $('scene').querySelector('defs'); [].slice.call(defs.querySelectorAll('[id^=lg]')).forEach(function (n) { n.remove() })
+  ;['shadows', 'back', 'matLayer', 'front', 'glowLayer', 'labels'].forEach(function (id) { $(id).innerHTML = '' })
+  var B = $('back'), F = $('front')
+  shadow(-125, -10, 80, 70); shadow(120, 0, 170, 60); shadow(-40, 95, 170, 44)
+  // בסיס הנורה: בלוק עץ, שני ברגים, תושבת מתכת
+  var bulbG = el('g', { id: 'bulbBase' }, B)
+  box(bulbG, -165, -42, 0, 84, 64, 16, ['#e6b072', '#c08245', '#9a6533'])
+  cyl(bulbG, [-150, 10, 16], [-150, 10, 21], 5, 'z', ['#8c96a2', '#e3e8ee'], '#cfd6de'); cyl(bulbG, [-96, 10, 16], [-96, 10, 21], 5, 'z', ['#8c96a2', '#e3e8ee'], '#cfd6de')
+  cyl(bulbG, [-123, -10, 16], [-123, -10, 36], 13, 'z', ['#6f7984', '#dfe5eb', '#ffffff', '#8c96a2'], '#c4ccd5')
+  for (var k = 0; k < 3; k++) { var a = P(-136, -10, 20 + k * 5), b = P(-110, -10, 20 + k * 5); el('path', { d: 'M' + a[0] + ' ' + a[1] + ' Q' + ((a[0] + b[0]) / 2) + ' ' + (a[1] + 6) + ' ' + b[0] + ' ' + b[1], stroke: INK, 'stroke-width': 1.4, fill: 'none', opacity: '.6' }, bulbG) }
+  // לוח המגעים: לוח עץ ושני מוטות נחושת
+  var brd = el('g', { id: 'contacts' }, B)
+  box(brd, 40, -34, 0, 160, 68, 12, ['#e6b072', '#c08245', '#9a6533'])
+  ;[70, 170].forEach(function (x) { cyl(brd, [x, 0, 12], [x, 0, ZT], 4.5, 'z', ['#7c8792', '#e8edf2', '#a1abb5'], '#c9d1da'); cyl(brd, [x, 0, ZT - 6], [x, 0, ZT], 8, 'z', ['#a8542a', '#f0a06a', '#c4693a'], '#e8874f') })
+  // החומר על המגעים (עם אנימציית נפילה)
+  if (st.mat) { var g = el('g', { id: 'mat' }, $('matLayer')); drawMat(g, st.mat, 0, 0, 0); g.setAttribute('transform', 'translate(0 ' + (-st.drop * 120).toFixed(1) + ')') }
+  else { // מקום ריק: מסגרת מקווקוות מהבהבת
+    var e = el('polygon', { points: [[X0, -16, ZT], [X1, -16, ZT], [X1, 16, ZT], [X0, 16, ZT]].map(S).join(' '), fill: '#1fa59622', stroke: '#1fa596', 'stroke-width': 2.5, 'stroke-dasharray': '7 6', class: 'pulse' }, $('matLayer'))
+    e.setAttribute('aria-hidden', 'true')
+  }
+  // הסוללה: גליל שוכב, 3V, קוטב + בצד הנורה
+  var bat = el('g', { id: 'battery' }, F)
+  cyl(bat, [-118, 96, 22], [-92, 96, 22], 22, 'x', ['#b8651a', '#f2a33a', '#ffd58a', '#d98a24'])
+  cyl(bat, [-92, 96, 22], [44, 96, 22], 22, 'x', ['#11695f', '#1fa596', '#7de0d2', '#178a7d'])
+  cyl(bat, [44, 96, 22], [50, 96, 22], 19, 'x', ['#6f7984', '#dfe5eb', '#9aa4ae'], '#c9d1da')
+  cyl(bat, [-126, 96, 22], [-118, 96, 22], 8, 'x', ['#6f7984', '#dfe5eb', '#9aa4ae'], '#c9d1da')
+  var tp = P(-30, 96, 46), tq = P(-36, 118, 30)
+  el('text', { x: tp[0], y: tp[1] + 30, 'font-size': 30, 'font-weight': 900, fill: '#fff', stroke: INK, 'stroke-width': 1.6, 'paint-order': 'stroke', transform: 'rotate(' + (mirror < 0 ? -30 : 30) + ' ' + tp[0] + ' ' + (tp[1] + 30) + ') skewX(' + (mirror < 0 ? 30 : -30) + ')', 'text-anchor': 'middle', 'font-family': 'Arial' }, bat).textContent = '3V'
+  var pl = P(-106, 96, 46); el('text', { x: pl[0], y: pl[1] + 6, 'font-size': 18, 'font-weight': 900, fill: INK, 'text-anchor': 'middle' }, bat).textContent = '+'
+  // חוטים: + → נורה, נורה → מגע ימני, מגע שמאלי → −
+  var w1 = wire(F, [[-128, 96, 22], [-160, 70, 10], [-168, 30, 12], [-150, 10, 21]], '#e0453a', '#8f1f18')
+  var w2 = wire(B, [[-96, 10, 21], [-60, 30, 8], [10, 20, 4], [50, 8, 10], [70, 0, 14]], '#e0453a', '#8f1f18')
+  var w3 = wire(F, [[170, 0, 14], [205, 20, 8], [190, 80, 4], [110, 110, 4], [52, 96, 22]], '#2f343f', '#000')
+  // מסלול האלקטרונים: חוט, נורה, חוט, דרך החומר, חוט
+  var bp = P(-123, -10, 40), across = P(70, 0, ZT + 4), across2 = P(170, 0, ZT + 4)
+  wirePath = w1 + ' L' + bp[0] + ' ' + bp[1] + ' L' + P(-96, 10, 21).join(' ') + ' ' + w2.replace(/^M/, 'L') + ' L' + across.join(' ') + ' L' + across2.join(' ') + ' ' + w3.replace(/^M/, 'L')
+  // נורה: זכוכית, חוט להט, זוהר
+  var bl = el('g', { id: 'bulb' }, $('glowLayer')), c = P(-123, -10, 62), I = bright()
+  el('circle', { id: 'glow', cx: c[0], cy: c[1], r: 150, fill: 'url(#gGlow)', opacity: (I * 0.95).toFixed(2) }, bl)
+  if (I > 0) for (var r = 0; r < 12; r++) { var ang = r / 12 * Math.PI * 2; el('line', { x1: c[0] + Math.cos(ang) * 44, y1: c[1] + Math.sin(ang) * 44, x2: c[0] + Math.cos(ang) * (60 + I * 22), y2: c[1] + Math.sin(ang) * (60 + I * 22), stroke: '#f2b632', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: (I * 0.8).toFixed(2), class: 'ray' }, bl) }
+  var neckL = P(-131, -10, 36), neckR = P(-115, -10, 36)
+  el('path', { d: 'M' + neckL[0] + ' ' + neckL[1] + ' C' + (c[0] - 16) + ' ' + (c[1] + 18) + ' ' + (c[0] - 34) + ' ' + (c[1] + 10) + ' ' + (c[0] - 32) + ' ' + (c[1] - 6) + ' A32 32 0 1 1 ' + (c[0] + 32) + ' ' + (c[1] - 6) + ' C' + (c[0] + 34) + ' ' + (c[1] + 10) + ' ' + (c[0] + 16) + ' ' + (c[1] + 18) + ' ' + neckR[0] + ' ' + neckR[1] + 'Z', fill: I > 0 ? 'url(#gGlassOn)' : 'url(#gGlass)', 'fill-opacity': I > 0 ? (0.55 + I * 0.45).toFixed(2) : '.75', stroke: INK, 'stroke-width': 2.6, id: 'glass' }, bl)
+  el('path', { d: 'M' + (c[0] - 6) + ' ' + (c[1] + 26) + ' L' + (c[0] - 9) + ' ' + (c[1] + 4) + ' M' + (c[0] + 6) + ' ' + (c[1] + 26) + ' L' + (c[0] + 9) + ' ' + (c[1] + 4), stroke: '#6f7984', 'stroke-width': 1.8 }, bl)
+  el('path', { d: 'M' + (c[0] - 9) + ' ' + (c[1] + 4) + ' q3 -8 6 0 t6 0 t6 0', fill: 'none', stroke: I > 0 ? '#ff8a00' : '#6b5a3a', 'stroke-width': I > 0 ? 3 : 2, id: 'filament' }, bl)
+  if (I > 0) el('path', { d: 'M' + (c[0] - 9) + ' ' + (c[1] + 4) + ' q3 -8 6 0 t6 0 t6 0', fill: 'none', stroke: '#fff7c2', 'stroke-width': 6, opacity: (I * 0.8).toFixed(2), filter: 'url(#fBlur)' }, bl)
+  el('ellipse', { cx: c[0] - 12, cy: c[1] - 14, rx: 7, ry: 11, fill: '#fff', opacity: '.75', transform: 'rotate(25 ' + (c[0] - 12) + ' ' + (c[1] - 14) + ')' }, bl)
+  // תוויות צפות ומד הזרם
+  if (st.labels) {
+    label(c[0] + 30, c[1] - 40, 'נורה')
+    var bt = P(-20, 120, 10); label(bt[0], bt[1] + 30, 'סוללה 3V')
+    var ct = P(200, -30, 14); label(ct[0] + 10, ct[1] - 10, 'מגעים')
+    var gp = P(120, 0, ZT + 26); label(gp[0] - 10, gp[1] - 44, st.mat ? byId[st.mat].name : 'כאן מניחים חומר', st.mat ? '' : 'hint')
+  }
+  var mp = P(190, -20, ZT + 40), A = current()
+  var meter = el('g', { id: 'meter', role: 'status' }, $('labels'))
+  var txt = grade() === 'teen' ? Math.round(A * 1000) + ' mA' : (A > 0 ? (A < 0.2 ? '⚡ זרם חלש' : '⚡ חשמל זורם') : '✋ אין זרם')
+  var mw = txt.length * 9 + 26
+  el('rect', { x: mp[0] - mw / 2, y: mp[1] - 17, width: mw, height: 34, rx: 17, fill: A > 0 ? INK : '#8a8698', stroke: INK, 'stroke-width': 2 }, meter)
+  el('text', { x: mp[0], y: mp[1] + 6, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 'bold', fill: '#fff', 'font-family': A > 0 && grade() === 'teen' ? 'monospace' : 'Arial', direction: grade() === 'teen' ? 'ltr' : 'rtl' }, meter).textContent = txt
+  // אלקטרונים
+  buildDots()
+  $('bulb').setAttribute('data-lab-icon', '')
+}
+function label (x, y, t, cls) {
+  var g = el('g', { class: 'lab ' + (cls || '') }, $('labels')), w = t.length * 9.5 + 22
+  el('rect', { x: x - w / 2, y: y - 15, width: w, height: 30, rx: 9, fill: cls === 'hint' ? '#fff3c8' : '#fffaf0', stroke: INK, 'stroke-width': 2 }, g)
+  el('text', { x: x, y: y + 6, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 'bold', fill: INK, direction: 'rtl' }, g).textContent = t
+}
+var dotEls = [], pathEl = null, pathLen = 0
+function buildDots () {
+  $('dots').innerHTML = ''; dotEls = []; pathLen = 0
+  pathEl = el('path', { d: wirePath, fill: 'none', stroke: 'none' }, $('dots'))
+  try { pathLen = pathEl.getTotalLength() } catch (e) { pathLen = 0 }
+  for (var i = 0; i < 26; i++) dotEls.push(el('circle', { r: 3.6, fill: '#ffe066', stroke: '#b07800', 'stroke-width': 1, opacity: 0 }, $('dots')))
+}
+var off = 0, last = 0
+function loop (t) {
+  var dt = last ? Math.min(t - last, 60) / 1000 : 0; last = t
+  if (st.drop > 0) { st.drop = Math.max(0, st.drop - dt * 3.2); var m = $('mat'); if (m) { var e = 1 - st.drop, b = st.drop > 0 ? -st.drop * 120 : 0; m.setAttribute('transform', 'translate(0 ' + b.toFixed(1) + ')'); if (!st.drop) landed() } }
+  var A = st.drop ? 0 : current()
+  if (pathLen && A > 0) {
+    off = (off + dt * (40 + A * 260)) % pathLen
+    dotEls.forEach(function (d, i) { var p = pathEl.getPointAtLength((off + i * pathLen / dotEls.length) % pathLen); d.setAttribute('cx', p.x.toFixed(1)); d.setAttribute('cy', p.y.toFixed(1)); d.setAttribute('opacity', A < 0.2 ? '.55' : '1') })
+  } else dotEls.forEach(function (d) { d.setAttribute('opacity', 0) })
+  requestAnimationFrame(loop)
+}
+
+// ---------- כרטיסי החומרים, ניחוש, הנחה ותוצאה
+function buildMats () {
+  var box = $('mats'); box.innerHTML = ''
+  MATS.forEach(function (m) {
+    var b = document.createElement('button'); b.type = 'button'; b.dataset.m = m.id
+    var t = st.tested[m.id]
+    b.className = (st.mat === m.id ? 'on ' : '') + (t ? (m.c ? 'yes' : 'no') : '')
+    b.innerHTML = matIcon(m.id) + '<span>' + m.name + '</span><span class="tag">' + (t ? (m.c ? (m.c < 1 ? '⚡ מוליך חלש' : '⚡ מוליך') : '✋ מבודד') : '') + '</span>'
+    b.setAttribute('aria-label', m.name + (t ? (m.c ? ', מוליך' : ', מבודד') : ''))
+    box.appendChild(b)
+  })
+}
+$('mats').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-m]'); if (!b) return
+  var id = b.dataset.m
+  if ($('predict').checked && !st.tested[id]) { st.guessFor = id; $('guessQ').textContent = 'מה תנחשו? האם הנורה תידלק עם ' + byId[id].name + '?'; $('guess').classList.add('show'); say(''); return }
+  place(id, null)
+})
+$('guess').addEventListener('click', function (e) { var b = e.target.closest('button[data-g]'); if (!b || !st.guessFor) return; var id = st.guessFor; st.guessFor = null; $('guess').classList.remove('show'); place(id, b.dataset.g === '1') })
+var pendingGuess = null
+function place (id, guess) {
+  st.mat = id; st.drop = 1; pendingGuess = guess; buildMats(); draw(); update()
+  if (!$('mat')) { st.drop = 0; landed() }
+}
+function landed () {
+  var m = byId[st.mat]; if (!m) return
+  var first = !st.tested[m.id]; st.tested[m.id] = true
+  var msg = m.c ? (m.c < 1 ? m.name + ' מוליך חשמל, אבל חלש: הנורה דולקת רק מעט.' : m.name + ' מוליך חשמל! המעגל נסגר והנורה דולקת.') : m.name + ' לא מעביר חשמל. זה מבודד, והנורה כבויה.'
+  if (pendingGuess !== null) { var right = pendingGuess === !!m.c; st.guesses++; if (right) st.guessOk++; msg = (right ? 'ניחשתם נכון! ' : 'הפעם הניחוש לא נכון. ') + msg }
+  pendingGuess = null
+  say(msg); draw(); buildMats(); bins(); update()
+  if (m.id === 'nail') done(0)
+  if (st.guesses >= 3) done(1)
+  if (MATS.filter(function (x) { return !x.c && st.tested[x.id] }).length >= 3) done(2)
+  if (m.id === 'graphite') done(3)
+  if (MATS.every(function (x) { return st.tested[x.id] })) done(4)
+}
+function bins () {
+  var y = $('binYes'), n = $('binNo')
+  y.innerHTML = '<b>⚡ מוליכים</b>'; n.innerHTML = '<b>✋ מבודדים</b>'
+  MATS.forEach(function (m) { if (!st.tested[m.id]) return; var s = document.createElement('span'); s.textContent = m.name + (m.c && m.c < 1 ? ' (חלש)' : ''); (m.c ? y : n).appendChild(s) })
+}
+function update () {
+  var A = current(), s = $('status')
+  if (!st.mat) { s.className = 'off'; s.textContent = 'בחרו חומר והניחו אותו על המגעים' }
+  else if (st.drop) { s.className = 'off'; s.textContent = 'מניחים את ' + byId[st.mat].name + '...' }
+  else if (A > 0) { s.className = 'on'; s.textContent = A < 0.2 ? '💡 הנורה דולקת חלש: ' + byId[st.mat].name + ' מוליך חלש' : '💡 הנורה דולקת: ' + byId[st.mat].name + ' מוליך' }
+  else { s.className = 'off'; s.textContent = '✋ הנורה כבויה: ' + byId[st.mat].name + ' מבודד' }
+}
+function say (t) { $('msg').textContent = t }
+function done (i) {
+  if (st.tasks[i] || COVER) return; st.tasks[i] = 1
+  document.querySelectorAll('#tasks li')[i].classList.add('done')
+  var n = st.tasks.filter(Boolean).length; $('lessonN').textContent = n + '/5'; $('lessonBar').style.width = (n * 20) + '%'
+}
+// לחיצה על החומר שבסצנה מורידה אותו
+$('matLayer').addEventListener('click', function () { if (st.mat && !st.drop) { st.mat = null; buildMats(); draw(); update() } })
+$('reset').onclick = function () {
+  st.mat = null; st.tested = {}; st.guesses = 0; st.guessOk = 0; st.guessFor = null; st.tasks = [0, 0, 0, 0, 0]; st.drop = 0
+  $('guess').classList.remove('show'); document.querySelectorAll('#tasks li').forEach(function (l) { l.classList.remove('done') })
+  $('lessonN').textContent = '0/5'; $('lessonBar').style.width = '0'; say(''); buildMats(); bins(); draw(); update()
+}
+
+// ---------- תצוגה: זום, גרירה, סיבוב (מבט מהצד השני), תוויות
+var VB = [-300, -250, 560, 450]
+function applyView () { var w = VB[2] / st.zoom, h = VB[3] / st.zoom; $('scene').setAttribute('viewBox', [(VB[0] + VB[2] / 2 - w / 2 - st.panX).toFixed(1), (VB[1] + VB[3] / 2 - h / 2 - st.panY).toFixed(1), w.toFixed(1), h.toFixed(1)].join(' ')) }
+$('zIn').onclick = function () { st.zoom = Math.min(2.6, st.zoom * 1.25); applyView() }
+$('zOut').onclick = function () { st.zoom = Math.max(0.7, st.zoom / 1.25); applyView() }
+$('zReset').onclick = function () { st.zoom = 1; st.panX = 0; st.panY = 0; if (mirror < 0) { mirror = 1; draw() } applyView() }
+$('view').onclick = function () { mirror = -mirror; draw() }
+$('tags').onclick = function () { st.labels = !st.labels; this.classList.toggle('on', st.labels); draw() }
+;(function () {
+  var sv = $('scene'), d = null
+  sv.addEventListener('pointerdown', function (e) { if (e.target.closest('#matLayer')) return; d = { x: e.clientX, y: e.clientY, px: st.panX, py: st.panY, moved: false }; sv.classList.add('drag') })
+  window.addEventListener('pointermove', function (e) {
+    if (!d) return; var r = sv.getBoundingClientRect(), k = (VB[2] / st.zoom) / (r.width || 1)
+    st.panX = d.px + (e.clientX - d.x) * k; st.panY = d.py + (e.clientY - d.y) * k; applyView()
+  })
+  window.addEventListener('pointerup', function () { d = null; sv.classList.remove('drag') })
+  sv.addEventListener('wheel', function (e) { e.preventDefault(); st.zoom = Math.max(0.7, Math.min(2.6, st.zoom * (e.deltaY < 0 ? 1.1 : 0.9))); applyView() }, { passive: false })
+})()
+
+// ---------- רמת ההסבר: לפי מי שמקשיב (גן–ג׳ או ד׳ ומעלה), ואפשר להחליף
+function setLvl (l) { st.lvl = l; document.body.classList.toggle('teen', l === 'teen'); document.querySelectorAll('.lvl button').forEach(function (b) { b.classList.toggle('on', b.dataset.lvl === l) }) }
+document.querySelectorAll('.lvl button').forEach(function (b) { b.onclick = function () { setLvl(b.dataset.lvl) } })
+window.addEventListener('rk-listener-age', function () { setLvl(grade()); draw() })
+window.addEventListener('storage', function (e) { if (e.key === KEY_AGE) { setLvl(grade()); draw() } })
+
+// ---------- לשוניות וחידון
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.onclick = function () { document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b) }); ['tasks', 'quiz', 'info'].forEach(function (id) { $(id).classList.toggle('hide', id !== b.dataset.tab) }) }
+})
+var QUIZ = [
+  { q: 'איזה מהחומרים האלה מעביר חשמל?', o: ['מקל עץ', 'מסמר ברזל', 'סרגל פלסטיק'], a: 1, e: 'ברזל הוא מתכת, ורוב המתכות מוליכות חשמל.' },
+  { q: 'למה עוטפים חוטי חשמל בפלסטיק?', o: ['כי פלסטיק מבודד ושומר עלינו', 'כי פלסטיק מוליך טוב יותר', 'כדי שהחוט יהיה כבד'], a: 0, e: 'הפלסטיק לא מעביר חשמל, ולכן אפשר לגעת בחוט העטוף בבטחה.' },
+  { q: 'שמנו חומר על המגעים והנורה נשארה כבויה. מה זה אומר?', o: ['החומר מוליך', 'החומר מבודד', 'הסוללה חזקה מדי'], a: 1, e: 'אם החשמל לא עובר דרך החומר, המעגל פתוח והנורה לא נדלקת.' },
+  { q: 'עם מוט גרפיט הנורה דלקה חלש. למה?', o: ['גרפיט הוא מבודד', 'גרפיט מוליך, אבל פחות טוב ממתכת', 'הנורה שרופה'], a: 1, e: 'לגרפיט יש התנגדות גדולה יותר ממתכת, ולכן עובר פחות זרם.' },
+  { q: 'מה נכון לגבי החשמל בשקע בבית?', o: ['מותר לבדוק בו חומרים', 'הוא מסוכן מאוד ולא נוגעים בו', 'הוא כמו סוללה קטנה'], a: 1, e: 'החשמל בשקע חזק מאוד ומסוכן. ניסויים עושים רק עם סוללות קטנות ועם מבוגר.' }
+]
+var qi = 0, qScore = 0
+function showQ () {
+  var Q = QUIZ[qi], box = $('quiz')
+  box.querySelector('.q').textContent = 'שאלה ' + (qi + 1) + ' מתוך ' + QUIZ.length + ': ' + Q.q
+  var o = box.querySelector('.opts'); o.innerHTML = ''; box.querySelector('.fb').textContent = ''
+  Q.o.forEach(function (t, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = t
+    b.onclick = function () {
+      if (o.dataset.done) return; o.dataset.done = 1
+      var ok = i === Q.a; if (ok) qScore++
+      b.classList.add(ok ? 'ok' : 'no'); o.children[Q.a].classList.add('ok')
+      var fb = box.querySelector('.fb'); fb.textContent = (ok ? 'נכון! ' : 'לא בדיוק. ') + Q.e
+      var nx = document.createElement('button'); nx.className = 'btn'; nx.type = 'button'; nx.style.marginTop = '8px'
+      nx.textContent = qi < QUIZ.length - 1 ? 'לשאלה הבאה' : 'סיום (' + qScore + '/' + QUIZ.length + ') והתחלה מחדש'
+      nx.onclick = function () { if (qi < QUIZ.length - 1) qi++; else { qi = 0; qScore = 0 } delete o.dataset.done; showQ() }
+      fb.appendChild(document.createElement('br')); fb.appendChild(nx)
+    }
+    o.appendChild(b)
+  })
+}
+showQ()
+
+// ---------- קריינות (בלחיצה בלבד) ומסך מלא
+var INTRO = 'ברוכים הבאים למעבדת המוליכים והמבודדים. בוחרים חומר, מניחים אותו על שני המגעים, ובודקים אם הנורה נדלקת. חומר שהחשמל עובר דרכו נקרא מוליך. חומר שהחשמל לא עובר דרכו נקרא מבודד. נסו לנחש לפני כל בדיקה.'
+if (window.LabVoice) LabVoice.attach($('speak'), function () { return INTRO })
+$('full').onclick = function () { var d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { say('מסך מלא לא זמין במכשיר הזה.') }) }
+
+// ---------- התחלה
+setLvl(grade()); buildMats(); bins(); draw(); update(); applyView()
+if (COVER) {
+  document.body.classList.add('cover'); st.mat = 'nail'; st.drop = 0; st.labels = true; draw(); update()
+  setTimeout(function () { window.labCoverReady = true }, 900)
+}
+requestAnimationFrame(loop)
+</script>
+</body></html>
