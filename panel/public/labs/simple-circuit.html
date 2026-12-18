@@ -1,0 +1,318 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | מעגל חשמלי</title><meta name="lab:title" content="מעגל חשמלי"><meta name="lab:description" content="מחברים חוטים, סוגרים מפסק ומדליקים נורה, מאוורר ו-LED. ומה קורה כשהופכים את הסוללה?"><meta name="lab:added" content="2026-12-18"><meta name="lab:cover-selector" content="#circuit"><link rel="icon" href="simple-circuit.svg"><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:#092039;color:#f4f9ff;font:16px Arial,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
+nav{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#112e49;flex-wrap:wrap}nav h1{font-size:20px;margin:0 0 0 auto;white-space:nowrap}nav a,nav button{font:bold 15px Arial;color:#fff;border:1px solid #578397;border-radius:22px;background:transparent;padding:9px 14px;text-decoration:none;cursor:pointer}nav button.on{background:#64e7d6;color:#092039;border-color:#64e7d6}
+#lab{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:12px;padding:12px;min-height:0;overflow:auto}
+.card{background:#12304c;border:1px solid #2c5272;border-radius:18px;padding:12px}
+#stage{display:flex;flex-direction:column;gap:10px;min-height:0}#board{flex:1;display:grid;place-items:center;min-height:240px;padding:6px}
+#circuit{direction:ltr;width:100%;height:100%;max-height:66vh;touch-action:manipulation;user-select:none}
+#status{font-size:clamp(18px,2.4vw,24px);font-weight:bold;text-align:center;padding:10px;border-radius:14px;background:#0d2740}#status.on{color:#ffd166}#status.off{color:#b4d1e6}
+aside{display:flex;flex-direction:column;gap:10px;min-height:0}
+.lbl{color:#b4d1e6;font-size:14px;margin:2px 0 6px}
+.seg{display:flex;gap:8px}.seg button{flex:1;font:bold 17px Arial;padding:12px 6px;border-radius:14px;border:1px solid #578397;background:#0d2740;color:#fff;cursor:pointer}.seg button.on{background:#64e7d6;color:#092039;border-color:#64e7d6}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btn{font:bold 16px Arial;border:0;border-radius:14px;padding:12px 14px;cursor:pointer;background:#64e7d6;color:#092039;flex:1;min-width:120px}.btn.alt{background:transparent;color:#f4f9ff;border:1px solid #578397}.btn.warn{background:#f8bd64}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;font:bold 15px Arial;padding:10px;border-radius:12px;border:1px solid #578397;background:transparent;color:#fff;cursor:pointer}.tabs button.on{background:#f8bd64;color:#092039;border-color:#f8bd64}
+#tasks ol{list-style:none;padding:0;margin:0;counter-reset:t}#tasks li{background:#0d2740;border-radius:12px;padding:10px 12px;margin:0 0 8px;line-height:1.5;border-inline-start:5px solid #345975}#tasks li:before{counter-increment:t;content:"משימה " counter(t);display:block;font-weight:bold;color:#64e7d6}#tasks li.done{border-color:#64e7d6;opacity:.85}#tasks li.done:before{content:"✓ משימה " counter(t)}#tasks li.now{border-color:#f8bd64;background:#163a5a}
+#quiz .q{font-size:18px;line-height:1.5;margin:4px 0 10px}#quiz .opts{display:grid;gap:8px}#quiz .opts button{font:16px Arial;text-align:start;padding:12px;border-radius:12px;border:1px solid #578397;background:#0d2740;color:#fff;cursor:pointer}#quiz .opts button.ok{background:#1f6b5f;border-color:#64e7d6}#quiz .opts button.no{background:#6b2f2f;border-color:#ff8c8c}#quiz .fb{min-height:48px;line-height:1.5;margin-top:10px;color:#e8f6ff}
+#msg{min-height:24px;line-height:1.5;color:#f8bd64;font-weight:bold;margin-top:8px}
+details{color:#b4d1e6;line-height:1.6;font-size:14px}summary{cursor:pointer;color:#f4f9ff}
+.tap{cursor:pointer}.pulse{animation:pl 1.2s ease-in-out infinite}@keyframes pl{50%{opacity:.35}}
+.hide{display:none!important}
+@media (max-width:820px),(orientation:portrait){body{overflow:auto;height:auto;min-height:100dvh}#lab{grid-template-columns:1fr;overflow:visible}#circuit{max-height:50vh}nav h1{font-size:17px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cover nav,.cover aside,.cover #status{display:none!important}.cover #lab{grid-template-columns:1fr}
+</style></head><body>
+<nav><h1>💡 מעגל חשמלי</h1><button id="speak" type="button" aria-label="הסבר קולי">🔊 הסבר</button><button id="full" type="button">⛶ מסך מלא</button><a href="index.html">חזרה למעבדות</a></nav>
+<main id="lab">
+<section id="stage">
+<div class="card" id="board">
+<svg id="circuit" viewBox="0 0 700 440" role="img" aria-label="מעגל חשמלי עם סוללה, מפסק, חוטים ומכשיר. לוחצים על חוט שבור כדי לחבר אותו ועל המפסק כדי לפתוח ולסגור">
+<defs><radialGradient id="glow"><stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd166" stop-opacity=".55"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
+<radialGradient id="ledglow"><stop offset="0" stop-color="#ff9db0" stop-opacity=".95"/><stop offset=".5" stop-color="#ff4d6d" stop-opacity=".45"/><stop offset="1" stop-color="#ff4d6d" stop-opacity="0"/></radialGradient></defs>
+<g id="wires" stroke="#c9d6e3" stroke-width="7" stroke-linecap="round" fill="none"></g>
+<g id="gaps"></g>
+<g id="dots" fill="#ffe27a"></g>
+<g id="battery" class="tap" role="button" tabindex="0" aria-label="סוללה">
+<rect x="78" y="158" width="64" height="124" rx="10" fill="#2a6fb0" stroke="#9fd0ff" stroke-width="3"/>
+<rect id="batCap" x="96" y="148" width="28" height="12" rx="3" fill="#9fd0ff"/>
+<text id="batTop" x="110" y="196" text-anchor="middle" font-size="30" font-weight="bold" fill="#fff">+</text>
+<text id="batBot" x="110" y="266" text-anchor="middle" font-size="34" font-weight="bold" fill="#fff">−</text>
+<text x="110" y="228" text-anchor="middle" font-size="15" fill="#d8ecff">1.5V</text>
+<text id="batEmpty" x="110" y="308" text-anchor="middle" font-size="15" font-weight="bold" fill="#ff8c8c" opacity="0">ריקה</text>
+</g>
+<g id="switch" class="tap" role="button" tabindex="0" aria-label="מפסק">
+<rect x="286" y="60" width="112" height="40" rx="12" fill="#0d2740" stroke="#578397"/>
+<circle cx="300" cy="80" r="8" fill="#f8bd64"/><circle cx="384" cy="80" r="8" fill="#f8bd64"/>
+<line id="lever" x1="300" y1="80" x2="384" y2="80" stroke="#f8bd64" stroke-width="8" stroke-linecap="round"/>
+<text id="swTxt" x="342" y="128" text-anchor="middle" font-size="16" fill="#b4d1e6">מפסק פתוח</text>
+</g>
+<g id="device" class="tap" role="button" tabindex="0" aria-label="מכשיר">
+<g id="dBulb">
+<circle id="bGlow" cx="590" cy="200" r="90" fill="url(#glow)" opacity="0"/>
+<circle id="bGlass" cx="590" cy="200" r="36" fill="#d9ecff" fill-opacity=".35" stroke="#e8f6ff" stroke-width="3"/>
+<path id="fil" d="M574 214 L580 196 L586 212 L592 196 L598 212 L604 196 L606 214" stroke="#8a6d3b" stroke-width="3" fill="none"/>
+<path id="filBroken" d="M574 214 L580 196 L586 212 M596 200 L604 196 L606 214" stroke="#8a6d3b" stroke-width="3" fill="none" opacity="0"/>
+<rect x="572" y="234" width="36" height="26" rx="4" fill="#8aa0b8"/><path d="M572 242h36M572 250h36" stroke="#5d7389" stroke-width="2"/>
+</g>
+<g id="dFan" opacity="0">
+<circle cx="590" cy="250" r="22" fill="#6c7f94" stroke="#c9d6e3" stroke-width="3"/><text x="590" y="256" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">M</text>
+<line x1="590" y1="228" x2="590" y2="196" stroke="#c9d6e3" stroke-width="5"/>
+<g id="blades"><path d="M590 190 C560 160 560 150 590 150 C590 170 595 180 590 190Z M590 190 C625 175 635 182 620 205 C605 195 598 192 590 190Z M590 190 C570 220 560 222 555 200 C572 198 582 195 590 190Z" fill="#64e7d6" stroke="#2e8f83" stroke-width="2"/><circle cx="590" cy="190" r="6" fill="#2e8f83"/></g>
+<text id="fanDir" x="590" y="132" text-anchor="middle" font-size="34" fill="#f8bd64"></text>
+</g>
+<g id="dLed" opacity="0">
+<circle id="lGlow" cx="590" cy="200" r="80" fill="url(#ledglow)" opacity="0"/>
+<path id="lBody" d="M568 236 V196 A22 22 0 0 1 612 196 V236Z" fill="#ff4d6d" fill-opacity=".45" stroke="#ff9db0" stroke-width="3"/>
+<rect x="562" y="236" width="56" height="8" rx="2" fill="#ff9db0"/>
+<line x1="578" y1="244" x2="578" y2="262" stroke="#c9d6e3" stroke-width="4"/><line x1="602" y1="244" x2="602" y2="268" stroke="#c9d6e3" stroke-width="4"/>
+<text x="560" y="290" font-size="15" fill="#d8ecff" text-anchor="middle">−</text><text x="620" y="290" font-size="15" fill="#d8ecff" text-anchor="middle">+</text>
+</g>
+<text id="devName" x="590" y="322" text-anchor="middle" font-size="16" fill="#b4d1e6">נורה</text>
+</g>
+<text id="hint" x="350" y="420" text-anchor="middle" font-size="16" fill="#f8bd64"></text>
+</svg>
+</div>
+<div id="status" class="off" role="status" aria-live="polite">המעגל פתוח</div>
+</section>
+<aside>
+<div class="card">
+<div class="lbl">מה מחברים למעגל?</div>
+<div class="seg" id="devs"><button class="on" data-d="bulb" type="button">💡 נורה</button><button data-d="fan" type="button">🌀 מאוורר</button><button data-d="led" type="button">🔴 LED</button></div>
+<div class="row"><button class="btn" id="swBtn" type="button">סגירת המפסק</button><button class="btn alt" id="flip" type="button">🔄 להפוך את הסוללה</button></div>
+<div class="row"><button class="btn warn" id="fault" type="button">🔧 אתגר תקלה</button><button class="btn alt" id="reset" type="button">איפוס</button></div>
+<div id="msg" aria-live="polite"></div>
+</div>
+<div class="card" id="modes">
+<div class="tabs" role="tablist"><button class="on" data-tab="tasks" type="button">משימות</button><button data-tab="quiz" type="button">חידון</button><button data-tab="info" type="button">הסבר</button></div>
+<div id="tasks"><ol>
+<li>יש חוטים שבורים במעגל. לחצו על כל מקום שבור כדי לחבר אותו.</li>
+<li>סגרו את המפסק והדליקו את הנורה.</li>
+<li>פתחו את המפסק. מה קרה לנורה?</li>
+<li>החליפו למאוורר, סגרו את המפסק והפכו את הסוללה. לאיזה כיוון הוא מסתובב עכשיו?</li>
+<li>לחצו על "אתגר תקלה", מצאו למה המעגל לא עובד ותקנו.</li>
+</ol></div>
+<div id="quiz" class="hide"><div class="q"></div><div class="opts"></div><div class="fb" aria-live="polite"></div></div>
+<div id="info" class="hide"><details open><summary>מה זה מעגל חשמלי?</summary>חשמל זורם רק בדרך סגורה: מהסוללה, דרך החוטים והמכשיר, וחזרה לסוללה. זה <b>מעגל סגור</b>. אם יש חוט שבור או שהמפסק פתוח, המעגל <b>פתוח</b> והחשמל לא זורם.</details>
+<details><summary>מה עושה המפסק?</summary>המפסק הוא כמו גשר. כשסוגרים אותו, הדרך מחוברת והחשמל זורם. כשפותחים אותו, הדרך נקטעת. כך מדליקים ומכבים אור בבית.</details>
+<details><summary>למה LED מתנהג אחרת?</summary>נורה רגילה ומנוע עובדים לשני הכיוונים. מנוע מסתובב לכיוון ההפוך כשהופכים את הסוללה. נורת LED נדלקת רק כשהחשמל זורם בה בכיוון אחד.</details>
+<details><summary>בטיחות</summary>סוללה קטנה של 1.5 וולט בטוחה לניסויים עם מבוגר. החשמל בשקעים בבית חזק מאוד ומסוכן: לא נוגעים בשקע, לא מכניסים אליו חפצים, ולא נוגעים בחשמל עם ידיים רטובות. כאן זו הדמיה בלבד.</details></div>
+</div>
+</aside>
+</main>
+<script>
+'use strict'
+var $ = function (id) { return document.getElementById(id) }
+var NS = 'http://www.w3.org/2000/svg'
+var COVER = /[?&]cover=1/.test(location.search)
+
+// מסלול המעגל: מהקוטב העליון של הסוללה, עם כיוון השעון, וחזרה לקוטב התחתון
+var PATH = [[110, 158], [110, 80], [300, 80], [384, 80], [590, 80], [590, 164], [590, 236], [590, 360], [110, 360], [110, 282]]
+// חוטים שבורים: נקודות על המסלול שבהן יש מקום לחבר
+var GAPS = [{ x1: 170, y1: 80, x2: 240, y2: 80 }, { x1: 590, y1: 282, x2: 590, y2: 334 }, { x1: 320, y1: 360, x2: 390, y2: 360 }]
+var st = { gaps: [false, false, false], closed: false, dev: 'bulb', flip: false, empty: false, burnt: false, fault: null, fanAng: 0, off: 0,
+  tasks: [false, false, false, false, false], wasLit: false }
+
+// ---------- ציור החוטים
+function drawWires () {
+  var w = $('wires'), g = $('gaps'); w.innerHTML = ''; g.innerHTML = ''
+  // חלקי חוט רציפים, בלי מקומות הקטיעה, בלי המפסק ובלי המכשיר
+  var segs = [[[110, 158], [110, 80], [170, 80]], [[240, 80], [300, 80]], [[384, 80], [590, 80], [590, 164]], [[590, 248], [590, 282]], [[590, 334], [590, 360], [390, 360]], [[320, 360], [110, 360], [110, 282]]]
+  segs.forEach(function (s) { var p = document.createElementNS(NS, 'polyline'); p.setAttribute('points', s.join(' ')); w.appendChild(p) })
+  GAPS.forEach(function (gp, i) {
+    var ok = st.gaps[i], e = document.createElementNS(NS, 'g')
+    e.setAttribute('class', 'tap'); e.setAttribute('role', 'button'); e.setAttribute('tabindex', '0'); e.dataset.gap = i
+    e.setAttribute('aria-label', ok ? 'חוט מחובר. לחיצה תנתק אותו' : 'חוט שבור. לחיצה תחבר אותו')
+    var mx = (gp.x1 + gp.x2) / 2, my = (gp.y1 + gp.y2) / 2
+    e.innerHTML = '<rect x="' + (Math.min(gp.x1, gp.x2) - 26) + '" y="' + (Math.min(gp.y1, gp.y2) - 26) + '" width="' + (Math.abs(gp.x2 - gp.x1) + 52) + '" height="' + (Math.abs(gp.y2 - gp.y1) + 52) + '" fill="transparent"/>' +
+      (ok ? '<line x1="' + gp.x1 + '" y1="' + gp.y1 + '" x2="' + gp.x2 + '" y2="' + gp.y2 + '" stroke="#c9d6e3" stroke-width="7" stroke-linecap="round"/>'
+        : '<line x1="' + gp.x1 + '" y1="' + gp.y1 + '" x2="' + (gp.x1 + (gp.x2 - gp.x1) * 0.3) + '" y2="' + (gp.y1 + (gp.y2 - gp.y1) * 0.3) + '" stroke="#c9d6e3" stroke-width="7" stroke-linecap="round"/>' +
+          '<line x1="' + gp.x2 + '" y1="' + gp.y2 + '" x2="' + (gp.x2 - (gp.x2 - gp.x1) * 0.3) + '" y2="' + (gp.y2 - (gp.y2 - gp.y1) * 0.3) + '" stroke="#c9d6e3" stroke-width="7" stroke-linecap="round"/>' +
+          '<circle class="pulse" cx="' + mx + '" cy="' + my + '" r="22" fill="none" stroke="#f8bd64" stroke-width="4" stroke-dasharray="6 5"/><text x="' + mx + '" y="' + (my + 7) + '" text-anchor="middle" font-size="22" font-weight="bold" fill="#f8bd64">+</text>')
+    g.appendChild(e)
+  })
+}
+function toggleGap (i) {
+  st.gaps[i] = !st.gaps[i]
+  if (st.fault === 'gap' && st.gaps.every(Boolean)) fixed()
+  drawWires(); update()
+  say(st.gaps[i] ? 'החוט מחובר.' : 'ניתקתם את החוט. עכשיו המעגל פתוח.')
+  if (st.gaps.every(Boolean)) done(0)
+}
+$('gaps').addEventListener('click', function (e) { var t = e.target.closest('[data-gap]'); if (t) toggleGap(+t.dataset.gap) })
+$('gaps').addEventListener('keydown', function (e) { var t = e.target.closest('[data-gap]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleGap(+t.dataset.gap) } })
+
+// ---------- מצב המעגל
+function circuitClosed () { return st.gaps.every(Boolean) && st.closed }
+function current () { // 0 אין זרם, 1 יש. LED רק בכיוון אחד
+  if (!circuitClosed() || st.empty) return 0
+  if (st.dev === 'bulb' && st.burnt) return 0
+  if (st.dev === 'led' && st.flip) return 0
+  return 1
+}
+function update () {
+  var I = current(), dev = st.dev
+  $('lever').setAttribute('x2', st.closed ? 384 : 368); $('lever').setAttribute('y2', st.closed ? 80 : 38)
+  $('swTxt').textContent = st.closed ? 'מפסק סגור' : 'מפסק פתוח'
+  $('swBtn').textContent = st.closed ? 'פתיחת המפסק' : 'סגירת המפסק'
+  $('batTop').textContent = st.flip ? '−' : '+'; $('batBot').textContent = st.flip ? '+' : '−'
+  $('batCap').setAttribute('y', st.flip ? 280 : 148)
+  $('batEmpty').setAttribute('opacity', st.empty ? 1 : 0)
+  $('dBulb').setAttribute('opacity', dev === 'bulb' ? 1 : 0); $('dFan').setAttribute('opacity', dev === 'fan' ? 1 : 0); $('dLed').setAttribute('opacity', dev === 'led' ? 1 : 0)
+  $('bGlow').setAttribute('opacity', dev === 'bulb' && I ? 1 : 0)
+  $('bGlass').setAttribute('fill', I && dev === 'bulb' ? '#fff3b0' : '#d9ecff'); $('bGlass').setAttribute('fill-opacity', I && dev === 'bulb' ? '.9' : '.35')
+  $('fil').setAttribute('opacity', st.burnt ? 0 : 1); $('filBroken').setAttribute('opacity', st.burnt ? 1 : 0)
+  $('fil').setAttribute('stroke', I && dev === 'bulb' ? '#ff9f1c' : '#8a6d3b')
+  $('lGlow').setAttribute('opacity', dev === 'led' && I ? 1 : 0); $('lBody').setAttribute('fill-opacity', dev === 'led' && I ? '.95' : '.45')
+  $('fanDir').textContent = dev === 'fan' && I ? (st.flip ? '↺' : '↻') : ''
+  $('devName').textContent = { bulb: st.burnt ? 'נורה שרופה (לחצו להחלפה)' : 'נורה', fan: 'מאוורר עם מנוע', led: 'נורת LED' }[dev]
+  document.querySelectorAll('#devs button').forEach(function (b) { b.classList.toggle('on', b.dataset.d === dev) })
+  var s = $('status')
+  var name = { bulb: 'הנורה דולקת', fan: 'המאוורר מסתובב', led: 'ה-LED דולק' }[dev]
+  if (I) { s.textContent = '⚡ המעגל סגור: ' + name + '!'; s.className = 'on' } else if (circuitClosed() && st.dev === 'led' && st.flip && !st.empty) { s.textContent = 'המעגל סגור, אבל ה-LED לא דולק. הוא עובד רק בכיוון אחד.'; s.className = 'off' } else if (circuitClosed()) { s.textContent = 'המעגל סגור, אבל משהו לא עובד…'; s.className = 'off' } else { s.textContent = st.gaps.every(Boolean) ? 'המפסק פתוח, לכן המעגל פתוח' : 'יש חוט שבור, לכן המעגל פתוח'; s.className = 'off' }
+  $('hint').textContent = !st.gaps.every(Boolean) ? 'לחצו על הסימנים הכתומים כדי לחבר את החוטים' : !st.closed ? 'לחצו על המפסק כדי לסגור אותו' : ''
+  // משימות
+  if (I && dev === 'bulb') { done(1); st.wasLit = true }
+  if (st.wasLit && !st.closed && st.gaps.every(Boolean)) done(2)
+  if (I && dev === 'fan' && st.flip) done(3)
+}
+function say (t) { $('msg').textContent = t }
+
+// ---------- בקרות
+function toggleSwitch () { st.closed = !st.closed; update(); say(st.closed ? 'סגרתם את המפסק.' : 'פתחתם את המפסק. הדרך של החשמל נקטעה.') }
+$('switch').onclick = toggleSwitch; $('swBtn').onclick = toggleSwitch
+$('switch').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSwitch() } }
+$('flip').onclick = function () {
+  st.flip = !st.flip; update()
+  var m = { bulb: 'הפכתם את הסוללה. נורה רגילה עובדת גם בכיוון הזה.', fan: 'הפכתם את הסוללה. הסתכלו לאיזה כיוון המאוורר מסתובב עכשיו!', led: st.flip ? 'הפכתם את הסוללה. ה-LED כבה: הוא עובד רק בכיוון אחד.' : 'החזרתם את הסוללה. ה-LED נדלק שוב.' }
+  say(circuitClosed() ? m[st.dev] : 'הפכתם את הסוללה. סגרו את המעגל כדי לבדוק מה קורה.')
+}
+document.querySelectorAll('#devs button').forEach(function (b) { b.onclick = function () { st.dev = b.dataset.d; update(); say({ bulb: 'חיברנו נורה.', fan: 'חיברנו מאוורר עם מנוע קטן.', led: 'חיברנו נורת LED. נסו גם להפוך את הסוללה.' }[st.dev]) } })
+function tapBattery () { if (st.empty) { st.empty = false; say('החלפתם סוללה. עכשיו יש חשמל!'); if (st.fault === 'empty') fixed(); update() } else say('זו הסוללה. היא נותנת את החשמל למעגל.') }
+$('battery').onclick = tapBattery
+$('battery').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapBattery() } }
+function tapDevice () {
+  if (st.dev === 'bulb' && st.burnt) { st.burnt = false; say('החלפתם את הנורה השרופה.'); if (st.fault === 'burnt') fixed(); update() } else say({ bulb: 'זו הנורה. כשחשמל עובר בחוט הדק שבתוכה, הוא מתחמם ומאיר.', fan: 'זה מאוורר. מנוע חשמלי קטן מסובב את הכנפיים.', led: 'זו נורת LED. היא חסכונית ונדלקת רק בכיוון אחד.' }[st.dev])
+}
+$('device').onclick = tapDevice
+$('device').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapDevice() } }
+$('fault').onclick = function () {
+  st.gaps = [true, true, true]; st.closed = true; st.flip = false; st.dev = 'bulb'; st.burnt = false; st.empty = false
+  var kinds = ['gap', 'empty', 'burnt'], k = kinds[Math.floor(Math.random() * 3)]
+  if (st.lastFault) k = kinds[(kinds.indexOf(st.lastFault) + 1 + Math.floor(Math.random() * 2)) % 3]
+  st.fault = st.lastFault = k
+  if (k === 'gap') st.gaps[Math.floor(Math.random() * 3)] = false
+  if (k === 'empty') st.empty = true
+  if (k === 'burnt') st.burnt = true
+  drawWires(); update()
+  say('🔧 אתגר: המפסק סגור, אבל הנורה לא נדלקת. חפשו את התקלה במעגל ולחצו עליה כדי לתקן.')
+}
+function fixed () { st.fault = null; done(4); setTimeout(function () { say('🛠️ כל הכבוד! מצאתם ותיקנתם את התקלה.') }, 50) }
+$('reset').onclick = function () {
+  st.gaps = [false, false, false]; st.closed = false; st.dev = 'bulb'; st.flip = false; st.empty = false; st.burnt = false; st.fault = null
+  drawWires(); update(); say('התחלנו מחדש.')
+}
+
+// ---------- משימות
+var taskEls = document.querySelectorAll('#tasks li')
+function markNow () { var f = false; taskEls.forEach(function (li, i) { li.classList.toggle('done', st.tasks[i]); var now = !f && !st.tasks[i]; li.classList.toggle('now', now); if (now) f = true }) }
+function done (i) {
+  if (st.tasks[i] || COVER) return
+  st.tasks[i] = true; markNow()
+  var praise = ['כל החוטים מחוברים!', 'הנורה דולקת: המעגל סגור והחשמל זורם.', 'פתחתם את המפסק, המעגל נפתח והנורה כבתה.', 'המאוורר מסתובב לכיוון השני! מנוע מתהפך כשהופכים את הסוללה.', '']
+  if (praise[i]) say('✓ ' + praise[i])
+  if (st.tasks.every(Boolean)) setTimeout(function () { say('🏆 סיימתם את כל המשימות! נסו עכשיו את החידון.') }, 2200)
+}
+markNow()
+
+// ---------- אנימציה: אלקטרונים במעגל ומאוורר
+var dotEls = [], L = 0, segL = []
+for (var i = 0; i < PATH.length - 1; i++) { var d = Math.hypot(PATH[i + 1][0] - PATH[i][0], PATH[i + 1][1] - PATH[i][1]); segL.push(d); L += d }
+for (var k = 0; k < 22; k++) { var c = document.createElementNS(NS, 'circle'); c.setAttribute('r', '5'); $('dots').appendChild(c); dotEls.push(c) }
+function at (s) { s = ((s % L) + L) % L; for (var i = 0; i < segL.length; i++) { if (s <= segL[i]) { var t = s / segL[i]; return [PATH[i][0] + (PATH[i + 1][0] - PATH[i][0]) * t, PATH[i][1] + (PATH[i + 1][1] - PATH[i][1]) * t] } s -= segL[i] } return PATH[0] }
+var last = 0
+function loop (t) {
+  var dt = Math.min(0.05, (t - last) / 1000 || 0); last = t
+  var I = current()
+  // אלקטרונים זורמים מהקוטב השלילי, לכן הכיוון הפוך לכיוון המסלול כשהפלוס למעלה
+  st.off += (st.flip ? 1 : -1) * 70 * dt * I
+  dotEls.forEach(function (c, i) {
+    var p = at(st.off + i * L / dotEls.length)
+    var hidden = (p[0] > 560 && p[0] < 620 && p[1] > 164 && p[1] < 250) || (p[0] > 80 && p[0] < 140 && p[1] > 150 && p[1] < 290)
+    c.setAttribute('cx', p[0].toFixed(1)); c.setAttribute('cy', p[1].toFixed(1)); c.setAttribute('opacity', I && !hidden ? 1 : 0)
+  })
+  if (st.dev === 'fan' && I) { st.fanAng = (st.fanAng + (st.flip ? -1 : 1) * 420 * dt) % 360; $('blades').setAttribute('transform', 'rotate(' + st.fanAng.toFixed(1) + ' 590 190)') }
+  requestAnimationFrame(loop)
+}
+
+// ---------- קריינות, לא אוטומטית
+var speaking = false
+function speak (text) {
+  if (!('speechSynthesis' in window)) { say('הדפדפן הזה לא תומך בהקראה.'); return }
+  speechSynthesis.cancel()
+  var u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL'
+  var hv = speechSynthesis.getVoices().filter(function (v) { return /^he|^iw/i.test(v.lang) })[0]; if (hv) u.voice = hv
+  u.onend = function () { speaking = false; $('speak').classList.remove('on') }
+  speaking = true; $('speak').classList.add('on'); speechSynthesis.speak(u)
+}
+$('speak').onclick = function () {
+  if (speaking) { speechSynthesis.cancel(); speaking = false; this.classList.remove('on'); return }
+  speak('ברוכים הבאים למעבדת המעגל החשמלי. חשמל זורם רק בדרך סגורה, מהסוללה, דרך החוטים והנורה, וחזרה לסוללה. חברו את החוטים השבורים, סגרו את המפסק, ותראו את הנורה נדלקת.')
+}
+$('full').onclick = function () {
+  var d = document.documentElement
+  if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { say('מסך מלא לא זמין במכשיר הזה.') })
+}
+
+// ---------- לשוניות וחידון
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b) })
+    ;['tasks', 'quiz', 'info'].forEach(function (id) { $(id).classList.toggle('hide', id !== b.dataset.tab) })
+  }
+})
+var QUIZ = [
+  ['מה צריך כדי שהנורה תידלק?', ['רק סוללה', 'מעגל סגור עם סוללה, חוטים ונורה', 'רק נורה'], 1, 'החשמל צריך דרך סגורה: מהסוללה, דרך הנורה וחזרה לסוללה.'],
+  ['מה עושה המפסק?', ['פותח וסוגר את המעגל', 'נותן חשמל', 'מאיר'], 0, 'המפסק מחבר או קוטע את הדרך של החשמל.'],
+  ['הפכנו את הסוללה. מה קרה למאוורר?', ['הוא נעצר', 'הוא מסתובב לכיוון השני', 'הוא מסתובב מהר יותר'], 1, 'מנוע חשמלי מסתובב לכיוון ההפוך כשהחשמל זורם בכיוון ההפוך.'],
+  ['מתי נורת LED נדלקת?', ['תמיד', 'רק כשהסוללה מחוברת בכיוון הנכון', 'אף פעם'], 1, 'LED מעביר חשמל רק בכיוון אחד, ולכן הוא כבה כשהופכים את הסוללה.'],
+  ['מותר לגעת בשקע החשמל בבית?', ['כן, אם המפסק סגור', 'כן, עם ידיים רטובות', 'לא, אף פעם. החשמל בבית מסוכן'], 2, 'החשמל בבית חזק מאוד. מתנסים רק בהדמיה או בסוללה קטנה עם מבוגר.']
+]
+var qi = 0, score = 0, answered = false
+function showQ () {
+  var box = $('quiz'), q = QUIZ[qi]
+  if (!q) {
+    box.querySelector('.q').textContent = 'סיימתם! עניתם נכון על ' + score + ' מתוך ' + QUIZ.length + ' שאלות.'
+    box.querySelector('.opts').innerHTML = '<button type="button">להתחיל שוב</button>'
+    box.querySelector('.opts button').onclick = function () { qi = 0; score = 0; showQ() }
+    box.querySelector('.fb').textContent = ''; return
+  }
+  answered = false
+  box.querySelector('.q').textContent = (qi + 1) + '. ' + q[0]
+  box.querySelector('.fb').textContent = ''
+  var o = box.querySelector('.opts'); o.innerHTML = ''
+  q[1].forEach(function (txt, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = txt
+    b.onclick = function () {
+      if (answered) return
+      answered = true
+      var ok = i === q[2]; if (ok) score++
+      b.classList.add(ok ? 'ok' : 'no'); o.children[q[2]].classList.add('ok')
+      box.querySelector('.fb').textContent = (ok ? 'כל הכבוד! ' : 'כמעט. ') + q[3]
+      var n = document.createElement('button'); n.type = 'button'; n.textContent = qi < QUIZ.length - 1 ? 'לשאלה הבאה ←' : 'לסיכום'
+      n.onclick = function () { qi++; showQ() }; o.appendChild(n)
+    }
+    o.appendChild(b)
+  })
+}
+showQ()
+
+// ---------- מצב תמונת שער: מעגל סגור, נורה דולקת, אלקטרונים זורמים
+drawWires(); update()
+if (COVER) {
+  document.body.classList.add('cover')
+  st.gaps = [true, true, true]; st.closed = true; drawWires(); update()
+  $('bGlass').parentNode.setAttribute('data-lab-icon', '')
+  setTimeout(function () { window.labCoverReady = true }, 900)
+}
+requestAnimationFrame(loop)
+</script>
+</body></html>
