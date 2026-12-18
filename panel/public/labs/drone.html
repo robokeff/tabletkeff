@@ -1,0 +1,404 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>מעבדות רובוכיף | הכירו את הרחפן</title><meta name="lab:title" content="הכירו את הרחפן"><meta name="lab:description" content="מגלים את חלקי הרחפן, מדליקים ארבעה מנועים, ממריאים ומרחפים במקום."><meta name="lab:added" content="2026-12-18"><meta name="lab:cover-selector" content="#stage"><link rel="icon" href="drone.svg"><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:#092039;color:#f4f9ff;font:16px Arial,sans-serif;display:grid;grid-template-rows:auto 1fr;height:100dvh;overflow:hidden}
+nav{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#112e49;flex-wrap:wrap}nav h1{font-size:20px;margin:0 0 0 auto;white-space:nowrap}nav a,nav button{font:bold 15px Arial;color:#fff;border:1px solid #578397;border-radius:22px;background:transparent;padding:9px 14px;text-decoration:none;cursor:pointer}nav button.on{background:#64e7d6;color:#092039;border-color:#64e7d6}
+#lab{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:12px;padding:12px;min-height:0;overflow:auto}
+.card{background:#12304c;border:1px solid #2c5272;border-radius:18px;padding:12px}
+#stage{display:flex;flex-direction:column;gap:10px;min-height:0}
+#views{flex:1;display:grid;grid-template-columns:1fr;gap:10px;min-height:240px}
+.view{display:grid;place-items:center;padding:6px;min-height:0;position:relative}
+.view svg{width:100%;height:100%;max-height:60vh;touch-action:manipulation;user-select:none}
+.view h2{position:absolute;top:10px;inset-inline-start:14px;margin:0;font-size:15px;color:#b4d1e6;display:none}
+#viewtabs{display:flex;gap:8px}#viewtabs button{flex:1;font:bold 17px Arial;padding:12px;border-radius:14px;border:1px solid #578397;background:transparent;color:#fff;cursor:pointer}#viewtabs button.on{background:#64e7d6;color:#092039;border-color:#64e7d6}
+.meters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.meter{background:#0d2740;border-radius:14px;padding:8px;text-align:center}.meter b{display:block;font-size:clamp(20px,2.6vw,30px);direction:ltr}.meter span{color:#b4d1e6;font-size:14px}.meter.h b{color:#64e7d6}.meter.bt b{color:#f8bd64}
+aside{display:flex;flex-direction:column;gap:10px;min-height:0}
+label.sl{display:block;margin:6px 0 10px}label.sl div{display:flex;justify-content:space-between;margin-bottom:6px}label.sl b{direction:ltr}input[type=range]{width:100%;height:34px;accent-color:#64e7d6}
+label.ck{display:flex;align-items:center;gap:10px;padding:10px 4px;font-size:16px;cursor:pointer}label.ck input{width:24px;height:24px;accent-color:#f8bd64}
+.row{display:flex;gap:8px;flex-wrap:wrap}.btn{font:bold 16px Arial;border:0;border-radius:14px;padding:12px 14px;cursor:pointer;background:#64e7d6;color:#092039;flex:1;min-width:120px}.btn.alt{background:transparent;color:#f4f9ff;border:1px solid #578397}.btn.warn{background:#f8bd64}.btn.stop{background:#ff8c8c}.btn:disabled{opacity:.45;cursor:default}
+#part{display:flex;gap:12px;align-items:flex-start;min-height:92px}#part .em{font-size:42px;line-height:1}#part h3{margin:0 0 4px;font-size:19px;color:#f8bd64}#part p{margin:0;line-height:1.55}#part button{font-size:20px;background:transparent;border:1px solid #578397;border-radius:12px;color:#fff;padding:6px 10px;cursor:pointer;margin-inline-start:auto}
+#found{font-weight:bold;color:#64e7d6;margin-bottom:8px}#found .dots{letter-spacing:3px;color:#578397}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;font:bold 15px Arial;padding:10px;border-radius:12px;border:1px solid #578397;background:transparent;color:#fff;cursor:pointer}.tabs button.on{background:#f8bd64;color:#092039;border-color:#f8bd64}
+#tasks ol{list-style:none;padding:0;margin:0;counter-reset:t}#tasks li{background:#0d2740;border-radius:12px;padding:10px 12px;margin:0 0 8px;line-height:1.5;border-inline-start:5px solid #345975}#tasks li:before{counter-increment:t;content:"משימה " counter(t);display:block;font-weight:bold;color:#64e7d6}#tasks li.done{border-color:#64e7d6;opacity:.85}#tasks li.done:before{content:"✓ משימה " counter(t)}#tasks li.now{border-color:#f8bd64;background:#163a5a}
+#quiz .q{font-size:18px;line-height:1.5;margin:4px 0 10px}#quiz .opts{display:grid;gap:8px}#quiz .opts button{font:16px Arial;text-align:start;padding:12px;border-radius:12px;border:1px solid #578397;background:#0d2740;color:#fff;cursor:pointer}#quiz .opts button.ok{background:#1f6b5f;border-color:#64e7d6}#quiz .opts button.no{background:#6b2f2f;border-color:#ff8c8c}#quiz .fb{min-height:48px;line-height:1.5;margin-top:10px;color:#e8f6ff}
+#msg{min-height:24px;line-height:1.5;color:#f8bd64;font-weight:bold}
+details{color:#b4d1e6;line-height:1.6;font-size:14px}summary{cursor:pointer;color:#f4f9ff}
+[data-part]{cursor:pointer}[data-part]:focus{outline:none}.sel{filter:drop-shadow(0 0 6px #ffd166) drop-shadow(0 0 2px #ffd166)}
+.hide{display:none!important}
+@media (max-width:820px),(orientation:portrait){body{overflow:auto;height:auto;min-height:100dvh}#lab{grid-template-columns:1fr;overflow:visible}.view svg{max-height:48vh}.meters{grid-template-columns:repeat(2,1fr)}nav h1{font-size:17px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.cover nav,.cover aside,.cover #viewtabs{display:none!important}.cover #lab{grid-template-columns:1fr}.cover #views{grid-template-columns:1.15fr 1fr}.cover .view{display:grid!important}.cover .view h2{display:block}
+</style></head><body>
+<nav><h1>🚁 הכירו את הרחפן</h1><button id="speak" type="button" aria-label="הסבר קולי">🔊 הסבר</button><button id="full" type="button">⛶ מסך מלא</button><a href="index.html">חזרה למעבדות</a></nav>
+<main id="lab">
+<section id="stage">
+<div id="viewtabs" role="tablist"><button id="vt-top" class="on" type="button" role="tab" aria-selected="true">🔍 חלקי הרחפן</button><button id="vt-fly" type="button" role="tab" aria-selected="false">🛫 טיסה</button></div>
+<div id="views">
+<div class="card view" id="v-fly" hidden><h2>טיסה וריחוף</h2>
+<svg id="fly" viewBox="0 0 600 480" role="img" aria-label="רחפן במבט מהצד, מעל משטח נחיתה, עם סרגל גובה">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4f7a"/><stop offset="1" stop-color="#5fa6cf"/></linearGradient>
+<marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+<rect width="600" height="480" rx="14" fill="url(#sky)"/>
+<g fill="#ffffff" opacity=".28"><ellipse cx="470" cy="90" rx="58" ry="17"/><ellipse cx="505" cy="78" rx="36" ry="15"/><ellipse cx="170" cy="150" rx="48" ry="13"/></g>
+<rect y="420" width="600" height="60" fill="#2f6b3f"/><rect y="420" width="600" height="6" fill="#3f8a52"/>
+<ellipse cx="300" cy="424" rx="96" ry="12" fill="#e7eef5" opacity=".9"/><text x="300" y="429" text-anchor="middle" font-size="14" font-weight="bold" fill="#092039">H</text>
+<g id="ruler" font-size="13" fill="#e8f6ff"></g>
+<line id="ceiling" x1="70" x2="590" y1="60" y2="60" stroke="#ffd166" stroke-dasharray="6 6" opacity=".55"/><text x="585" y="54" text-anchor="end" font-size="12" fill="#ffd166" opacity=".8">גובה מרבי במעבדה: 5 מ׳</text>
+<g id="balance" transform="translate(500 150)">
+<rect x="-62" y="-70" width="124" height="190" rx="12" fill="#092039" opacity=".55"/>
+<text x="-28" y="-52" text-anchor="middle" font-size="13" fill="#8ff0c8" font-weight="bold">דחף ⬆</text><text x="28" y="-52" text-anchor="middle" font-size="13" fill="#ff9d9d" font-weight="bold">משקל ⬇</text>
+<rect x="-44" y="-40" width="32" height="140" rx="6" fill="#0d2740"/><rect x="12" y="-40" width="32" height="140" rx="6" fill="#0d2740"/>
+<rect id="barT" x="-44" y="100" width="32" height="0" rx="6" fill="#3fd98a"/><rect id="barW" x="12" y="100" width="32" height="0" rx="6" fill="#ff7b7b"/>
+<text id="cmp" x="0" y="45" text-anchor="middle" font-size="26" font-weight="bold" fill="#fff">&lt;</text>
+<text id="balTxt" x="0" y="116" text-anchor="middle" font-size="12" fill="#e8f6ff">על הקרקע</text>
+</g>
+<line id="beam" x1="300" x2="300" y1="0" y2="420" stroke="#ff6b9a" stroke-width="2" stroke-dasharray="4 5" opacity="0"/>
+<g id="drone2">
+<line id="thrust" x1="0" y1="-62" x2="0" y2="-62" stroke="#3fd98a" stroke-width="7" marker-end="url(#ah)" opacity="0"/>
+<g data-part="arm"><line x1="-60" y1="-34" x2="-126" y2="-34" stroke="#3b4f66" stroke-width="9" stroke-linecap="round"/><line x1="60" y1="-34" x2="126" y2="-34" stroke="#3b4f66" stroke-width="9" stroke-linecap="round"/></g>
+<g data-part="motor"><rect x="-136" y="-50" width="20" height="18" rx="4" fill="#8aa0b8" stroke="#2a3b4f" stroke-width="2"/><rect x="116" y="-50" width="20" height="18" rx="4" fill="#8aa0b8" stroke="#2a3b4f" stroke-width="2"/></g>
+<g data-part="propeller"><ellipse id="p2a" cx="-126" cy="-55" rx="52" ry="5" fill="#dcebfa" opacity=".9"/><ellipse id="p2b" cx="126" cy="-55" rx="52" ry="5" fill="#dcebfa" opacity=".9"/></g>
+<g data-part="leds"><circle cx="-100" cy="-34" r="5" fill="#ff5d5d"/><circle cx="100" cy="-34" r="5" fill="#3fe07a"/></g>
+<g stroke="#3b4f66" stroke-width="6" stroke-linecap="round" fill="none" data-part="frame"><path d="M-36 -18 L-52 0 M36 -18 L52 0 M-64 0 H-40 M40 0 H64"/></g>
+<rect data-part="frame" x="-62" y="-46" width="124" height="30" rx="11" fill="#1f3a56" stroke="#64e7d6" stroke-width="2"/>
+<rect data-part="battery" x="-34" y="-58" width="68" height="13" rx="4" fill="#f6b860" stroke="#7a5420"/>
+<g data-part="camera"><rect x="60" y="-38" width="18" height="16" rx="4" fill="#24313f"/><circle cx="76" cy="-30" r="6" fill="#6fd3ff" stroke="#0b1622" stroke-width="2"/></g>
+<rect data-part="sonar" x="-11" y="-17" width="22" height="7" rx="3" fill="#ff6b9a"/>
+<rect id="pkg" x="-22" y="-14" width="44" height="13" rx="2" fill="#c98b4a" stroke="#7a5420" opacity="0"/>
+</g>
+<text id="state" x="300" y="34" text-anchor="middle" font-size="19" font-weight="bold" fill="#fff">על הקרקע</text>
+</svg></div>
+<div class="card view" id="v-top"><h2>מבט מלמעלה</h2>
+<svg id="top" viewBox="0 0 600 600" role="img" aria-label="רחפן במבט מלמעלה. לחיצה על חלק מציגה את שמו ותפקידו">
+<text x="300" y="34" text-anchor="middle" font-size="18" font-weight="bold" fill="#64e7d6">▲ חזית הרחפן</text>
+<g id="yaw">
+<g data-part="arm" stroke="#3b4f66" stroke-width="24" stroke-linecap="round"><line x1="300" y1="300" x2="160" y2="160"/><line x1="300" y1="300" x2="440" y2="160"/><line x1="300" y1="300" x2="160" y2="440"/><line x1="300" y1="300" x2="440" y2="440"/></g>
+<g data-part="leds"><circle cx="212" cy="212" r="8" fill="#3fe07a"/><circle cx="388" cy="212" r="8" fill="#3fe07a"/><circle cx="212" cy="388" r="8" fill="#ff5d5d"/><circle cx="388" cy="388" r="8" fill="#ff5d5d"/></g>
+<g id="motors"></g>
+<rect data-part="frame" x="225" y="215" width="150" height="170" rx="34" fill="#1f3a56" stroke="#64e7d6" stroke-width="3"/>
+<g data-part="camera"><rect x="276" y="190" width="48" height="32" rx="9" fill="#24313f" stroke="#64e7d6" stroke-width="2"/><circle cx="300" cy="203" r="10" fill="#6fd3ff" stroke="#0b1622" stroke-width="3"/></g>
+<g data-part="controller"><rect x="257" y="238" width="86" height="64" rx="7" fill="#1c6b47" stroke="#8ff0c8" stroke-width="2"/><text x="265" y="296" font-size="12" fill="#c8ffe6" font-weight="bold">בקר</text><circle cx="333" cy="248" r="3" fill="#ffd166"/><circle cx="333" cy="258" r="3" fill="#ffd166"/></g>
+<g data-part="gyro"><rect x="284" y="250" width="30" height="28" rx="3" fill="#111a24" stroke="#c8d6e5"/><path d="M286 256h-5M286 264h-5M286 272h-5M312 256h5M312 264h5M312 272h5" stroke="#c8d6e5" stroke-width="2"/><circle cx="299" cy="264" r="6" fill="none" stroke="#ffd166" stroke-width="2"/></g>
+<g data-part="battery"><rect x="256" y="314" width="88" height="48" rx="8" fill="#f6b860" stroke="#7a5420" stroke-width="2"/><rect id="batLvl" x="264" y="322" width="72" height="12" rx="3" fill="#3fd98a"/><text x="300" y="354" text-anchor="middle" font-size="14" font-weight="bold" fill="#5a3a10">+ סוללה −</text></g>
+<g data-part="gps"><circle cx="300" cy="398" r="21" fill="#e6edf5" stroke="#578397" stroke-width="2"/><text x="300" y="403" text-anchor="middle" font-size="12" font-weight="bold" fill="#092039">GPS</text></g>
+</g>
+<text id="yawTxt" x="300" y="585" text-anchor="middle" font-size="17" font-weight="bold" fill="#f8bd64"></text>
+</svg></div>
+</div>
+<div class="meters"><div class="meter h"><span>גובה</span><b id="mH">0.0 m</b></div><div class="meter"><span>מהירות אנכית</span><b id="mV">0.0 m/s</b></div><div class="meter"><span>כוח המנועים</span><b id="mT">0%</b></div><div class="meter bt"><span>סוללה</span><b id="mB">100%</b></div></div>
+</section>
+<aside>
+<div class="card">
+<div class="row"><button class="btn" id="arm" type="button">▶ הפעלת המנועים</button><button class="btn alt" id="land" type="button" disabled>🛬 נחיתה אוטומטית</button></div>
+<label class="sl"><div><span>כוח המנועים</span><b id="thrV">0%</b></div><input id="thr" type="range" min="0" max="100" step="1" value="0" aria-label="כוח המנועים באחוזים"></label>
+<label class="ck"><input id="pkgOn" type="checkbox"> 📦 להוסיף חבילה (משקל כבד יותר)</label>
+<label class="ck"><input id="same" type="checkbox"> 🔄 כל המדחפים מסתובבים לאותו כיוון</label>
+<div class="row"><button class="btn alt" id="newBat" type="button">🔋 סוללה חדשה</button><button class="btn alt" id="reset" type="button">איפוס</button></div>
+<div id="msg" role="status" aria-live="polite"></div>
+</div>
+<div class="card"><div id="found">גיליתם <span id="fN">0</span> מתוך <span id="fT">11</span> חלקים <span class="dots" id="fD"></span></div>
+<div id="part"><div class="em">👆</div><div><h3>לחצו על חלק ברחפן</h3><p>כל חלק עושה עבודה אחרת. נסו למצוא את כולם, גם במבט מהצד.</p></div></div></div>
+<div class="card" id="modes">
+<div class="tabs" role="tablist"><button class="on" data-tab="tasks" type="button">משימות</button><button data-tab="quiz" type="button">חידון</button><button data-tab="info" type="button">הסבר</button></div>
+<div id="tasks"><ol>
+<li data-t="0">מצאו את הסוללה של הרחפן ולחצו עליה.</li>
+<li data-t="1">מצאו את המוח של הרחפן: החלק שמחליט כמה מהר כל מנוע מסתובב.</li>
+<li data-t="2">עברו לטיסה, הפעילו את המנועים והגבירו כוח עד שהרחפן ממריא לגובה של מטר לפחות.</li>
+<li data-t="3">רחפו במקום: השאירו את הרחפן בין 2 ל-3 מטרים במשך 3 שניות. רמז: כשהדחף שווה למשקל.</li>
+<li data-t="4">סמנו "כל המדחפים מסתובבים לאותו כיוון" והפעילו את המנועים. מה קורה לרחפן?</li>
+</ol></div>
+<div id="quiz" class="hide"><div class="q"></div><div class="opts"></div><div class="fb" aria-live="polite"></div></div>
+<div id="info" class="hide"><details open><summary>איך רחפן עף?</summary>ארבעה מנועים מסובבים ארבעה מדחפים. המדחפים דוחפים אוויר למטה, והאוויר דוחף את הרחפן למעלה. הכוח הזה נקרא <b>דחף</b>. כשהדחף גדול מהמשקל הרחפן עולה, כשהוא קטן יותר הרחפן יורד, וכשהם שווים הרחפן מרחף במקום.</details>
+<details><summary>למה שני כיוונים?</summary>כל מדחף שמסתובב מנסה לסובב את גוף הרחפן לצד השני. שני מדחפים מסתובבים עם כיוון השעון ושניים נגדו, וכך הם מבטלים זה את זה והרחפן לא מסתובב סביב עצמו.</details>
+<details><summary>מה המודל מפשט</summary>זהו סימולטור לימודי. הכוחות כאן הם מספרים פשוטים, בלי רוח ובלי הטיה, והרחפן עולה רק עד 5 מטרים. ברחפן אמיתי בקר הטיסה משנה את מהירות כל מנוע מאות פעמים בשנייה.</details>
+<details><summary>בטיחות</summary>לא נוגעים במדחפים כשהרחפן דלוק. ילדים מטיסים רחפן אמיתי רק עם מבוגר, במקום פתוח ורחוק מאנשים, ולפי הכללים במדינה.</details></div>
+</div>
+</aside>
+</main>
+<script>
+'use strict'
+var $ = function (id) { return document.getElementById(id) }
+var NS = 'http://www.w3.org/2000/svg'
+var COVER = /[?&]cover=1/.test(location.search)
+var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+var PARTS = {
+  frame: ['🧱', 'גוף ושלדה', 'השלד מחזיק את כל החלקים יחד. הוא קל מאוד וגם חזק.'],
+  arm: ['💪', 'זרועות', 'ארבע זרועות מחזיקות את המנועים רחוק מהמרכז, וכך הרחפן יציב.'],
+  motor: ['⚙️', 'מנועים', 'לרחפן יש ארבעה מנועים. כל מנוע מסובב מדחף אחד מהר מאוד.'],
+  propeller: ['🌀', 'מדחפים', 'המדחף דוחף אוויר למטה, והאוויר דוחף את הרחפן למעלה. שניים מסתובבים עם כיוון השעון ושניים נגד כיוון השעון.'],
+  controller: ['🧠', 'בקר טיסה', 'המוח של הרחפן. הוא מקבל מידע מהחיישנים ומחליט כמה מהר כל מנוע יסתובב.'],
+  gyro: ['🎯', 'חיישן הטיה (ג׳ירוסקופ)', 'חיישן קטן על הבקר. הוא מרגיש אם הרחפן נוטה לצד, והבקר מתקן מיד.'],
+  battery: ['🔋', 'סוללה', 'נותנת חשמל למנועים ולבקר. כשהיא כמעט ריקה, צריך לנחות.'],
+  camera: ['📷', 'מצלמה', 'מצלמת את מה שלפני הרחפן. היא גם מראה איפה החזית.'],
+  gps: ['🛰️', 'GPS', 'מקבל אותות מלוויינים בחלל ויודע איפה הרחפן נמצא.'],
+  leds: ['💡', 'נורות', 'נורות ירוקות מקדימה ואדומות מאחור, כדי לדעת לאן הרחפן פונה.'],
+  sonar: ['📏', 'חיישן גובה', 'מתחת לרחפן. הוא שולח אות לקרקע ובודק כמה רחוק היא. הוא נראה רק במבט מהצד.']
+}
+var MOTORS = [[160, 160, 1], [440, 160, -1], [160, 440, -1], [440, 440, 1]] // 1 = עם כיוון השעון
+var W0 = 1, MAXH = 5, PX = 72, GROUND = 420
+
+var st = { armed: false, thr: 0, h: 0, v: 0, bat: 100, pkg: false, same: false, yaw: 0, yawV: 0, ang: 0, auto: false,
+  found: {}, tasks: [false, false, false, false, false], hoverT: 0, lowWarned: false, view: 'top' }
+
+// ---------- בניית המנועים והמדחפים במבט מלמעלה
+var props = []
+MOTORS.forEach(function (m) {
+  var g = document.createElementNS(NS, 'g')
+  g.innerHTML = '<circle cx="' + m[0] + '" cy="' + m[1] + '" r="76" fill="#bfe3ff" opacity="0" class="disc" pointer-events="none"/>' +
+    '<circle data-part="motor" cx="' + m[0] + '" cy="' + m[1] + '" r="30" fill="#8aa0b8" stroke="#2a3b4f" stroke-width="4"/>' +
+    '<g data-part="propeller" class="pr"><ellipse cx="' + m[0] + '" cy="' + m[1] + '" rx="72" ry="11" fill="#dcebfa" opacity=".9" stroke="#7d97b0"/></g>' +
+    '<circle data-part="motor" cx="' + m[0] + '" cy="' + m[1] + '" r="9" fill="#2a3b4f"/>' +
+    '<text x="' + (m[0] + (m[0] < 300 ? -62 : 62)) + '" y="' + (m[1] + (m[1] < 300 ? -52 : 70)) + '" text-anchor="middle" font-size="36" fill="#f8bd64" class="dir" pointer-events="none">' + (m[2] > 0 ? '↻' : '↺') + '</text>'
+  $('motors').appendChild(g)
+  props.push({ el: g.querySelector('.pr'), disc: g.querySelector('.disc'), dir: g.querySelector('.dir'), m: m })
+})
+
+// ---------- סרגל גובה
+var rh = ''
+for (var i = 0; i <= MAXH * 2; i++) {
+  var y = GROUND - i * PX / 2
+  rh += '<line x1="40" x2="' + (i % 2 ? 50 : 58) + '" y1="' + y + '" y2="' + y + '" stroke="#e8f6ff" stroke-width="2"/>'
+  if (i % 2 === 0) rh += '<text x="64" y="' + (y + 5) + '">' + (i / 2) + ' מ׳</text>'
+}
+$('ruler').innerHTML = '<line x1="40" x2="40" y1="' + (GROUND - MAXH * PX) + '" y2="' + GROUND + '" stroke="#e8f6ff" stroke-width="2"/>' + rh
+$('ceiling').setAttribute('y1', GROUND - MAXH * PX); $('ceiling').setAttribute('y2', GROUND - MAXH * PX)
+
+// ---------- חלקים
+$('fT').textContent = Object.keys(PARTS).length
+document.querySelectorAll('[data-part]').forEach(function (el) {
+  if (!el.closest('[data-part]') || el.closest('[data-part]') === el) {
+    el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button')
+    el.setAttribute('aria-label', PARTS[el.dataset.part][1])
+  }
+})
+function pickPart (key) {
+  document.querySelectorAll('.sel').forEach(function (e) { e.classList.remove('sel') })
+  document.querySelectorAll('[data-part="' + key + '"]').forEach(function (e) { e.classList.add('sel') })
+  var p = PARTS[key]
+  $('part').innerHTML = '<div class="em">' + p[0] + '</div><div><h3>' + p[1] + '</h3><p>' + p[2] + '</p></div><button type="button" aria-label="הקראה">🔊</button>'
+  $('part').querySelector('button').onclick = function () { speak(p[1] + '. ' + p[2]) }
+  st.found[key] = true
+  var n = Object.keys(st.found).length, t = Object.keys(PARTS).length
+  $('fN').textContent = n
+  $('fD').textContent = '●'.repeat(n) + '○'.repeat(t - n)
+  if (n === t) say('כל הכבוד! גיליתם את כל חלקי הרחפן.')
+  if (key === 'battery') done(0)
+  if (key === 'controller') done(1)
+}
+function partFrom (ev) { var t = ev.target.closest && ev.target.closest('[data-part]'); return t && t.dataset.part }
+;['top', 'fly'].forEach(function (id) {
+  $(id).addEventListener('click', function (ev) { var k = partFrom(ev); if (k) pickPart(k) })
+  $(id).addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { var k = partFrom(ev); if (k) { ev.preventDefault(); pickPart(k) } } })
+})
+
+// ---------- תצוגות
+function setView (v) {
+  st.view = v
+  $('v-top').hidden = v !== 'top'; $('v-fly').hidden = v !== 'fly'
+  $('vt-top').classList.toggle('on', v === 'top'); $('vt-fly').classList.toggle('on', v === 'fly')
+  $('vt-top').setAttribute('aria-selected', v === 'top'); $('vt-fly').setAttribute('aria-selected', v === 'fly')
+}
+$('vt-top').onclick = function () { setView('top') }
+$('vt-fly').onclick = function () { setView('fly') }
+
+// ---------- בקרה
+function say (t) { $('msg').textContent = t }
+function weight () { return W0 + (st.pkg ? 0.5 : 0) }
+function thrust () { return st.armed ? st.thr / 100 * 2 : 0 }
+function syncArm () {
+  $('arm').textContent = st.armed ? '■ כיבוי המנועים' : '▶ הפעלת המנועים'
+  $('arm').className = 'btn' + (st.armed ? ' stop' : '')
+  $('land').disabled = !(st.armed && st.h > 0.02) || st.auto
+  $('newBat').disabled = st.armed || st.bat >= 99.5
+}
+$('arm').onclick = function () {
+  if (st.armed) {
+    if (st.h > 0.02) { st.auto = true; say('לא מכבים באוויר. הרחפן נוחת קודם, ואז המנועים ייכבו.') } else { st.armed = false; say('המנועים כבויים.') }
+  } else {
+    if (st.bat <= 0.5) { say('הסוללה ריקה. לחצו על "סוללה חדשה".'); return }
+    st.armed = true; st.auto = false
+    if (st.thr < 10) setThr(10)
+    say(st.view === 'top' ? 'המנועים פועלים. ראו איך המדחפים מסתובבים, כל זוג לכיוון אחר.' : 'המנועים פועלים. הגבירו את הכוח כדי להמריא.')
+  }
+  syncArm()
+}
+function setThr (v) { st.thr = Math.max(0, Math.min(100, v)); $('thr').value = Math.round(st.thr); $('thrV').textContent = Math.round(st.thr) + '%' }
+$('thr').oninput = function () { st.auto = false; setThr(+this.value) }
+$('land').onclick = function () { st.auto = true; say('נחיתה אוטומטית: בקר הטיסה מוריד את הכוח לאט.'); syncArm() }
+$('pkgOn').onchange = function () { st.pkg = this.checked; say(st.pkg ? 'הוספנו חבילה. עכשיו הרחפן כבד יותר, וצריך יותר כוח כדי לרחף.' : 'החבילה ירדה. הרחפן קל יותר.') }
+$('same').onchange = function () {
+  st.same = this.checked
+  props.forEach(function (p, i) { p.dir.textContent = (st.same ? 1 : p.m[2]) > 0 ? '↻' : '↺' })
+  if (st.same) { setView('top'); say(st.armed ? 'עכשיו כל המדחפים מסתובבים לאותו כיוון. הסתכלו על הרחפן.' : 'עכשיו הפעילו את המנועים והסתכלו על הרחפן.') } else { say('המדחפים חזרו: שניים לכל כיוון.') }
+}
+$('newBat').onclick = function () { st.bat = 100; st.lowWarned = false; say('הכנסנו סוללה מלאה.'); syncArm() }
+$('reset').onclick = function () {
+  st.armed = false; st.auto = false; st.h = 0; st.v = 0; st.bat = 100; st.yaw = 0; st.yawV = 0; st.lowWarned = false; st.hoverT = 0
+  st.pkg = false; st.same = false; $('pkgOn').checked = false; $('same').checked = false; $('same').onchange.call($('same'))
+  setThr(0); say('התחלנו מחדש.'); syncArm()
+}
+
+// ---------- משימות
+var taskEls = document.querySelectorAll('#tasks li')
+function markNow () { var f = false; taskEls.forEach(function (li, i) { li.classList.toggle('done', st.tasks[i]); var now = !f && !st.tasks[i]; li.classList.toggle('now', now); if (now) f = true }) }
+function done (i) {
+  if (st.tasks[i]) return
+  st.tasks[i] = true; markNow()
+  var praise = ['מצאתם את הסוללה!', 'נכון, בקר הטיסה הוא המוח של הרחפן.', 'המראה! הדחף גדול מהמשקל ולכן הרחפן עולה.', 'ריחוף מושלם: הדחף שווה למשקל.', 'ראיתם? הרחפן מסתובב סביב עצמו. בגלל זה שני מדחפים מסתובבים לכיוון השני.']
+  say('✓ ' + praise[i])
+  if (st.tasks.every(Boolean)) setTimeout(function () { say('🏆 סיימתם את כל המשימות! נסו עכשיו את החידון.') }, 2200)
+}
+markNow()
+
+// ---------- סימולציה
+var last = 0
+function step (dt) {
+  var W = weight()
+  if (st.auto) {
+    if (st.h <= 0.02) { st.auto = false; st.armed = false; st.thr = 0; setThr(0); say('נחת בשלום. המנועים כבו.'); syncArm() } else {
+      var want = st.h > 0.6 ? -0.7 : -0.3
+      setThr(Math.max(0, Math.min(100, (W + (want - st.v) * 0.6) / 2 * 100)))
+    }
+  }
+  var T = thrust()
+  if (st.armed) {
+    st.bat = Math.max(0, st.bat - dt * (0.12 + st.thr * 0.009) * (st.pkg ? 1.3 : 1))
+    if (st.bat < 20 && !st.lowWarned) { st.lowWarned = true; say('הסוללה חלשה. כדאי לנחות.') }
+    if (st.bat <= 0 && !st.auto) { st.auto = true; say('הסוללה נגמרה. בקר הטיסה מנחית את הרחפן בעצמו.') }
+  }
+  var a = (T - W) * 4.9 - 1.3 * st.v
+  var airborne = st.h > 0 || a > 0
+  if (airborne) {
+    st.v += a * dt; st.h += st.v * dt
+    if (st.h <= 0) { if (st.v < -2.4) say('נחיתה קשה! הורידו את הכוח לאט יותר.'); st.h = 0; st.v = 0 }
+    if (st.h >= MAXH) { st.h = MAXH; if (st.v > 0) st.v = 0 }
+  } else { st.v = 0 }
+  // סיבוב סביב הציר
+  if (st.same && st.armed && st.thr > 5) st.yawV = Math.min(240, st.yawV + st.thr * 2.2 * dt)
+  else st.yawV = Math.max(0, st.yawV - 160 * dt)
+  st.yaw = (st.yaw + st.yawV * dt) % 360
+  if (st.same && st.yawV > 60) { st.yawSum = (st.yawSum || 0) + st.yawV * dt; if (st.yawSum > 120) done(4) } else st.yawSum = 0
+  // משימות טיסה
+  if (st.armed && st.h >= 1) done(2)
+  if (st.h >= 2 && st.h <= 3 && Math.abs(st.v) < 0.35) { st.hoverT += dt; if (st.hoverT >= 3) done(3) } else st.hoverT = 0
+}
+function draw () {
+  var W = weight(), T = thrust()
+  var spin = st.armed ? 0.25 + st.thr / 100 : 0
+  st.ang = (st.ang + spin * 55) % 360
+  props.forEach(function (p) {
+    var dir = st.same ? 1 : p.m[2]
+    p.el.setAttribute('transform', 'rotate(' + (st.ang * dir) + ' ' + p.m[0] + ' ' + p.m[1] + ')')
+    p.disc.setAttribute('opacity', (spin * 0.35).toFixed(2))
+    p.el.firstChild.setAttribute('opacity', st.armed ? (0.9 - spin * 0.45).toFixed(2) : '.9')
+  })
+  $('yaw').setAttribute('transform', 'rotate(' + st.yaw.toFixed(1) + ' 300 300)')
+  $('yawTxt').textContent = st.yawV > 30 ? 'הרחפן מסתובב סביב עצמו!' : ''
+  $('batLvl').setAttribute('width', (72 * st.bat / 100).toFixed(1))
+  $('batLvl').setAttribute('fill', st.bat < 20 ? '#ff6b6b' : st.bat < 50 ? '#ffd166' : '#3fd98a')
+  // מבט מהצד
+  var y = GROUND - st.h * PX
+  $('drone2').setAttribute('transform', 'translate(300 ' + y.toFixed(1) + ')')
+  var c = Math.abs(Math.cos(st.ang * Math.PI / 90))
+  ;['p2a', 'p2b'].forEach(function (id) { $(id).setAttribute('rx', st.armed ? (8 + 44 * c).toFixed(1) : 52) })
+  var tl = T * 40
+  $('thrust').setAttribute('y2', (-62 - tl).toFixed(1)); $('thrust').setAttribute('opacity', T > 0.02 ? 1 : 0)
+  $('pkg').setAttribute('opacity', st.pkg ? 1 : 0)
+  $('beam').setAttribute('y1', (y - 10).toFixed(1)); $('beam').setAttribute('opacity', st.armed && st.h > 0.05 ? 0.8 : 0)
+  $('barT').setAttribute('height', (T * 60).toFixed(1)); $('barT').setAttribute('y', (100 - T * 60).toFixed(1))
+  $('barW').setAttribute('height', (W * 60).toFixed(1)); $('barW').setAttribute('y', (100 - W * 60).toFixed(1))
+  var diff = T - W
+  $('cmp').textContent = Math.abs(diff) < 0.04 ? '=' : diff > 0 ? '>' : '<'
+  var state = !st.armed && st.h === 0 ? 'על הקרקע' : st.auto ? 'נוחת…' : st.h === 0 ? (T < W ? 'מנועים פועלים, הדחף קטן מהמשקל' : 'ממריא') : Math.abs(st.v) < 0.2 ? 'מרחף במקום' : st.v > 0 ? 'עולה ⬆' : 'יורד ⬇'
+  $('state').textContent = state
+  $('balTxt').textContent = Math.abs(diff) < 0.04 ? 'שווים: ריחוף' : diff > 0 ? 'דחף גדול: עולה' : 'משקל גדול: יורד'
+  $('mH').textContent = st.h.toFixed(1) + ' m'
+  $('mV').textContent = (Math.abs(st.v) < 0.05 ? 0 : st.v).toFixed(1) + ' m/s'
+  $('mT').textContent = Math.round(st.armed ? st.thr : 0) + '%'
+  $('mB').textContent = Math.round(st.bat) + '%'
+  syncArm()
+}
+function loop (t) {
+  var dt = Math.min(0.05, (t - last) / 1000 || 0); last = t
+  if (COVER) coverDrive(t / 1000)
+  step(dt); draw(); requestAnimationFrame(loop)
+}
+
+// ---------- קריינות, לא אוטומטית
+var speaking = false
+function speak (text) {
+  if (!('speechSynthesis' in window)) { say('הדפדפן הזה לא תומך בהקראה.'); return }
+  speechSynthesis.cancel()
+  var u = new SpeechSynthesisUtterance(text); u.lang = 'he-IL'
+  var hv = speechSynthesis.getVoices().filter(function (v) { return /^he|^iw/i.test(v.lang) })[0]; if (hv) u.voice = hv
+  u.onend = function () { speaking = false; $('speak').classList.remove('on') }
+  speaking = true; $('speak').classList.add('on'); speechSynthesis.speak(u)
+}
+$('speak').onclick = function () {
+  if (speaking) { speechSynthesis.cancel(); speaking = false; this.classList.remove('on'); return }
+  speak('ברוכים הבאים למעבדת הרחפן. במבט מלמעלה לוחצים על חלקי הרחפן ומגלים מה כל חלק עושה. בטיסה מפעילים את ארבעת המנועים, מגבירים כוח וממריאים. כשהדחף שווה למשקל, הרחפן מרחף במקום.')
+}
+$('full').onclick = function () {
+  var d = document.documentElement
+  if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { say('מסך מלא לא זמין במכשיר הזה.') })
+}
+
+// ---------- לשוניות משימות, חידון והסבר
+document.querySelectorAll('.tabs button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('.tabs button').forEach(function (x) { x.classList.toggle('on', x === b) })
+    ;['tasks', 'quiz', 'info'].forEach(function (id) { $(id).classList.toggle('hide', id !== b.dataset.tab) })
+  }
+})
+var QUIZ = [
+  ['כמה מנועים יש לרחפן שבמעבדה?', ['שניים', 'ארבעה', 'שישה'], 1, 'לרחפן יש ארבעה מנועים, ולכן קוראים לו גם "קוואדקופטר".'],
+  ['מה עושה בקר הטיסה?', ['נותן חשמל למנועים', 'מחליט כמה מהר כל מנוע יסתובב', 'מצלם תמונות'], 1, 'בקר הטיסה הוא המוח: הוא קורא את החיישנים ומשנה את מהירות המנועים.'],
+  ['למה שני מדחפים מסתובבים לכיוון אחד ושניים לכיוון השני?', ['כדי שהרחפן לא יסתובב סביב עצמו', 'כדי שיהיה שקט', 'כדי שייראה יפה'], 0, 'כך הם מבטלים זה את זה. במשימה 5 ראיתם מה קורה כשכולם מסתובבים לאותו כיוון.'],
+  ['מתי הרחפן מרחף במקום?', ['כשהמנועים כבויים', 'כשהדחף גדול מאוד מהמשקל', 'כשהדחף שווה למשקל'], 2, 'כשהדחף שווה למשקל הכוחות מאוזנים, והרחפן לא עולה ולא יורד.'],
+  ['הוספנו חבילה לרחפן. מה צריך לעשות כדי לרחף?', ['להגביר את כוח המנועים', 'להחליש את כוח המנועים', 'לכבות מנוע אחד'], 0, 'החבילה מוסיפה משקל, ולכן צריך יותר דחף.']
+]
+var qi = 0, score = 0, answered = false
+function showQ () {
+  var box = $('quiz'), q = QUIZ[qi]
+  if (!q) {
+    box.querySelector('.q').textContent = 'סיימתם! עניתם נכון על ' + score + ' מתוך ' + QUIZ.length + ' שאלות.'
+    box.querySelector('.opts').innerHTML = '<button type="button">להתחיל שוב</button>'
+    box.querySelector('.opts button').onclick = function () { qi = 0; score = 0; showQ() }
+    box.querySelector('.fb').textContent = ''; return
+  }
+  answered = false
+  box.querySelector('.q').textContent = (qi + 1) + '. ' + q[0]
+  box.querySelector('.fb').textContent = ''
+  var o = box.querySelector('.opts'); o.innerHTML = ''
+  q[1].forEach(function (txt, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = txt
+    b.onclick = function () {
+      if (answered) return
+      answered = true
+      var ok = i === q[2]; if (ok) score++
+      b.classList.add(ok ? 'ok' : 'no'); o.children[q[2]].classList.add('ok')
+      box.querySelector('.fb').textContent = (ok ? 'כל הכבוד! ' : 'כמעט. ') + q[3]
+      var n = document.createElement('button'); n.type = 'button'; n.textContent = qi < QUIZ.length - 1 ? 'לשאלה הבאה ←' : 'לסיכום'
+      n.onclick = function () { qi++; showQ() }; o.appendChild(n)
+    }
+    o.appendChild(b)
+  })
+}
+showQ()
+
+// ---------- מצב תמונת שער: הרחפן מרחף והמדחפים מסתובבים
+function coverDrive (t) {
+  st.armed = true; st.auto = false
+  var target = 2.3 + Math.sin(t * 1.6) * 0.35
+  setThr(Math.max(0, Math.min(100, (weight() + (target - st.h) * 0.9 - st.v * 0.7) / 2 * 100)))
+}
+if (COVER) {
+  document.body.classList.add('cover')
+  st.h = 2.0; st.armed = true; setThr(50)
+  $('v-top').hidden = false; $('v-fly').hidden = false
+  $('top').querySelector('#yaw').setAttribute('data-lab-icon', '')
+  setTimeout(function () { window.labCoverReady = true }, 900)
+}
+setThr(st.thr); syncArm()
+requestAnimationFrame(loop)
+</script>
+</body></html>
