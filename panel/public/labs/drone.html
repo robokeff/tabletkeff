@@ -527,8 +527,9 @@ function draw (dt) {
   var hint = st.yawV > 30 ? 'סבסוב (Yaw): הרחפן מסתובב סביב עצמו!' : tm > 0.15 ? 'הרחפן נוטה ' + tiltName() + ' ונע לשם. המנועים בירוק חזקים יותר.' : ''
   tag('hint', COVER ? '' : hint, 'hint', VB[0] + VB[2] / 2, VB[1] + 26 * s, s)
   // אזור האייקון של תמונת השער: ריבוע סביב הרחפן
-  var ib = $('iconBox'), side = Math.max(bb[2] - bb[0], bb[3] - bb[1]) + 30
-  if (isFinite(side)) { ib.setAttribute('x', ((bb[0] + bb[2]) / 2 - side / 2).toFixed(1)); ib.setAttribute('y', ((bb[1] + bb[3]) / 2 - side / 2).toFixed(1)); ib.setAttribute('width', side.toFixed(1)); ib.setAttribute('height', side.toFixed(1)) }
+  // בתמונת השער הרחפן זז כל הזמן: את הריבוע קובעים פעם אחת (עם מרווח), כדי שהצילום יראה אלמנט יציב
+  var ib = $('iconBox'), side = Math.max(bb[2] - bb[0], bb[3] - bb[1]) + (COVER ? 90 : 30)
+  if (isFinite(side) && !iconFrozen) { ib.setAttribute('x', ((bb[0] + bb[2]) / 2 - side / 2).toFixed(1)); ib.setAttribute('y', ((bb[1] + bb[3]) / 2 - side / 2).toFixed(1)); ib.setAttribute('width', side.toFixed(1)); ib.setAttribute('height', side.toFixed(1)) }
   // מד המאזניים, מצב, מדים
   $('barT').style.height = Math.min(100, T / 2.2 * 100).toFixed(1) + '%'; $('barW').style.height = (W / 2.2 * 100).toFixed(1) + '%'
   var diff = T - W
@@ -611,6 +612,7 @@ function showQ () {
 showQ()
 
 // ---------- מצב תמונת שער: הרחפן מרחף והמדחפים מסתובבים
+var iconFrozen = false
 function coverDrive (t) {
   st.armed = true; st.auto = false
   var target = 2.3 + Math.sin(t * 1.6) * 0.35
@@ -621,7 +623,7 @@ setLvl(grade())
 if (COVER) {
   document.body.classList.add('cover'); document.body.classList.remove('parts')
   st.h = 2.0; st.armed = true; setThr(50)
-  setTimeout(function () { window.labCoverReady = true }, 900)
+  setTimeout(function () { iconFrozen = true; window.labCoverReady = true }, 900)
 }
 setThr(st.thr); syncArm()
 requestAnimationFrame(loop)
