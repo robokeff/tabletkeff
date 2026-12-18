@@ -47,6 +47,8 @@ fun applyOrientation(a: Activity) {
 }
 
 /** The kiosk home screen. */
+private const val LANDING_URL = "https://robokeff.github.io/tabletkeff/"
+
 class LauncherActivity : Activity() {
     private data class Tile(val title: String, val color: Int, val link: String? = null, val pkg: String? = null, val icon: String? = null, val missing: Boolean = false,
                                   val folder: String? = null, val emoji: String? = null, val fcolor: Int? = null)
@@ -387,12 +389,31 @@ class LauncherActivity : Activity() {
         mainHandler.postDelayed(r, 3000)
     }
 
-    private fun onLogoTap() {
+    private var logoLinkPending: Runnable? = null
+    /** Logo: one tap on the home-screen logo opens the TabletKeff landing page (or brand.logo_link);
+     *  five quick taps still open the admin code. Other logos (closed screen) keep only the five taps. */
+    private fun onLogoTap(header: Boolean = false) {
         singlePending?.let { mainHandler.removeCallbacks(it) }
+        logoLinkPending?.let { mainHandler.removeCallbacks(it) }; logoLinkPending = null
         if (Prefs.adminMode) { adminMenu(); return }
         val now = System.currentTimeMillis()
         if (now - firstTap > 3000) { firstTap = now; logoTaps = 0 }
-        if (++logoTaps < 5) return
+        if (++logoTaps < 5) {
+            if (header && logoTaps == 1) {
+                val r = Runnable {
+                    logoLinkPending = null
+                    if (logoTaps != 1 || isFinishing) return@Runnable
+                    logoTaps = 0; firstTap = 0
+                    val url = Prefs.lastSync?.optJSONObject("profile")?.optJSONObject("brand")?.optString("logo_link")
+                        ?.trim()?.takeIf { it.startsWith("https://") } ?: LANDING_URL
+                    Usage.add("link", "logo", url)
+                    runCatching { startActivity(Intent(this, WebActivity::class.java).putExtra("url", url).putExtra("title", "Tabletkeff")) }
+                }
+                logoLinkPending = r
+                mainHandler.postDelayed(r, 700)
+            }
+            return
+        }
         askCode()
     }
 
@@ -557,7 +578,7 @@ class LauncherActivity : Activity() {
             adjustViewBounds = true
             background = rounded(Color.WHITE, dp(14).toFloat())
             setPadding(dp(6), dp(4), dp(6), dp(4))
-            setOnClickListener { onLogoTap() }
+            setOnClickListener { onLogoTap(header = true) }
         }
         header.addView(logoView, LinearLayout.LayoutParams(-2, dp(72)))
         brandTitle = TextView(this).apply {
