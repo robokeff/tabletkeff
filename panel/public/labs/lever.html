@@ -77,7 +77,7 @@ var COVER = /[?&]cover=1/.test(location.search)
 var KEY_AGE = 'robokeff-voice-age'
 var G = 9.8, K = 36, H = 185, T = 14, TH = 8, BW = 15, MAXT = 9 * Math.PI / 180
 // המצב: מסות (ק״ג), מקום המשען ומקום המשקולות על הסרגל (0 עד 10 מטרים)
-var st = { mL: 3, mR: 2, p: 5, xL: 0, xR: 10, sel: 'p', task: 0, labels: true, side: false, a: 0, va: 0 }
+var st = { mL: 3, mR: 2, p: 5, xL: 0, xR: 10, sel: 'p', task: 0, labels: true, side: true, a: 0, va: 0 }
 var svg = $('scene'), iso = Iso.create(svg), INK = iso.INK, el = iso.el
 var VIEW = Iso.view(svg, [-340, -330, 680, 520])
 
@@ -364,7 +364,8 @@ document.querySelectorAll('#move button').forEach(function (b) { b.onclick = fun
 $('ends').onclick = function () { st.xL = 0; st.xR = 10; say('המשקולות חזרו לקצוות של הקרש.'); update() }
 $('reset').onclick = function () { st.mL = 3; st.mR = 2; st.p = 5; st.xL = 0; st.xR = 10; st.sel = 'p'; say('התחלנו מחדש: שלוש משקולות משמאל ושתיים מימין.'); update() }
 $('zIn').onclick = VIEW.zoomIn; $('zOut').onclick = VIEW.zoomOut
-$('zReset').onclick = function () { VIEW.reset(); if (st.side) { st.side = false; draw() } }
+// ברירת המחדל היא מבט מהצד: במבט האלכסוני הקרש נראה עולה גם כשהצד הכבד יורד, וזה מבלבל ילדים
+$('zReset').onclick = function () { VIEW.reset(); if (!st.side) { st.side = true; draw() } }
 $('view').onclick = function () { st.side = !st.side; draw() }
 $('tags').onclick = function () { st.labels = !st.labels; this.classList.toggle('on', st.labels); draw() }
 $('full').onclick = function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {}) }
