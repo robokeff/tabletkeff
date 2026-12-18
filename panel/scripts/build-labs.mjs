@@ -67,7 +67,12 @@ for (const file of readdirSync(DIR).filter(f => f.endsWith('.html') && !SKIP.has
   if (!added) added = new Date().toISOString().slice(0, 10)
 
   // תמונות מתוך ההדמיה (capture-labs.mjs): שער, תצוגה מונפשת ואייקון. ה-SVG הם גיבוי בלבד
-  const cov = (ext) => existsSync(join(DIR, 'covers', `${slug}.${ext}`)) ? `covers/${slug}.${ext}` : null
+  // ?v= לפי תוכן הקובץ, כדי שטאבלט לא יציג שער ישן מהמטמון אחרי עדכון מעבדה
+  const cov = (ext) => {
+    const f = join(DIR, 'covers', `${slug}.${ext}`)
+    if (!existsSync(f)) return null
+    return `covers/${slug}.${ext}?v=${createHash('sha1').update(readFileSync(f)).digest('hex').slice(0, 10)}`
+  }
   const cover = cov('jpg'), anim = cov('webp'), iconPng = cov('png')
   const hasSvg = existsSync(join(DIR, `${slug}.svg`))
   let iconHash = null
